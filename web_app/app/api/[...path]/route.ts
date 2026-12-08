@@ -1,0 +1,116 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+const access = 'ja_access';
+const refresh = 'ja_refresh';
+type Tokens = {
+  access_token: string;
+  access_token_expires_in_seconds: string;
+  refresh_token: string;
+  refresh_token_expires_in_seconds: string;
+};
+
+const json = (body: object, status = 200) =>
+  NextResponse.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+function cookieOptions() {
+  return {
+    httpOnly: true, secure: publicOrigin().protocol === 'https:', sameSite: 'lax' as const, path: '/',
+  };
+}
+
+function publicOrigin() {
+  return new URL(process.env.APP_PUBLIC_ORIGIN ?? 'http://localhost:3100');
+}
+
+function saveTokens(res: NextResponse, tokens: Tokens) {
+  const options = cookieOptions();
+  res.cookies.set(access, tokens.access_token, { ...options, maxAge: Number(tokens.access_token_expires_in_seconds) });
+  res.cookies.set(refresh, tokens.refresh_token, { ...options, maxAge: Number(tokens.refresh_token_expires_in_seconds) });
+}
+
+function clearTokens(res: NextResponse) {
+  res.cookies.set(access, '', { ...cookieOptions(), maxAge: 0 });
+  res.cookies.set(refresh, '', { ...cookieOptions(), maxAge: 0 });
+}
+
+function gateway(path: string, method: string, body?: string, token?: string) {
+  return fetch(new URL(`/api/v1/${path}`, process.env.GATEWAY_URL ?? 'http://localhost:3000'), {
+    method, body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000),
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+  });
+}
+
+function target(path: string, method: string) {
+  if (path === 'applications' && method === 'GET') return 'users/me/applications';
+  if (path === 'resumes' && ['GET', 'POST'].includes(method)) return 'users/me/resumes';
+  if (path === 'applications/settings' && method === 'PUT') return 'users/me/' + path;
+  if (path === 'applications/vacancies' && method === 'POST') return 'users/me/' + path;
+  if (/^applications\/connections\/(hh|telegram)$/.test(path) && ['POST', 'DELETE'].includes(method)) return 'users/me/' + path;
+  if (/^applications\/vacancies\/[a-f0-9-]{36}\/(draft|submit)$/.test(path) && method === 'POST') return 'users/me/' + path;
+  if (/^applications\/vacancies\/[a-f0-9-]{36}\/letter$/.test(path) && method === 'PUT') return 'users/me/' + path;
+}
+
+async function handle(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const method = req.method;
+  const path = (await context.params).path.join('/');
+  if (method !== 'GET' && req.headers.get('origin') !== publicOrigin().origin) {
+    return json({ message: 'Запрос с неизвестного сайта' }, 403);
+  }
+  const data = ['POST', 'PUT'].includes(method) ? await req.text() : undefined;
+  if (data && Buffer.byteLength(data) > 85_000) return json({ message: 'Слишком большой запрос' }, 413);
+
+  try {
+    if (path === 'session/login' && method === 'POST') {
+      const upstream = await gateway('auth/login', 'POST', data);
+      if (!upstream.ok) return json({ message: 'Не удалось войти. Проверь почту и пароль.' }, upstream.status);
+      const { tokens } = await upstream.json() as { tokens: Tokens };
+      const res = json({ ok: true });
+      saveTokens(res, tokens);
+      return res;
+    }
+
+    const refreshToken = req.cookies.get(refresh)?.value;
+    if (path === 'session/logout' && method === 'POST') {
+      const res = json({ ok: true });
+      clearTokens(res);
+      if (refreshToken) {
+        await gateway('auth/logout', 'POST', JSON.stringify({ refresh_token: refreshToken })).catch(() => undefined);
+      }
+      return res;
+    }
+
+    const upstreamPath = target(path, method);
+    if (!upstreamPath) return json({ message: 'Маршрут не найден' }, 404);
+    const token = req.cookies.get(access)?.value;
+    let tokens: Tokens | undefined;
+    let upstream = token ? await gateway(upstreamPath, method, data, token) : undefined;
+    if ((!upstream || upstream.status === 401) && refreshToken) {
+      const rotated = await gateway('auth/refresh', 'POST', JSON.stringify({ refresh_token: refreshToken }));
+      if (rotated.ok) {
+        const session = await rotated.json() as { tokens: Tokens };
+        tokens = session.tokens;
+        upstream = await gateway(upstreamPath, method, data, tokens.access_token);
+      } else if (rotated.status >= 500) {
+        return json({ message: 'Сервис авторизации временно недоступен' }, 502);
+      }
+    }
+    if (!upstream || upstream.status === 401) {
+      const res = json({ message: 'Войди в аккаунт' }, 401);
+      clearTokens(res);
+      return res;
+    }
+    const res = json(await upstream.json(), upstream.status);
+    if (tokens) saveTokens(res, tokens);
+    return res;
+  } catch {
+    return json({ message: 'Gateway временно недоступен' }, 502);
+  }
+}
+
+export const GET = handle;
+export const POST = handle;
+export const PUT = handle;
+export const DELETE = handle;

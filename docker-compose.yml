@@ -119,6 +119,21 @@ services:
       GRPC_HOST: 0.0.0.0
       GRPC_PORT: "5000"
       LOG_DIR: /var/log/user-service
+      APPLICATION_WORKER_ENABLED: ${APPLICATION_WORKER_ENABLED:-true}
+      APPLICATION_AI_URL: ${APPLICATION_AI_URL:-https://api.openai.com/v1/chat/completions}
+      APPLICATION_AI_KEY: ${APPLICATION_AI_KEY:-}
+      APPLICATION_AI_MODEL: ${APPLICATION_AI_MODEL:-}
+      APPLICATION_TELEGRAM_BOT: ${APPLICATION_TELEGRAM_BOT:-}
+      APPLICATION_TELEGRAM_TOKEN: ${APPLICATION_TELEGRAM_TOKEN:-}
+      APPLICATION_IMAP_HOST: ${APPLICATION_IMAP_HOST:-}
+      APPLICATION_IMAP_USER: ${APPLICATION_IMAP_USER:-}
+      APPLICATION_IMAP_PASSWORD: ${APPLICATION_IMAP_PASSWORD:-}
+      APPLICATION_IMAP_FOLDER: ${APPLICATION_IMAP_FOLDER:-}
+      APPLICATION_IMAP_OWNER: ${APPLICATION_IMAP_OWNER:-}
+      HH_BROWSER_URL: http://hh_browser_service:3080/
+      HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
+      HH_SESSION_KEY: ${HH_SESSION_KEY:-}
+      HH_LIVE_SUBMISSIONS: ${HH_LIVE_SUBMISSIONS:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -141,6 +156,7 @@ services:
       - ./var/log/gateway_service:/var/log/gateway-service
     environment:
       LOG_DIR: /var/log/gateway-service
+      APP_ENROLLMENT_TOKEN: ${APP_ENROLLMENT_TOKEN:-}
       PORT: "3000"
       AUTH_GRPC_URL: auth_service:5005
       AUTH_GRPC_TIMEOUT_MS: ${AUTH_GRPC_TIMEOUT_MS:-3000}
@@ -182,6 +198,43 @@ services:
     networks:
       - job-network
 
+  web_app:
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./web_app
+      target: production
+    environment:
+      GATEWAY_URL: http://gateway_service:3000
+      APP_PUBLIC_ORIGIN: ${APP_PUBLIC_ORIGIN:-http://localhost}
+    depends_on:
+      gateway_service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3100/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - job-network
+
+  hh_browser_service:
+    profiles: ["hh-browser"]
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./hh_browser_service
+      target: production
+    environment:
+      HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
+      HH_LIVE_SUBMISSIONS: ${HH_LIVE_SUBMISSIONS:-false}
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=${HH_BROWSER_SECCOMP_PROFILE:-./hh_browser_service/chromium-seccomp.json}
+    shm_size: 256mb
+    networks:
+      - job-network
+
   nginx:
     container_name: nginx
     restart: unless-stopped
@@ -191,6 +244,9 @@ services:
       dockerfile: Dockerfile
     depends_on:
       gateway_service:
+        condition: service_healthy
+        restart: true
+      web_app:
         condition: service_healthy
         restart: true
     healthcheck:

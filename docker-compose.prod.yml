@@ -102,6 +102,12 @@ services:
       options:
         max-file: "5"
 
+  web_app:
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      APP_PUBLIC_ORIGIN: ${APP_PUBLIC_ORIGIN:?Set the public HTTPS origin of the dashboard}
+
   nginx:
     ports:
       - "${NGINX_PORT:-80}:80"

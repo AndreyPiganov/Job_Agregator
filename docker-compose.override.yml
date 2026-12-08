@@ -99,6 +99,15 @@ services:
       options:
         max-file: "3"
 
+  web_app:
+    build:
+      target: development
+    volumes:
+      - ./web_app/app:/app/app
+      - ./web_app/features:/app/features
+    healthcheck:
+      start_period: 30s
+
   nginx:
     ports:
       - "127.0.0.1:${NGINX_PORT:-80}:80"

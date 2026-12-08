@@ -1,0 +1,13 @@
+{
+  "name": "hh-browser-service",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "connect": "node src/connect.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}
