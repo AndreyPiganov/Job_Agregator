@@ -1,0 +1,48 @@
+import { Controller } from '@nestjs/common';
+import {
+  ApplicationServiceControllerMethods,
+  type GetWorkspaceRequest,
+  type DraftVacancyRequest,
+  type CreateConnectionCodeRequest,
+  type FinishHhConnectionRequest,
+  type ReviewVacancyRequest,
+  type SaveVacancyRequest,
+  type UpdateSettingsRequest,
+  type QueueVacancyRequest,
+  type DisconnectRequest,
+} from '../../generated/user/v1/applications';
+import { ApplicationService } from './services/application.service';
+
+@Controller()
+@ApplicationServiceControllerMethods()
+export class ApplicationsController {
+  constructor(private readonly applications: ApplicationService) {}
+
+  async getWorkspace(data: GetWorkspaceRequest) {
+    return { workspace: await this.applications.workspace(data.user_id) };
+  }
+  async updateSettings(data: UpdateSettingsRequest) {
+    return { workspace: await this.applications.settings(data.user_id, data.settings) };
+  }
+  async saveVacancy(data: SaveVacancyRequest) {
+    return { vacancy: await this.applications.save(data.user_id, data.vacancy) };
+  }
+  async draftVacancy(data: DraftVacancyRequest) {
+    return { vacancy: await this.applications.draft(data.user_id, data.id) };
+  }
+  async reviewVacancy(data: ReviewVacancyRequest) {
+    return { vacancy: await this.applications.review(data.user_id, data.id, data.cover_letter, false) };
+  }
+  async queueVacancy(data: QueueVacancyRequest) {
+    return { vacancy: await this.applications.review(data.user_id, data.id, data.cover_letter, true) };
+  }
+  async createConnectionCode(data: CreateConnectionCodeRequest) {
+    return { code: await this.applications.code(data.user_id, data.provider) };
+  }
+  async finishHhConnection(data: FinishHhConnectionRequest) {
+    return { connections: await this.applications.connectHh(data.code, data.storage_state) };
+  }
+  async disconnect(data: DisconnectRequest) {
+    return { connections: await this.applications.disconnect(data.user_id, data.provider) };
+  }
+}

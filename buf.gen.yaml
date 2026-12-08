@@ -23,6 +23,7 @@ plugins:
       - jobaggregator.auth.v1.AuthService
       - jobaggregator.user.v1.UserProfileService
       - jobaggregator.user.v1.ResumeService
+      - jobaggregator.user.v1.ApplicationService
     opt:
       - nestJs=true
       - forceLong=string
@@ -56,6 +57,7 @@ plugins:
       - jobaggregator.user.v1.UserService
       - jobaggregator.user.v1.UserProfileService
       - jobaggregator.user.v1.ResumeService
+      - jobaggregator.user.v1.ApplicationService
     opt:
       - nestJs=true
       - forceLong=string

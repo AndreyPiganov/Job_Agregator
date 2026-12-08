@@ -1,4 +1,16 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -24,7 +36,14 @@ export class AuthController {
   @ApiOperation({ summary: 'Register with email or phone number, password and required name' })
   @ApiCreatedResponse({ description: 'Account and JWT pair created' })
   @ApiConflictResponse({ description: 'Email or phone number is already registered' })
-  register(@Body() dto: RegisterDto): Promise<AuthSession> {
+  register(@Body() dto: RegisterDto, @Headers('x-enrollment-token') supplied?: string): Promise<AuthSession> {
+    const token = process.env.APP_ENROLLMENT_TOKEN;
+    if (token || process.env.NODE_ENV === 'production') {
+      const digest = (value: string) => createHash('sha256').update(value).digest();
+      if (!token || !supplied || !timingSafeEqual(digest(token), digest(supplied))) {
+        throw new ForbiddenException('Registration is closed');
+      }
+    }
     return this.auth.register(dto);
   }
 

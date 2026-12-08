@@ -15,6 +15,7 @@ import { createWinstonConfig } from '../../config/winston.config';
 import { ProfileModule } from '../profile/profile.module';
 import { ResumeModule } from '../resume/resume.module';
 import { UserModule } from '../user/user.module';
+import { ApplicationsModule } from '../applications/applications.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { UserModule } from '../user/user.module';
     UserModule,
     ProfileModule,
     ResumeModule,
+    ApplicationsModule,
   ],
   controllers: [],
   providers: [

@@ -853,22 +853,6 @@ export type NullableEnumBusinessTripReadinessFieldUpdateOperationsInput = {
   set?: $Enums.BusinessTripReadiness | null
 }
 
-export type NullableIntFieldUpdateOperationsInput = {
-  set?: number | null
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
-export type IntFieldUpdateOperationsInput = {
-  set?: number
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
 export type ResumeUpdateemploymentTypesInput = {
   set?: $Enums.EmploymentType[]
   push?: $Enums.EmploymentType | $Enums.EmploymentType[]

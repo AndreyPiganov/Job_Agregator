@@ -398,6 +398,8 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   User: 'User',
+  ApplicationSettings: 'ApplicationSettings',
+  ApplicationVacancy: 'ApplicationVacancy',
   UserContact: 'UserContact',
   UserProfile: 'UserProfile',
   UserLanguage: 'UserLanguage',
@@ -434,7 +436,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "userContact" | "userProfile" | "userLanguage" | "userCitizenship" | "country" | "language" | "resume" | "education" | "educationSpecialization" | "workExperience" | "resumeEducation" | "resumeWorkExperience" | "certificate" | "skill" | "resumeSkill" | "professionalRole" | "resumeProfessionalRole" | "savedVacancySearch" | "savedSearchProfessionalRole" | "favoriteVacancy" | "hiddenVacancy"
+    modelProps: "user" | "applicationSettings" | "applicationVacancy" | "userContact" | "userProfile" | "userLanguage" | "userCitizenship" | "country" | "language" | "resume" | "education" | "educationSpecialization" | "workExperience" | "resumeEducation" | "resumeWorkExperience" | "certificate" | "skill" | "resumeSkill" | "professionalRole" | "resumeProfessionalRole" | "savedVacancySearch" | "savedSearchProfessionalRole" | "favoriteVacancy" | "hiddenVacancy"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -509,6 +511,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.UserCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.UserCountAggregateOutputType> | number
+        }
+      }
+    }
+    ApplicationSettings: {
+      payload: Prisma.$ApplicationSettingsPayload<ExtArgs>
+      fields: Prisma.ApplicationSettingsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ApplicationSettingsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ApplicationSettingsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>
+        }
+        findFirst: {
+          args: Prisma.ApplicationSettingsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ApplicationSettingsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>
+        }
+        findMany: {
+          args: Prisma.ApplicationSettingsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>[]
+        }
+        create: {
+          args: Prisma.ApplicationSettingsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>
+        }
+        createMany: {
+          args: Prisma.ApplicationSettingsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ApplicationSettingsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>[]
+        }
+        delete: {
+          args: Prisma.ApplicationSettingsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>
+        }
+        update: {
+          args: Prisma.ApplicationSettingsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>
+        }
+        deleteMany: {
+          args: Prisma.ApplicationSettingsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ApplicationSettingsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ApplicationSettingsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>[]
+        }
+        upsert: {
+          args: Prisma.ApplicationSettingsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationSettingsPayload>
+        }
+        aggregate: {
+          args: Prisma.ApplicationSettingsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateApplicationSettings>
+        }
+        groupBy: {
+          args: Prisma.ApplicationSettingsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ApplicationSettingsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ApplicationSettingsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ApplicationSettingsCountAggregateOutputType> | number
+        }
+      }
+    }
+    ApplicationVacancy: {
+      payload: Prisma.$ApplicationVacancyPayload<ExtArgs>
+      fields: Prisma.ApplicationVacancyFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ApplicationVacancyFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ApplicationVacancyFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>
+        }
+        findFirst: {
+          args: Prisma.ApplicationVacancyFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ApplicationVacancyFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>
+        }
+        findMany: {
+          args: Prisma.ApplicationVacancyFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>[]
+        }
+        create: {
+          args: Prisma.ApplicationVacancyCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>
+        }
+        createMany: {
+          args: Prisma.ApplicationVacancyCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ApplicationVacancyCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>[]
+        }
+        delete: {
+          args: Prisma.ApplicationVacancyDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>
+        }
+        update: {
+          args: Prisma.ApplicationVacancyUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>
+        }
+        deleteMany: {
+          args: Prisma.ApplicationVacancyDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ApplicationVacancyUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ApplicationVacancyUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>[]
+        }
+        upsert: {
+          args: Prisma.ApplicationVacancyUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApplicationVacancyPayload>
+        }
+        aggregate: {
+          args: Prisma.ApplicationVacancyAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateApplicationVacancy>
+        }
+        groupBy: {
+          args: Prisma.ApplicationVacancyGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ApplicationVacancyGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ApplicationVacancyCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ApplicationVacancyCountAggregateOutputType> | number
         }
       }
     }
@@ -2114,6 +2264,52 @@ export const UserScalarFieldEnum = {
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
 
 
+export const ApplicationSettingsScalarFieldEnum = {
+  userId: 'userId',
+  tracks: 'tracks',
+  minimumSalary: 'minimumSalary',
+  remoteOnly: 'remoteOnly',
+  minimumMatch: 'minimumMatch',
+  dailyLimit: 'dailyLimit',
+  mode: 'mode',
+  resumeId: 'resumeId',
+  hhResumeId: 'hhResumeId',
+  hhResumeIds: 'hhResumeIds',
+  hhSession: 'hhSession',
+  hhCodeHash: 'hhCodeHash',
+  hhCodeExpires: 'hhCodeExpires',
+  telegramChatId: 'telegramChatId',
+  telegramCodeHash: 'telegramCodeHash',
+  telegramCodeExpires: 'telegramCodeExpires'
+} as const
+
+export type ApplicationSettingsScalarFieldEnum = (typeof ApplicationSettingsScalarFieldEnum)[keyof typeof ApplicationSettingsScalarFieldEnum]
+
+
+export const ApplicationVacancyScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  hhId: 'hhId',
+  url: 'url',
+  source: 'source',
+  title: 'title',
+  description: 'description',
+  salaryMax: 'salaryMax',
+  workFormat: 'workFormat',
+  state: 'state',
+  score: 'score',
+  gaps: 'gaps',
+  coverLetter: 'coverLetter',
+  reason: 'reason',
+  dispatchAt: 'dispatchAt',
+  notifiedAt: 'notifiedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ApplicationVacancyScalarFieldEnum = (typeof ApplicationVacancyScalarFieldEnum)[keyof typeof ApplicationVacancyScalarFieldEnum]
+
+
 export const UserContactScalarFieldEnum = {
   userId: 'userId',
   email: 'email',
@@ -2423,6 +2619,27 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
 
 
 /**
+ * Reference to a field of type 'Int'
+ */
+export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int'>
+    
+
+
+/**
+ * Reference to a field of type 'Int[]'
+ */
+export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+/**
  * Reference to a field of type 'Gender'
  */
 export type EnumGenderFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Gender'>
@@ -2521,20 +2738,6 @@ export type ListEnumBusinessTripReadinessFieldRefInput<$PrismaModel> = FieldRefI
 
 
 /**
- * Reference to a field of type 'Int'
- */
-export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int'>
-    
-
-
-/**
- * Reference to a field of type 'Int[]'
- */
-export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
-    
-
-
-/**
  * Reference to a field of type 'EmploymentType[]'
  */
 export type ListEnumEmploymentTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EmploymentType[]'>
@@ -2587,13 +2790,6 @@ export type EnumEducationLevelFieldRefInput<$PrismaModel> = FieldRefInputType<$P
  * Reference to a field of type 'EducationLevel[]'
  */
 export type ListEnumEducationLevelFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EducationLevel[]'>
-    
-
-
-/**
- * Reference to a field of type 'Boolean'
- */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 
@@ -2832,6 +3028,8 @@ export interface PrismaClientOptionsWithAdapter extends PrismaClientBaseOptions 
 export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaClientOptionsWithAdapter
 export type GlobalOmitConfig = {
   user?: Prisma.UserOmit
+  applicationSettings?: Prisma.ApplicationSettingsOmit
+  applicationVacancy?: Prisma.ApplicationVacancyOmit
   userContact?: Prisma.UserContactOmit
   userProfile?: Prisma.UserProfileOmit
   userLanguage?: Prisma.UserLanguageOmit

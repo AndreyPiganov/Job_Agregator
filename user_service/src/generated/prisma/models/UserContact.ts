@@ -388,10 +388,6 @@ export type UserContactUncheckedUpdateOneWithoutUserNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserContactUpdateToOneWithWhereWithoutUserInput, Prisma.UserContactUpdateWithoutUserInput>, Prisma.UserContactUncheckedUpdateWithoutUserInput>
 }
 
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
-}
-
 export type UserContactCreateWithoutUserInput = {
   email?: string | null
   phoneNumber?: string | null

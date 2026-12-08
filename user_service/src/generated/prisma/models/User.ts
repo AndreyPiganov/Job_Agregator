@@ -172,6 +172,8 @@ export type UserWhereInput = {
   savedSearches?: Prisma.SavedVacancySearchListRelationFilter
   favoriteVacancies?: Prisma.FavoriteVacancyListRelationFilter
   hiddenVacancies?: Prisma.HiddenVacancyListRelationFilter
+  applicationSettings?: Prisma.XOR<Prisma.ApplicationSettingsNullableScalarRelationFilter, Prisma.ApplicationSettingsWhereInput> | null
+  applicationVacancies?: Prisma.ApplicationVacancyListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -184,6 +186,8 @@ export type UserOrderByWithRelationInput = {
   savedSearches?: Prisma.SavedVacancySearchOrderByRelationAggregateInput
   favoriteVacancies?: Prisma.FavoriteVacancyOrderByRelationAggregateInput
   hiddenVacancies?: Prisma.HiddenVacancyOrderByRelationAggregateInput
+  applicationSettings?: Prisma.ApplicationSettingsOrderByWithRelationInput
+  applicationVacancies?: Prisma.ApplicationVacancyOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -199,6 +203,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   savedSearches?: Prisma.SavedVacancySearchListRelationFilter
   favoriteVacancies?: Prisma.FavoriteVacancyListRelationFilter
   hiddenVacancies?: Prisma.HiddenVacancyListRelationFilter
+  applicationSettings?: Prisma.XOR<Prisma.ApplicationSettingsNullableScalarRelationFilter, Prisma.ApplicationSettingsWhereInput> | null
+  applicationVacancies?: Prisma.ApplicationVacancyListRelationFilter
 }, "id">
 
 export type UserOrderByWithAggregationInput = {
@@ -229,6 +235,8 @@ export type UserCreateInput = {
   savedSearches?: Prisma.SavedVacancySearchCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -241,6 +249,8 @@ export type UserUncheckedCreateInput = {
   savedSearches?: Prisma.SavedVacancySearchUncheckedCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -253,6 +263,8 @@ export type UserUpdateInput = {
   savedSearches?: Prisma.SavedVacancySearchUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -265,6 +277,8 @@ export type UserUncheckedUpdateInput = {
   savedSearches?: Prisma.SavedVacancySearchUncheckedUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -314,6 +328,34 @@ export type StringFieldUpdateOperationsInput = {
 
 export type DateTimeFieldUpdateOperationsInput = {
   set?: Date | string
+}
+
+export type UserCreateNestedOneWithoutApplicationSettingsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutApplicationSettingsInput, Prisma.UserUncheckedCreateWithoutApplicationSettingsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutApplicationSettingsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutApplicationSettingsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutApplicationSettingsInput, Prisma.UserUncheckedCreateWithoutApplicationSettingsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutApplicationSettingsInput
+  upsert?: Prisma.UserUpsertWithoutApplicationSettingsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutApplicationSettingsInput, Prisma.UserUpdateWithoutApplicationSettingsInput>, Prisma.UserUncheckedUpdateWithoutApplicationSettingsInput>
+}
+
+export type UserCreateNestedOneWithoutApplicationVacanciesInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutApplicationVacanciesInput, Prisma.UserUncheckedCreateWithoutApplicationVacanciesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutApplicationVacanciesInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutApplicationVacanciesNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutApplicationVacanciesInput, Prisma.UserUncheckedCreateWithoutApplicationVacanciesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutApplicationVacanciesInput
+  upsert?: Prisma.UserUpsertWithoutApplicationVacanciesInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutApplicationVacanciesInput, Prisma.UserUpdateWithoutApplicationVacanciesInput>, Prisma.UserUncheckedUpdateWithoutApplicationVacanciesInput>
 }
 
 export type UserCreateNestedOneWithoutContactInput = {
@@ -400,6 +442,142 @@ export type UserUpdateOneRequiredWithoutHiddenVacanciesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutHiddenVacanciesInput, Prisma.UserUpdateWithoutHiddenVacanciesInput>, Prisma.UserUncheckedUpdateWithoutHiddenVacanciesInput>
 }
 
+export type UserCreateWithoutApplicationSettingsInput = {
+  id: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  profile?: Prisma.UserProfileCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactCreateNestedOneWithoutUserInput
+  resumes?: Prisma.ResumeCreateNestedManyWithoutUserInput
+  savedSearches?: Prisma.SavedVacancySearchCreateNestedManyWithoutUserInput
+  favoriteVacancies?: Prisma.FavoriteVacancyCreateNestedManyWithoutUserInput
+  hiddenVacancies?: Prisma.HiddenVacancyCreateNestedManyWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutApplicationSettingsInput = {
+  id: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  profile?: Prisma.UserProfileUncheckedCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactUncheckedCreateNestedOneWithoutUserInput
+  resumes?: Prisma.ResumeUncheckedCreateNestedManyWithoutUserInput
+  savedSearches?: Prisma.SavedVacancySearchUncheckedCreateNestedManyWithoutUserInput
+  favoriteVacancies?: Prisma.FavoriteVacancyUncheckedCreateNestedManyWithoutUserInput
+  hiddenVacancies?: Prisma.HiddenVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutApplicationSettingsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutApplicationSettingsInput, Prisma.UserUncheckedCreateWithoutApplicationSettingsInput>
+}
+
+export type UserUpsertWithoutApplicationSettingsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutApplicationSettingsInput, Prisma.UserUncheckedUpdateWithoutApplicationSettingsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutApplicationSettingsInput, Prisma.UserUncheckedCreateWithoutApplicationSettingsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutApplicationSettingsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutApplicationSettingsInput, Prisma.UserUncheckedUpdateWithoutApplicationSettingsInput>
+}
+
+export type UserUpdateWithoutApplicationSettingsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profile?: Prisma.UserProfileUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUpdateOneWithoutUserNestedInput
+  resumes?: Prisma.ResumeUpdateManyWithoutUserNestedInput
+  savedSearches?: Prisma.SavedVacancySearchUpdateManyWithoutUserNestedInput
+  favoriteVacancies?: Prisma.FavoriteVacancyUpdateManyWithoutUserNestedInput
+  hiddenVacancies?: Prisma.HiddenVacancyUpdateManyWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutApplicationSettingsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profile?: Prisma.UserProfileUncheckedUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUncheckedUpdateOneWithoutUserNestedInput
+  resumes?: Prisma.ResumeUncheckedUpdateManyWithoutUserNestedInput
+  savedSearches?: Prisma.SavedVacancySearchUncheckedUpdateManyWithoutUserNestedInput
+  favoriteVacancies?: Prisma.FavoriteVacancyUncheckedUpdateManyWithoutUserNestedInput
+  hiddenVacancies?: Prisma.HiddenVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutApplicationVacanciesInput = {
+  id: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  profile?: Prisma.UserProfileCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactCreateNestedOneWithoutUserInput
+  resumes?: Prisma.ResumeCreateNestedManyWithoutUserInput
+  savedSearches?: Prisma.SavedVacancySearchCreateNestedManyWithoutUserInput
+  favoriteVacancies?: Prisma.FavoriteVacancyCreateNestedManyWithoutUserInput
+  hiddenVacancies?: Prisma.HiddenVacancyCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsCreateNestedOneWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutApplicationVacanciesInput = {
+  id: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  profile?: Prisma.UserProfileUncheckedCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactUncheckedCreateNestedOneWithoutUserInput
+  resumes?: Prisma.ResumeUncheckedCreateNestedManyWithoutUserInput
+  savedSearches?: Prisma.SavedVacancySearchUncheckedCreateNestedManyWithoutUserInput
+  favoriteVacancies?: Prisma.FavoriteVacancyUncheckedCreateNestedManyWithoutUserInput
+  hiddenVacancies?: Prisma.HiddenVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedCreateNestedOneWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutApplicationVacanciesInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutApplicationVacanciesInput, Prisma.UserUncheckedCreateWithoutApplicationVacanciesInput>
+}
+
+export type UserUpsertWithoutApplicationVacanciesInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutApplicationVacanciesInput, Prisma.UserUncheckedUpdateWithoutApplicationVacanciesInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutApplicationVacanciesInput, Prisma.UserUncheckedCreateWithoutApplicationVacanciesInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutApplicationVacanciesInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutApplicationVacanciesInput, Prisma.UserUncheckedUpdateWithoutApplicationVacanciesInput>
+}
+
+export type UserUpdateWithoutApplicationVacanciesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profile?: Prisma.UserProfileUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUpdateOneWithoutUserNestedInput
+  resumes?: Prisma.ResumeUpdateManyWithoutUserNestedInput
+  savedSearches?: Prisma.SavedVacancySearchUpdateManyWithoutUserNestedInput
+  favoriteVacancies?: Prisma.FavoriteVacancyUpdateManyWithoutUserNestedInput
+  hiddenVacancies?: Prisma.HiddenVacancyUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUpdateOneWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutApplicationVacanciesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profile?: Prisma.UserProfileUncheckedUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUncheckedUpdateOneWithoutUserNestedInput
+  resumes?: Prisma.ResumeUncheckedUpdateManyWithoutUserNestedInput
+  savedSearches?: Prisma.SavedVacancySearchUncheckedUpdateManyWithoutUserNestedInput
+  favoriteVacancies?: Prisma.FavoriteVacancyUncheckedUpdateManyWithoutUserNestedInput
+  hiddenVacancies?: Prisma.HiddenVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedUpdateOneWithoutUserNestedInput
+}
+
 export type UserCreateWithoutContactInput = {
   id: string
   createdAt?: Date | string
@@ -409,6 +587,8 @@ export type UserCreateWithoutContactInput = {
   savedSearches?: Prisma.SavedVacancySearchCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutContactInput = {
@@ -420,6 +600,8 @@ export type UserUncheckedCreateWithoutContactInput = {
   savedSearches?: Prisma.SavedVacancySearchUncheckedCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutContactInput = {
@@ -447,6 +629,8 @@ export type UserUpdateWithoutContactInput = {
   savedSearches?: Prisma.SavedVacancySearchUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutContactInput = {
@@ -458,6 +642,8 @@ export type UserUncheckedUpdateWithoutContactInput = {
   savedSearches?: Prisma.SavedVacancySearchUncheckedUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutProfileInput = {
@@ -469,6 +655,8 @@ export type UserCreateWithoutProfileInput = {
   savedSearches?: Prisma.SavedVacancySearchCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutProfileInput = {
@@ -480,6 +668,8 @@ export type UserUncheckedCreateWithoutProfileInput = {
   savedSearches?: Prisma.SavedVacancySearchUncheckedCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutProfileInput = {
@@ -507,6 +697,8 @@ export type UserUpdateWithoutProfileInput = {
   savedSearches?: Prisma.SavedVacancySearchUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutProfileInput = {
@@ -518,6 +710,8 @@ export type UserUncheckedUpdateWithoutProfileInput = {
   savedSearches?: Prisma.SavedVacancySearchUncheckedUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutResumesInput = {
@@ -529,6 +723,8 @@ export type UserCreateWithoutResumesInput = {
   savedSearches?: Prisma.SavedVacancySearchCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutResumesInput = {
@@ -540,6 +736,8 @@ export type UserUncheckedCreateWithoutResumesInput = {
   savedSearches?: Prisma.SavedVacancySearchUncheckedCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutResumesInput = {
@@ -567,6 +765,8 @@ export type UserUpdateWithoutResumesInput = {
   savedSearches?: Prisma.SavedVacancySearchUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutResumesInput = {
@@ -578,6 +778,8 @@ export type UserUncheckedUpdateWithoutResumesInput = {
   savedSearches?: Prisma.SavedVacancySearchUncheckedUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutSavedSearchesInput = {
@@ -589,6 +791,8 @@ export type UserCreateWithoutSavedSearchesInput = {
   resumes?: Prisma.ResumeCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutSavedSearchesInput = {
@@ -600,6 +804,8 @@ export type UserUncheckedCreateWithoutSavedSearchesInput = {
   resumes?: Prisma.ResumeUncheckedCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutSavedSearchesInput = {
@@ -627,6 +833,8 @@ export type UserUpdateWithoutSavedSearchesInput = {
   resumes?: Prisma.ResumeUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSavedSearchesInput = {
@@ -638,6 +846,8 @@ export type UserUncheckedUpdateWithoutSavedSearchesInput = {
   resumes?: Prisma.ResumeUncheckedUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutFavoriteVacanciesInput = {
@@ -649,6 +859,8 @@ export type UserCreateWithoutFavoriteVacanciesInput = {
   resumes?: Prisma.ResumeCreateNestedManyWithoutUserInput
   savedSearches?: Prisma.SavedVacancySearchCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutFavoriteVacanciesInput = {
@@ -660,6 +872,8 @@ export type UserUncheckedCreateWithoutFavoriteVacanciesInput = {
   resumes?: Prisma.ResumeUncheckedCreateNestedManyWithoutUserInput
   savedSearches?: Prisma.SavedVacancySearchUncheckedCreateNestedManyWithoutUserInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutFavoriteVacanciesInput = {
@@ -687,6 +901,8 @@ export type UserUpdateWithoutFavoriteVacanciesInput = {
   resumes?: Prisma.ResumeUpdateManyWithoutUserNestedInput
   savedSearches?: Prisma.SavedVacancySearchUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutFavoriteVacanciesInput = {
@@ -698,6 +914,8 @@ export type UserUncheckedUpdateWithoutFavoriteVacanciesInput = {
   resumes?: Prisma.ResumeUncheckedUpdateManyWithoutUserNestedInput
   savedSearches?: Prisma.SavedVacancySearchUncheckedUpdateManyWithoutUserNestedInput
   hiddenVacancies?: Prisma.HiddenVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutHiddenVacanciesInput = {
@@ -709,6 +927,8 @@ export type UserCreateWithoutHiddenVacanciesInput = {
   resumes?: Prisma.ResumeCreateNestedManyWithoutUserInput
   savedSearches?: Prisma.SavedVacancySearchCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutHiddenVacanciesInput = {
@@ -720,6 +940,8 @@ export type UserUncheckedCreateWithoutHiddenVacanciesInput = {
   resumes?: Prisma.ResumeUncheckedCreateNestedManyWithoutUserInput
   savedSearches?: Prisma.SavedVacancySearchUncheckedCreateNestedManyWithoutUserInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedCreateNestedManyWithoutUserInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedCreateNestedOneWithoutUserInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutHiddenVacanciesInput = {
@@ -747,6 +969,8 @@ export type UserUpdateWithoutHiddenVacanciesInput = {
   resumes?: Prisma.ResumeUpdateManyWithoutUserNestedInput
   savedSearches?: Prisma.SavedVacancySearchUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutHiddenVacanciesInput = {
@@ -758,6 +982,8 @@ export type UserUncheckedUpdateWithoutHiddenVacanciesInput = {
   resumes?: Prisma.ResumeUncheckedUpdateManyWithoutUserNestedInput
   savedSearches?: Prisma.SavedVacancySearchUncheckedUpdateManyWithoutUserNestedInput
   favoriteVacancies?: Prisma.FavoriteVacancyUncheckedUpdateManyWithoutUserNestedInput
+  applicationSettings?: Prisma.ApplicationSettingsUncheckedUpdateOneWithoutUserNestedInput
+  applicationVacancies?: Prisma.ApplicationVacancyUncheckedUpdateManyWithoutUserNestedInput
 }
 
 
@@ -770,6 +996,7 @@ export type UserCountOutputType = {
   savedSearches: number
   favoriteVacancies: number
   hiddenVacancies: number
+  applicationVacancies: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -777,6 +1004,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   savedSearches?: boolean | UserCountOutputTypeCountSavedSearchesArgs
   favoriteVacancies?: boolean | UserCountOutputTypeCountFavoriteVacanciesArgs
   hiddenVacancies?: boolean | UserCountOutputTypeCountHiddenVacanciesArgs
+  applicationVacancies?: boolean | UserCountOutputTypeCountApplicationVacanciesArgs
 }
 
 /**
@@ -817,6 +1045,13 @@ export type UserCountOutputTypeCountHiddenVacanciesArgs<ExtArgs extends runtime.
   where?: Prisma.HiddenVacancyWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountApplicationVacanciesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ApplicationVacancyWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -828,6 +1063,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   savedSearches?: boolean | Prisma.User$savedSearchesArgs<ExtArgs>
   favoriteVacancies?: boolean | Prisma.User$favoriteVacanciesArgs<ExtArgs>
   hiddenVacancies?: boolean | Prisma.User$hiddenVacanciesArgs<ExtArgs>
+  applicationSettings?: boolean | Prisma.User$applicationSettingsArgs<ExtArgs>
+  applicationVacancies?: boolean | Prisma.User$applicationVacanciesArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -857,6 +1094,8 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   savedSearches?: boolean | Prisma.User$savedSearchesArgs<ExtArgs>
   favoriteVacancies?: boolean | Prisma.User$favoriteVacanciesArgs<ExtArgs>
   hiddenVacancies?: boolean | Prisma.User$hiddenVacanciesArgs<ExtArgs>
+  applicationSettings?: boolean | Prisma.User$applicationSettingsArgs<ExtArgs>
+  applicationVacancies?: boolean | Prisma.User$applicationVacanciesArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -871,6 +1110,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     savedSearches: Prisma.$SavedVacancySearchPayload<ExtArgs>[]
     favoriteVacancies: Prisma.$FavoriteVacancyPayload<ExtArgs>[]
     hiddenVacancies: Prisma.$HiddenVacancyPayload<ExtArgs>[]
+    applicationSettings: Prisma.$ApplicationSettingsPayload<ExtArgs> | null
+    applicationVacancies: Prisma.$ApplicationVacancyPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1276,6 +1517,8 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   savedSearches<T extends Prisma.User$savedSearchesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$savedSearchesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SavedVacancySearchPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   favoriteVacancies<T extends Prisma.User$favoriteVacanciesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$favoriteVacanciesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FavoriteVacancyPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   hiddenVacancies<T extends Prisma.User$hiddenVacanciesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$hiddenVacanciesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$HiddenVacancyPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  applicationSettings<T extends Prisma.User$applicationSettingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$applicationSettingsArgs<ExtArgs>>): Prisma.Prisma__ApplicationSettingsClient<runtime.Types.Result.GetResult<Prisma.$ApplicationSettingsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  applicationVacancies<T extends Prisma.User$applicationVacanciesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$applicationVacanciesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ApplicationVacancyPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1832,6 +2075,49 @@ export type User$hiddenVacanciesArgs<ExtArgs extends runtime.Types.Extensions.In
   take?: number
   skip?: number
   distinct?: Prisma.HiddenVacancyScalarFieldEnum | Prisma.HiddenVacancyScalarFieldEnum[]
+}
+
+/**
+ * User.applicationSettings
+ */
+export type User$applicationSettingsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ApplicationSettings
+   */
+  select?: Prisma.ApplicationSettingsSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ApplicationSettings
+   */
+  omit?: Prisma.ApplicationSettingsOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ApplicationSettingsInclude<ExtArgs> | null
+  where?: Prisma.ApplicationSettingsWhereInput
+}
+
+/**
+ * User.applicationVacancies
+ */
+export type User$applicationVacanciesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ApplicationVacancy
+   */
+  select?: Prisma.ApplicationVacancySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ApplicationVacancy
+   */
+  omit?: Prisma.ApplicationVacancyOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ApplicationVacancyInclude<ExtArgs> | null
+  where?: Prisma.ApplicationVacancyWhereInput
+  orderBy?: Prisma.ApplicationVacancyOrderByWithRelationInput | Prisma.ApplicationVacancyOrderByWithRelationInput[]
+  cursor?: Prisma.ApplicationVacancyWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ApplicationVacancyScalarFieldEnum | Prisma.ApplicationVacancyScalarFieldEnum[]
 }
 
 /**

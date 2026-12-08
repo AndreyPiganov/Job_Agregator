@@ -330,10 +330,6 @@ export type EducationSpecializationUpdateOneWithoutEducationsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.EducationSpecializationUpdateToOneWithWhereWithoutEducationsInput, Prisma.EducationSpecializationUpdateWithoutEducationsInput>, Prisma.EducationSpecializationUncheckedUpdateWithoutEducationsInput>
 }
 
-export type BoolFieldUpdateOperationsInput = {
-  set?: boolean
-}
-
 export type EducationSpecializationCreateWithoutEducationsInput = {
   name: string
   isActive?: boolean

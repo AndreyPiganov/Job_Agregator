@@ -22,9 +22,64 @@ model User {
   savedSearches     SavedVacancySearch[]
   favoriteVacancies FavoriteVacancy[]
   hiddenVacancies   HiddenVacancy[]
+  applicationSettings ApplicationSettings?
+  applicationVacancies ApplicationVacancy[]
 
   @@index([createdAt(sort: Desc)])
   @@map("users")
+  @@schema("user")
+}
+
+model ApplicationSettings {
+  userId          String   @id @map("user_id") @db.Uuid
+  tracks          String[] @default(["node", "go", "devops"])
+  minimumSalary   Int      @default(0) @map("minimum_salary")
+  remoteOnly      Boolean  @default(false) @map("remote_only")
+  minimumMatch    Int      @default(85) @map("minimum_match")
+  dailyLimit      Int      @default(5) @map("daily_limit")
+  mode            String   @default("draft")
+  resumeId        String?  @map("resume_id") @db.Uuid
+  hhResumeId      String?  @map("hh_resume_id")
+  hhResumeIds     String[] @default([]) @map("hh_resume_ids")
+  hhSession       String?  @map("hh_session") @db.Text
+  hhCodeHash      String?  @unique @map("hh_code_hash")
+  hhCodeExpires   DateTime? @map("hh_code_expires") @db.Timestamptz(3)
+  telegramChatId  String?  @unique @map("telegram_chat_id")
+  telegramCodeHash String? @unique @map("telegram_code_hash")
+  telegramCodeExpires DateTime? @map("telegram_code_expires") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("application_settings")
+  @@schema("user")
+}
+
+model ApplicationVacancy {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  hhId          String    @map("hh_id")
+  url           String
+  source        String
+  title         String
+  description   String    @db.Text
+  salaryMax     Int?      @map("salary_max")
+  workFormat    String    @default("unknown") @map("work_format")
+  state         String    @default("new")
+  score         Int?
+  gaps          String[]  @default([])
+  coverLetter   String    @default("") @map("cover_letter") @db.Text
+  reason        String    @default("")
+  dispatchAt    DateTime? @map("dispatch_at") @db.Timestamptz(3)
+  notifiedAt    DateTime? @map("notified_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, hhId])
+  @@index([state, updatedAt])
+  @@index([userId, dispatchAt])
+  @@map("application_vacancies")
   @@schema("user")
 }
 

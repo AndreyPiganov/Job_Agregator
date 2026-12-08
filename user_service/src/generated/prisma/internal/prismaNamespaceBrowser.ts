@@ -52,6 +52,8 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   User: 'User',
+  ApplicationSettings: 'ApplicationSettings',
+  ApplicationVacancy: 'ApplicationVacancy',
   UserContact: 'UserContact',
   UserProfile: 'UserProfile',
   UserLanguage: 'UserLanguage',
@@ -98,6 +100,52 @@ export const UserScalarFieldEnum = {
 } as const
 
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
+
+
+export const ApplicationSettingsScalarFieldEnum = {
+  userId: 'userId',
+  tracks: 'tracks',
+  minimumSalary: 'minimumSalary',
+  remoteOnly: 'remoteOnly',
+  minimumMatch: 'minimumMatch',
+  dailyLimit: 'dailyLimit',
+  mode: 'mode',
+  resumeId: 'resumeId',
+  hhResumeId: 'hhResumeId',
+  hhResumeIds: 'hhResumeIds',
+  hhSession: 'hhSession',
+  hhCodeHash: 'hhCodeHash',
+  hhCodeExpires: 'hhCodeExpires',
+  telegramChatId: 'telegramChatId',
+  telegramCodeHash: 'telegramCodeHash',
+  telegramCodeExpires: 'telegramCodeExpires'
+} as const
+
+export type ApplicationSettingsScalarFieldEnum = (typeof ApplicationSettingsScalarFieldEnum)[keyof typeof ApplicationSettingsScalarFieldEnum]
+
+
+export const ApplicationVacancyScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  hhId: 'hhId',
+  url: 'url',
+  source: 'source',
+  title: 'title',
+  description: 'description',
+  salaryMax: 'salaryMax',
+  workFormat: 'workFormat',
+  state: 'state',
+  score: 'score',
+  gaps: 'gaps',
+  coverLetter: 'coverLetter',
+  reason: 'reason',
+  dispatchAt: 'dispatchAt',
+  notifiedAt: 'notifiedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ApplicationVacancyScalarFieldEnum = (typeof ApplicationVacancyScalarFieldEnum)[keyof typeof ApplicationVacancyScalarFieldEnum]
 
 
 export const UserContactScalarFieldEnum = {

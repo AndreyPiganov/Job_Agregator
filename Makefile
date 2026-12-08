@@ -305,9 +305,9 @@ proto-tools:
 proto-generate:
 	buf lint
 	buf generate
-	buf build --path contracts/vacancy/v1/vacancy.proto --path contracts/auth/v1/auth.proto --path contracts/user/v1/user.proto -o $(GATEWAY_DIR)/src/generated/contracts.binpb
+	buf build --path contracts/vacancy/v1/vacancy.proto --path contracts/auth/v1/auth.proto --path contracts/user/v1/user.proto --path contracts/user/v1/applications.proto -o $(GATEWAY_DIR)/src/generated/contracts.binpb
 	buf build --path contracts/auth/v1/auth.proto --path contracts/user/v1/user.proto -o $(AUTH_DIR)/src/generated/contracts.binpb
-	buf build --path contracts/user/v1/user.proto -o $(USER_DIR)/src/generated/contracts.binpb
+	buf build --path contracts/user/v1/user.proto --path contracts/user/v1/applications.proto -o $(USER_DIR)/src/generated/contracts.binpb
 	cd $(GATEWAY_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"
 	cd $(AUTH_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"
 	cd $(USER_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"

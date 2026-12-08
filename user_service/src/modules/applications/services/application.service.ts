@@ -1,0 +1,241 @@
+import { Injectable } from '@nestjs/common';
+import { UserApplicationError as AppError } from '../../../common/errors/user-application.error';
+import type { ApplicationSettings as Settings, ApplicationVacancy as Vacancy } from '../../../generated/prisma/client';
+import type {
+  ApplicationConnectionStatus,
+  ApplicationSettings,
+  ApplicationVacancy,
+  ApplicationVacancyInput,
+} from '../../../generated/user/v1/applications';
+import { ApplicationIntegrations } from '../clients/application-integrations';
+import { ApplicationRepository } from '../repositories/application.repository';
+import {
+  editable,
+  hashCode,
+  hhVacancyUrl,
+  modes,
+  pairingCode,
+  sealSession,
+  tracks,
+  workFormats,
+} from '../utils/application-policy';
+
+@Injectable()
+export class ApplicationService {
+  constructor(
+    private readonly repo: ApplicationRepository,
+    private readonly integrations: ApplicationIntegrations,
+  ) {}
+
+  async workspace(userId: string) {
+    const [settings, vacancies] = await Promise.all([this.repo.settings(userId), this.repo.list(userId)]);
+    return {
+      settings: toSettings(settings),
+      vacancies: vacancies.map(toVacancy),
+      connections: this.connections(settings),
+    };
+  }
+
+  async settings(userId: string, settings?: ApplicationSettings) {
+    if (
+      !settings ||
+      settings.tracks.some((track) => !tracks.includes(track)) ||
+      !modes.includes(settings.mode) ||
+      settings.minimum_match < 85 ||
+      settings.minimum_match > 100 ||
+      settings.daily_limit < 1 ||
+      settings.daily_limit > 20 ||
+      settings.minimum_salary_rub > 10_000_000
+    ) {
+      throw AppError.invalidArgument('Проверь направления, зарплату, порог мэтча и дневной лимит.');
+    }
+    const current = await this.repo.settings(userId);
+    if (settings.resume_id && !(await this.repo.resume(userId, settings.resume_id))) {
+      throw AppError.notFound('Резюме');
+    }
+    if (settings.hh_resume_id && !current.hhResumeIds.includes(settings.hh_resume_id)) {
+      throw AppError.invalidArgument('Выбери резюме из подключённого аккаунта HH.');
+    }
+    if (settings.mode !== 'draft' && (!this.integrations.liveEnabled || !current.hhSession || !settings.hh_resume_id)) {
+      throw AppError.failedPrecondition('Для отправки нужны включённый worker, сессия HH и выбранное резюме HH.');
+    }
+    if (settings.mode === 'auto' && (!settings.resume_id || !this.integrations.modelConfigured)) {
+      throw AppError.failedPrecondition('Для автооткликов нужны резюме с фактами и настроенная модель.');
+    }
+    await this.repo.updateSettings(userId, {
+      tracks: [...new Set(settings.tracks)],
+      minimumSalary: settings.minimum_salary_rub,
+      remoteOnly: settings.remote_only,
+      minimumMatch: settings.minimum_match,
+      dailyLimit: settings.daily_limit,
+      resumeId: settings.resume_id || null,
+      hhResumeId: settings.hh_resume_id || null,
+      mode: settings.mode,
+    });
+    return this.workspace(userId);
+  }
+
+  async save(userId: string, vacancy?: ApplicationVacancyInput, source = 'manual') {
+    const hh = vacancy && hhVacancyUrl(vacancy.url);
+    if (
+      !vacancy ||
+      !hh ||
+      !workFormats.includes(vacancy.work_format || 'unknown') ||
+      vacancy.title.length > 240 ||
+      vacancy.description.length > 20_000 ||
+      vacancy.salary_max_rub > 10_000_000
+    ) {
+      throw AppError.invalidArgument('Укажи ссылку на вакансию HH и проверь поля.');
+    }
+    await this.repo.settings(userId);
+    return toVacancy(
+      await this.repo.save(userId, hh.id, {
+        url: hh.url,
+        title: vacancy.title.trim() || `Вакансия HH №${hh.id}`,
+        description: vacancy.description.trim(),
+        salaryMax: vacancy.salary_max_rub || null,
+        workFormat: vacancy.work_format || 'unknown',
+        source,
+      }),
+    );
+  }
+
+  async draft(userId: string, id: string) {
+    return this.change(userId, id, editable, { state: 'new', reason: '', score: null, gaps: [], notifiedAt: null });
+  }
+
+  async review(userId: string, id: string, coverLetter: string, queue: boolean) {
+    const letter = coverLetter.trim();
+    if (!letter || letter.length > 3000) throw AppError.invalidArgument('Добавь письмо до 3000 символов.');
+    if (queue) {
+      const settings = await this.repo.settings(userId);
+      if (!this.integrations.liveEnabled || !settings.hhSession || !settings.hhResumeId || settings.mode === 'draft') {
+        throw AppError.failedPrecondition('Подключи HH, выбери резюме и включи отправку в настройках.');
+      }
+    }
+    return this.change(userId, id, editable, {
+      state: queue ? 'approved' : 'draft',
+      coverLetter: letter,
+      reason: '',
+      notifiedAt: null,
+    });
+  }
+
+  async code(userId: string, provider: string) {
+    await this.repo.settings(userId);
+    const code = pairingCode();
+    const expires = new Date(Date.now() + 10 * 60_000);
+    if (provider === 'hh' && this.integrations.browserConfigured) {
+      await this.repo.updateSettings(userId, { hhCodeHash: hashCode(code), hhCodeExpires: expires });
+      return { code, url: '', expires_in: 600 };
+    }
+    const bot = process.env.APPLICATION_TELEGRAM_BOT;
+    if (provider !== 'telegram' || !bot || !/^\w{5,32}$/.test(bot) || !process.env.APPLICATION_TELEGRAM_TOKEN) {
+      throw AppError.failedPrecondition('Интеграция пока не настроена.');
+    }
+    await this.repo.updateSettings(userId, { telegramCodeHash: hashCode(code), telegramCodeExpires: expires });
+    return { code, url: `https://t.me/${bot}?start=${code}`, expires_in: 600 };
+  }
+
+  async connectHh(code: string, storageState: string) {
+    if (
+      !this.integrations.browserConfigured ||
+      !/^[\w-]{32}$/.test(code) ||
+      !storageState ||
+      storageState.length > 256_000
+    ) {
+      throw AppError.invalidArgument('Некорректные данные подключения HH.');
+    }
+    const hash = hashCode(code);
+    const pending = await this.repo.findHhCode(hash);
+    if (!pending) throw AppError.notFound('Код подключения');
+    const ids = await this.integrations.verifyHh(storageState).catch(() => []);
+    if (!ids.length) throw AppError.failedPrecondition('На HH не подтверждён вход или нет резюме.');
+    const saved = await this.repo.finishHh(pending.userId, hash, sealSession(pending.userId, storageState), ids);
+    if (!saved) throw AppError.notFound('Код подключения');
+    return this.connections(await this.repo.settings(pending.userId));
+  }
+
+  async disconnect(userId: string, provider: string) {
+    await this.repo.settings(userId);
+    if (provider === 'hh') {
+      return this.connections(
+        await this.repo.updateSettings(userId, {
+          mode: 'draft',
+          hhSession: null,
+          hhResumeId: null,
+          hhResumeIds: [],
+          hhCodeHash: null,
+          hhCodeExpires: null,
+        }),
+      );
+    }
+    if (provider === 'telegram') {
+      return this.connections(
+        await this.repo.updateSettings(userId, {
+          telegramChatId: null,
+          telegramCodeHash: null,
+          telegramCodeExpires: null,
+        }),
+      );
+    }
+    throw AppError.invalidArgument('Неизвестный провайдер.');
+  }
+
+  private connections(settings: Settings): ApplicationConnectionStatus {
+    return {
+      hh_connected: Boolean(settings.hhSession),
+      hh_resume_ids: settings.hhResumeIds,
+      telegram_connected: Boolean(settings.telegramChatId),
+      live_enabled: this.integrations.liveEnabled,
+    };
+  }
+
+  private async change(
+    userId: string,
+    id: string,
+    states: string[],
+    data: Parameters<ApplicationRepository['transition']>[3],
+  ) {
+    if (!(await this.repo.transition(userId, id, states, data))) {
+      if (!(await this.repo.get(userId, id))) throw AppError.notFound('Вакансия');
+      throw AppError.failedPrecondition('Действие недоступно для текущего статуса отклика.');
+    }
+    const updated = await this.repo.get(userId, id);
+    if (!updated) throw AppError.notFound('Вакансия');
+    return toVacancy(updated);
+  }
+}
+
+function toSettings(settings: Settings): ApplicationSettings {
+  return {
+    tracks: settings.tracks,
+    minimum_salary_rub: settings.minimumSalary,
+    remote_only: settings.remoteOnly,
+    minimum_match: settings.minimumMatch,
+    daily_limit: settings.dailyLimit,
+    mode: settings.mode,
+    resume_id: settings.resumeId ?? '',
+    hh_resume_id: settings.hhResumeId ?? '',
+  };
+}
+
+function toVacancy(vacancy: Vacancy): ApplicationVacancy {
+  return {
+    id: vacancy.id,
+    hh_id: vacancy.hhId,
+    url: vacancy.url,
+    title: vacancy.title,
+    description: vacancy.description,
+    salary_max_rub: vacancy.salaryMax ?? 0,
+    work_format: vacancy.workFormat,
+    state: vacancy.state,
+    score: vacancy.score ?? undefined,
+    gaps: vacancy.gaps,
+    cover_letter: vacancy.coverLetter,
+    reason: vacancy.reason,
+    created_at: vacancy.createdAt.toISOString(),
+    updated_at: vacancy.updatedAt.toISOString(),
+    source: vacancy.source,
+  };
+}
