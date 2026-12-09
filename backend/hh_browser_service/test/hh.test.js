@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
-import { applyOnHh, sanitizeStorage, verifyAccount } from '../src/hh.js';
+import { applyOnHh, sanitizeStorage, verifyAccount, waitForHhLogin } from '../src/hh.js';
 
 test('storage state keeps HH data only', () => {
   const parsed = sanitizeStorage({
@@ -10,6 +10,35 @@ test('storage state keeps HH data only', () => {
     origins: [{ origin: 'https://hh.ru' }, { origin: 'http://hh.ru' }, { origin: 'https://example.com' }],
   });
   assert.deepEqual(parsed, { cookies: [{ domain: '.hh.ru' }], origins: [{ origin: 'https://hh.ru' }] });
+});
+
+test('interactive pairing waits until the signed-in resume page appears', async (t) => {
+  let signedIn = false;
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    if (req.url === '/applicant/resumes' && signedIn) return res.end('<a href="/resume/test-resume">Resume</a>');
+    if (req.url === '/applicant/resumes') {
+      res.writeHead(302, { location: '/login' });
+      return res.end();
+    }
+    return res.end('Waiting for the user to finish signing in');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch({ executablePath: process.env.TEST_CHROMIUM_PATH });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  let completed = false;
+  const pairing = waitForHhLogin(page, { origin, timeout: 5000 }).then((ids) => {
+    completed = true;
+    return ids;
+  });
+  await page.waitForURL(origin + '/login');
+  assert.equal(completed, false);
+  signedIn = true;
+  await page.goto(origin + '/applicant/resumes');
+  assert.deepEqual(await pairing, ['test-resume']);
 });
 
 test('browser confirms success, pauses on a challenge, and never retries ambiguous delivery', async (t) => {

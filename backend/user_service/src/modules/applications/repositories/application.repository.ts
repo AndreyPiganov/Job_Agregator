@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isPrismaKnownRequestError } from '../../../common/database/prisma-error';
 import { PrismaService } from '../../../common/database/prisma.service';
 import type { ApplicationSettings, ApplicationVacancy, Prisma } from '../../../generated/prisma/client';
 import { editable, filterReason, moscowDayStart } from '../utils/application-policy';
@@ -173,11 +174,17 @@ export class ApplicationRepository {
   }
 
   async finishTelegram(hash: string, chatId: string) {
-    const result = await this.db.applicationSettings.updateMany({
-      where: { telegramCodeHash: hash, telegramCodeExpires: { gt: new Date() } },
-      data: { telegramChatId: chatId, telegramCodeHash: null, telegramCodeExpires: null },
-    });
-    return result.count === 1;
+    try {
+      const result = await this.db.applicationSettings.updateMany({
+        where: { telegramCodeHash: hash, telegramCodeExpires: { gt: new Date() } },
+        data: { telegramChatId: chatId, telegramCodeHash: null, telegramCodeExpires: null },
+      });
+      return result.count === 1;
+    } catch (error) {
+      // The chat may already be linked to another account, including concurrent pairings.
+      if (isPrismaKnownRequestError(error) && error.code === 'P2002') return false;
+      throw error;
+    }
   }
 
   notifications() {

@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { api } from './dashboard';
 import type { Workspace } from './types';
 
@@ -9,15 +9,41 @@ type Props = {
   act: (action: () => Promise<void>) => Promise<void>; reload: () => Promise<void>;
 };
 type Resume = { id: string; title: string };
+type Provider = 'hh' | 'telegram';
+type Pairing = { code: string; url: string; expires_in: number };
 const trackOptions = { node: 'Node.js / NestJS', go: 'Go', devops: 'DevOps' };
 
 export function SettingsPanel({ workspace, busy, act, reload }: Props) {
   const { settings, connections } = workspace;
   const [resumes, setResumes] = useState<Resume[]>([]);
-  const [code, setCode] = useState<{ code: string; url: string; provider: string }>();
+  const [pending, setPending] = useState<(Pairing & { provider: Provider; expiresAt: number })>();
+  const [connectionMessage, setConnectionMessage] = useState('');
   const [resumeForm, setResumeForm] = useState(false);
   const [saved, setSaved] = useState(false);
   const liveReady = connections.live_enabled && connections.hh_connected;
+  const connected = pending?.provider === 'hh' ? connections.hh_connected : connections.telegram_connected;
+
+  useEffect(() => {
+    if (!pending || connected) return;
+    const expiresAt = pending.expiresAt;
+    let active = true;
+    let timeout: ReturnType<typeof setTimeout>;
+    async function check() {
+      if (!active) return;
+      if (Date.now() >= expiresAt) {
+        await reload();
+        if (active) {
+          setPending(undefined);
+          setConnectionMessage('Срок ссылки или кода привязки истёк. Нажми «Подключить» ещё раз.');
+        }
+        return;
+      }
+      if (!busy) await reload();
+      if (active) timeout = setTimeout(check, 5000);
+    }
+    timeout = setTimeout(check, 3000);
+    return () => { active = false; clearTimeout(timeout); };
+  }, [pending, connected, busy, reload]);
 
   function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,15 +72,16 @@ export function SettingsPanel({ workspace, busy, act, reload }: Props) {
     });
   }
 
-  async function connection(provider: string, connected: boolean) {
+  async function connection(provider: Provider, isConnected: boolean) {
     await act(async () => {
-      setCode(undefined);
-      if (connected) {
+      setPending(undefined);
+      setConnectionMessage('');
+      if (isConnected) {
         await api('applications/connections/' + provider, 'DELETE');
         await reload();
       } else {
-        const result = await api<{ code: string; url: string }>('applications/connections/' + provider, 'POST');
-        setCode({ ...result, provider });
+        const result = await api<Pairing>('applications/connections/' + provider, 'POST');
+        setPending({ ...result, provider, expiresAt: Date.now() + result.expires_in * 1000 });
       }
     });
   }
@@ -112,19 +139,24 @@ export function SettingsPanel({ workspace, busy, act, reload }: Props) {
     </section>
     <section className="card editor stack">
       <h2>Подключения</h2>
-      {[{ key: 'hh', label: 'HeadHunter', connected: connections.hh_connected },
-        { key: 'telegram', label: 'Telegram', connected: connections.telegram_connected }].map((item) =>
+      {([{ key: 'hh', label: 'HeadHunter', connected: connections.hh_connected },
+        { key: 'telegram', label: 'Telegram', connected: connections.telegram_connected }] as const).map((item) =>
         <div className="connection" key={item.key}>
           <div><h3>{item.label}</h3><p>{item.connected ? 'Подключено' : 'Не подключено'}</p></div>
           <button className="secondary" disabled={busy} onClick={() => void connection(item.key, item.connected)}>
-            {item.connected ? 'Отключить' : 'Подключить'}
+            {item.connected ? 'Отключить' : pending?.provider === item.key ? 'Новый код' : 'Подключить'}
           </button>
         </div>)}
-      {code && <div className="notice" role="status">
-        {code.url ? <><a href={code.url} target="_blank" rel="noreferrer">Открыть Telegram</a> и нажать Start.</>
-          : <><p>Запусти <code>npm run connect</code> в папке <code>hh_browser_service</code>, введи этот код и войди в HH.</p>
-            <code className="pairing-code">{code.code}</code></>}
-        <p>Код действует 10 минут. После подключения нажми «Обновить».</p>
+      {connectionMessage && <p className="notice" role="status">{connectionMessage}</p>}
+      {pending && !connected && <div className="notice stack">
+        {pending.provider === 'telegram'
+          ? <p><a href={pending.url} target="_blank" rel="noreferrer">Открыть бота в Telegram</a> и нажать Start.</p>
+          : <div>
+            <p>Запусти <code>npm run connect</code> из <code>backend/hh_browser_service</code> и введи код привязки.</p>
+            <code className="pairing-code">{pending.code}</code>
+            <p>Телефон или почту и код подтверждения введи в окне hh.ru.</p>
+          </div>}
+        <p role="status">Ожидаем подтверждения подключения.</p>
       </div>}
     </section>
   </div>;

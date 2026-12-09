@@ -3,6 +3,8 @@ import { chromium } from 'playwright';
 export const hhOrigin = 'https://hh.ru';
 export const resumeIdPattern = /^[a-z0-9_-]{8,100}$/i;
 const hhDomain = /^(?:[a-z0-9-]+\.)?hh\.ru$/i;
+const resumesPath = '/applicant/resumes';
+const resumeLinks = 'a[href^="/resume/"], a[href^="https://hh.ru/resume/"]';
 
 export function sanitizeStorage(value) {
   const parsed = typeof value === 'string' ? JSON.parse(value) : value;
@@ -50,16 +52,27 @@ async function blocked(page, response) {
 }
 
 export async function verifyAccount(page, origin = hhOrigin) {
-  const response = await page.goto(origin + '/applicant/resumes', { waitUntil: 'domcontentloaded' });
-  if (new URL(page.url()).origin !== origin || new URL(page.url()).pathname !== '/applicant/resumes' ||
+  const response = await page.goto(origin + resumesPath, { waitUntil: 'domcontentloaded' });
+  if (new URL(page.url()).origin !== origin || new URL(page.url()).pathname !== resumesPath ||
     !response?.ok() || await blocked(page, response)) return [];
-  const links = page.locator('a[href^="/resume/"], a[href^="https://hh.ru/resume/"]');
+  const links = page.locator(resumeLinks);
   await links.first().waitFor({ state: 'visible' }).catch(() => undefined);
   const hrefs = await links.evaluateAll((elements) => elements.map((link) => link.getAttribute('href')));
   return [...new Set(hrefs.map((href) => {
     const target = new URL(href, origin);
     return target.origin === origin ? /^\/resume\/([a-z0-9_-]{8,100})\/?$/i.exec(target.pathname)?.[1] : undefined;
   }).filter(Boolean))];
+}
+
+export async function waitForHhLogin(page, { origin = hhOrigin, timeout = 8 * 60_000 } = {}) {
+  await page.goto(origin + resumesPath, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+  await page.waitForFunction(
+    ({ origin, path, selector }) => location.origin === origin && location.pathname === path &&
+      Boolean(document.querySelector(selector)),
+    { origin, path: resumesPath, selector: resumeLinks },
+    { timeout },
+  );
+  return verifyAccount(page, origin);
 }
 
 const review = (reason) => ({ state: 'review', reason });

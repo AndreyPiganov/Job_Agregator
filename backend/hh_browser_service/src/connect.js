@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { chromium } from 'playwright';
-import { hhOrigin, sanitizeStorage, verifyAccount } from './hh.js';
+import { sanitizeStorage, waitForHhLogin } from './hh.js';
 
 const input = createInterface({ input: stdin, output: stdout });
 let browser;
@@ -16,19 +16,21 @@ try {
   browser = await chromium.launch({ headless: false, chromiumSandbox: true });
   const context = await browser.newContext({ locale: 'ru-RU' });
   const page = await context.newPage();
-  await page.goto(hhOrigin + '/applicant/resumes');
-  await input.question('Войди на hh.ru в открывшемся окне и нажми Enter здесь. ');
-  if (!(await verifyAccount(page)).length) throw new Error('Не удалось подтвердить вход и найти резюме на HH.');
+  console.log('Войди по телефону или почте и введи код в окне hh.ru. Если после входа откроется главная, перейди в «Мои резюме».');
+  if (!(await waitForHhLogin(page)).length) throw new Error('Не удалось подтвердить вход и найти резюме на HH.');
   const state = sanitizeStorage(await context.storageState());
   const res = await fetch(new URL('/api/v1/applications/connect-hh', base), {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code, storage_state: JSON.stringify(state) }),
     signal: AbortSignal.timeout(30_000), redirect: 'error',
   });
+  if (res.status === 404) throw new Error('Код привязки истёк или уже использован. Создай новый код в панели.');
   if (!res.ok) throw new Error(`Проверка сессии на сервере завершилась с HTTP ${res.status}.`);
   console.log('Аккаунт HH подключён. Выбери резюме в настройках панели.');
 } catch (error) {
-  if (error instanceof Error && !/playwright|Timeout|fetch/i.test(error.name + error.message)) {
+  if (error?.name === 'TimeoutError') {
+    console.error('Не дождался входа. Убедись, что открыта страница «Мои резюме» с резюме, и повтори привязку.');
+  } else if (error instanceof Error && !/playwright|fetch/i.test(error.name + error.message)) {
     console.error(error.message.split('\n')[0]);
   } else console.error('Не удалось подключить HH. Проверь браузер, адрес сервера и код.');
   process.exitCode = 1;

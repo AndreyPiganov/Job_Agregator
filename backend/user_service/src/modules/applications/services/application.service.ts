@@ -125,13 +125,16 @@ export class ApplicationService {
     await this.repo.settings(userId);
     const code = pairingCode();
     const expires = new Date(Date.now() + 10 * 60_000);
-    if (provider === 'hh' && this.integrations.browserConfigured) {
+    if (provider === 'hh') {
+      if (!this.integrations.browserConfigured) {
+        throw AppError.failedPrecondition('Для подключения HH настрой браузерный сервис и ключ сессий.');
+      }
       await this.repo.updateSettings(userId, { hhCodeHash: hashCode(code), hhCodeExpires: expires });
       return { code, url: '', expires_in: 600 };
     }
     const bot = process.env.APPLICATION_TELEGRAM_BOT;
     if (provider !== 'telegram' || !bot || !/^\w{5,32}$/.test(bot) || !process.env.APPLICATION_TELEGRAM_TOKEN) {
-      throw AppError.failedPrecondition('Интеграция пока не настроена.');
+      throw AppError.failedPrecondition('Для подключения Telegram настрой имя и токен бота.');
     }
     await this.repo.updateSettings(userId, { telegramCodeHash: hashCode(code), telegramCodeExpires: expires });
     return { code, url: `https://t.me/${bot}?start=${code}`, expires_in: 600 };
