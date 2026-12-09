@@ -27,7 +27,7 @@ proto-tools:
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@$(PROTOC_GEN_GO_GRPC_VERSION)
 
 proto-generate:
-	$(MAKE) -C .. proto-generate
+	$(MAKE) -C ../.. proto-generate
 
 sqlc-install:
 	go install github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION)

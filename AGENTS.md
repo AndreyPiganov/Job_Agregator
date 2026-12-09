@@ -8,6 +8,12 @@
 переусложнения. Разделяйте реальные ответственности, но не создавайте отдельный
 класс или файл для каждого метода только ради соответствия шаблону.
 
+## Каталоги проекта
+
+- `backend/` содержит сервисы, protobuf-контракты и проверки HTTP API.
+- `frontend/` содержит панель Next.js.
+- `inf/` содержит конфигурацию Nginx и Redis. Compose-файлы и Makefile находятся в корне.
+
 ## Границы сервисов
 
 - `gateway_service` — единственный публичный HTTP API. Здесь находятся HTTP
@@ -18,7 +24,7 @@
   образования, опыта, резюме и пользовательских справочников.
 - `vacancy_service` — владелец компаний и вакансий. Он предоставляет только
   внутренний gRPC API; не возвращайте в него HTTP transport.
-- `contracts` — единственный источник межсервисных protobuf-контрактов.
+- `backend/contracts` — единственный источник межсервисных protobuf-контрактов.
 - `parser_service` пока не реализован. Не проектируйте его поведение без
   отдельной задачи.
 
@@ -188,8 +194,8 @@ internal/logging/                настройка логирования
 
 ## Контракты и generated code
 
-- Редактируйте `contracts/auth/v1/auth.proto`, `contracts/user/v1/user.proto` и
-  `contracts/vacancy/v1/vacancy.proto`, а не generated файлы.
+- Редактируйте `backend/contracts/auth/v1/auth.proto`, `backend/contracts/user/v1/user.proto` и
+  `backend/contracts/vacancy/v1/vacancy.proto`, а не generated файлы.
 - После изменения контракта выполняйте `make proto-generate`.
 - Не меняйте generated Prisma, protobuf, Protovalidate или sqlc code вручную.
 - Внешний HTTP DTO может отличаться от protobuf; преобразование выполняется в

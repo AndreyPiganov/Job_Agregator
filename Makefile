@@ -1,9 +1,9 @@
 COMPOSE := docker compose
 COMPOSE_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
-VACANCY_DIR := vacancy_service
-GATEWAY_DIR := gateway_service
-AUTH_DIR := auth_service
-USER_DIR := user_service
+VACANCY_DIR := backend/vacancy_service
+GATEWAY_DIR := backend/gateway_service
+AUTH_DIR := backend/auth_service
+USER_DIR := backend/user_service
 
 .DEFAULT_GOAL := help
 
@@ -305,9 +305,9 @@ proto-tools:
 proto-generate:
 	buf lint
 	buf generate
-	buf build --path contracts/vacancy/v1/vacancy.proto --path contracts/auth/v1/auth.proto --path contracts/user/v1/user.proto --path contracts/user/v1/applications.proto -o $(GATEWAY_DIR)/src/generated/contracts.binpb
-	buf build --path contracts/auth/v1/auth.proto --path contracts/user/v1/user.proto -o $(AUTH_DIR)/src/generated/contracts.binpb
-	buf build --path contracts/user/v1/user.proto --path contracts/user/v1/applications.proto -o $(USER_DIR)/src/generated/contracts.binpb
+	buf build --path backend/contracts/vacancy/v1/vacancy.proto --path backend/contracts/auth/v1/auth.proto --path backend/contracts/user/v1/user.proto --path backend/contracts/user/v1/applications.proto -o $(GATEWAY_DIR)/src/generated/contracts.binpb
+	buf build --path backend/contracts/auth/v1/auth.proto --path backend/contracts/user/v1/user.proto -o $(AUTH_DIR)/src/generated/contracts.binpb
+	buf build --path backend/contracts/user/v1/user.proto --path backend/contracts/user/v1/applications.proto -o $(USER_DIR)/src/generated/contracts.binpb
 	cd $(GATEWAY_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"
 	cd $(AUTH_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"
 	cd $(USER_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"

@@ -2,21 +2,21 @@ version: v2
 
 plugins:
   - local: protoc-gen-go
-    out: vacancy_service
+    out: backend/vacancy_service
     types:
       - jobaggregator.vacancy.v1.VacancyService
     opt:
       - module=vacancy_service
 
   - local: protoc-gen-go-grpc
-    out: vacancy_service
+    out: backend/vacancy_service
     types:
       - jobaggregator.vacancy.v1.VacancyService
     opt:
       - module=vacancy_service
 
-  - local: gateway_service/node_modules/.bin/protoc-gen-ts_proto
-    out: gateway_service/src/generated
+  - local: backend/gateway_service/node_modules/.bin/protoc-gen-ts_proto
+    out: backend/gateway_service/src/generated
     strategy: all
     types:
       - jobaggregator.vacancy.v1.VacancyService
@@ -34,8 +34,8 @@ plugins:
       - snakeToCamel=false
       - Mgoogle/protobuf/timestamp.proto=../../../common/proto/timestamp
 
-  - local: auth_service/node_modules/.bin/protoc-gen-ts_proto
-    out: auth_service/src/generated
+  - local: backend/auth_service/node_modules/.bin/protoc-gen-ts_proto
+    out: backend/auth_service/src/generated
     strategy: all
     types:
       - jobaggregator.auth.v1.AuthService
@@ -50,8 +50,8 @@ plugins:
       - snakeToCamel=false
       - Mgoogle/protobuf/timestamp.proto=../../../common/proto/timestamp
 
-  - local: user_service/node_modules/.bin/protoc-gen-ts_proto
-    out: user_service/src/generated
+  - local: backend/user_service/node_modules/.bin/protoc-gen-ts_proto
+    out: backend/user_service/src/generated
     strategy: all
     types:
       - jobaggregator.user.v1.UserService
@@ -70,8 +70,8 @@ plugins:
 
   # Protobuf-ES descriptors are generated alongside ts-proto solely for
   # executing buf.validate rules at the NestJS gRPC boundary.
-  - local: auth_service/node_modules/.bin/protoc-gen-es
-    out: auth_service/src/generated/protovalidate
+  - local: backend/auth_service/node_modules/.bin/protoc-gen-es
+    out: backend/auth_service/src/generated/protovalidate
     strategy: all
     include_imports: true
     types:
@@ -79,8 +79,8 @@ plugins:
     opt:
       - target=ts
 
-  - local: user_service/node_modules/.bin/protoc-gen-es
-    out: user_service/src/generated/protovalidate
+  - local: backend/user_service/node_modules/.bin/protoc-gen-es
+    out: backend/user_service/src/generated/protovalidate
     strategy: all
     include_imports: true
     types:

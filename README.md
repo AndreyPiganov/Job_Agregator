@@ -104,22 +104,26 @@ internal/domain                     Vacancy, Company, бизнес-типы и �
 
 ```text
 .
-├── contracts/              исходные versioned protobuf-контракты
-├── gateway_service/        публичный NestJS HTTP API
-├── auth_service/           NestJS gRPC auth и сессии
-├── user_service/           NestJS gRPC user/profile/resume
-├── vacancy_service/        Go gRPC vacancy service
-├── parser_service/         зарезервирован, пока не реализован
-├── nginx/                  reverse proxy
-├── redis/                  конфигурация Redis
-├── postman/                коллекции, environments и flows
-├── scripts/                smoke/benchmark scripts
-├── docker-compose.yml      общая Compose-конфигурация
-├── docker-compose.override.yml development override по умолчанию
-├── docker-compose.prod.yml production override
-├── Makefile                команды проекта
-└── AGENTS.md               архитектурные правила для дальнейшей разработки
+├── backend/
+│   ├── gateway_service/        HTTP API и Swagger
+│   ├── auth_service/           учётные записи и сессии
+│   ├── user_service/           профили, резюме и очередь откликов
+│   ├── vacancy_service/        каталог вакансий
+│   ├── parser_service/         каталог для worker импорта
+│   ├── hh_browser_service/     подключение HH и отправка откликов
+│   ├── contracts/              protobuf-контракты
+│   └── postman/                коллекции и smoke-тесты API
+├── frontend/                  панель Next.js
+├── inf/
+│   ├── nginx/                  reverse proxy
+│   └── redis/                  образ и конфигурация Redis
+├── docker-compose*.yml         запуск development и production
+├── .env.example                пример настроек
+├── Makefile                    команды запуска, тестов и генерации
+└── AGENTS.md                   архитектурные правила
 ```
+
+Запускайте Compose и Make из корня репозитория.
 
 ## Быстрый запуск
 
@@ -316,7 +320,7 @@ GET /api/v1/vacancies?q=Go&search_field=title&city=Moscow&min_salary=100000&sort
 | `DELETE` | `/api/v1/users/me/resumes/:resumeId` | удалить резюме |
 
 HTTP DTO используют `snake_case`. Конкретные значения protobuf enum удобнее
-смотреть в Swagger или в `contracts/user/v1/user.proto`.
+смотреть в Swagger или в `backend/contracts/user/v1/user.proto`.
 
 ## Конфигурация
 
@@ -360,7 +364,7 @@ make user-check
 
 ## Контракты и генерация
 
-Исходниками являются только файлы в `contracts/*/v1/*.proto`. Сгенерированные
+Исходниками являются только файлы в `backend/contracts/*/v1/*.proto`. Сгенерированные
 файлы в `src/generated` и `vacancy_service/internal/proto` вручную не изменяются.
 
 ```bash
@@ -390,10 +394,10 @@ make sqlc-generate
 
 ## Postman и smoke-тест
 
-- инструкция: `postman/README.md`;
-- основная коллекция: `postman/job-aggregator.postman_collection.json`;
-- environments: `postman/environments`;
-- Flow blueprint: `postman/flows`.
+- инструкция: `backend/postman/README.md`;
+- основная коллекция: `backend/postman/job-aggregator.postman_collection.json`;
+- environments: `backend/postman/environments`;
+- Flow blueprint: `backend/postman/flows`.
 
 Автоматический smoke-тест:
 
@@ -460,12 +464,12 @@ Worker работает в `user_service`, отдельный n8n для это�
    `HH_SESSION_KEY` (32 случайных байта в Base64). Сохраните ключ для
    восстановления. При замене ключа потребуется переподключение.
 2. Сохраните [профиль seccomp из репозитория Playwright](https://github.com/microsoft/playwright/blob/v1.65.2/utils/docker/seccomp_profile.json)
-   как `hh_browser_service/chromium-seccomp.json` или укажите свой профиль через
+   как `backend/hh_browser_service/chromium-seccomp.json` или укажите свой профиль через
    `HH_BROWSER_SECCOMP_PROFILE`. Chromium запускается с sandbox. Browser-сервис
    доступен только на внутренней сети Compose.
 3. Запустите `docker compose --profile hh-browser up -d --build`. В панели
    нажмите «Подключить» у HeadHunter. На компьютере с графическим окружением в
-   `hh_browser_service` выполните `npm ci`, `npx playwright install chromium`
+   `backend/hh_browser_service` выполните `npm ci`, `npx playwright install chromium`
    и `npm run connect -- https://ваш-домен` (локально достаточно `npm run connect`).
    Введите одноразовый код в терминале и пройдите вход в отдельном окне HH.
    Пароль и код входа вводятся на HH. Сервер шифрует проверенный `storageState`
@@ -494,4 +498,4 @@ Worker работает в `user_service`, отдельный n8n для это�
 
 HTTP-маршруты панели описаны в Swagger под тегом `applications`. Локальный
 сценарий проверки авторизации, дедупликации и изоляции аккаунтов запускается
-командой `node postman/applications.smoke.mjs` на отдельной тестовой БД.
+командой `node backend/postman/applications.smoke.mjs` на отдельной тестовой БД.

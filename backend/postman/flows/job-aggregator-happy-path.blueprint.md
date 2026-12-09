@@ -1,7 +1,7 @@
 # Job Aggregator happy-path Flow
 
 Postman Flow должен создаваться **после** импорта
-`postman/job-aggregator.postman_collection.json`, потому что HTTP Request blocks
+`backend/postman/job-aggregator.postman_collection.json`, потому что HTTP Request blocks
 ссылаются на внутренние request ID конкретного Postman workspace. Эти ID не
 являются стабильной частью экспортированной Collection v2.1.
 

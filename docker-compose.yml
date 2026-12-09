@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
     init: true
     build:
-      context: ./redis
+      context: ./inf/redis
       dockerfile: Dockerfile
     healthcheck:
       test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
@@ -42,7 +42,7 @@ services:
     restart: unless-stopped
     init: true
     build:
-      context: ./vacancy_service
+      context: ./backend/vacancy_service
       dockerfile: Dockerfile
     volumes:
       - ./var/log/vacancy_service:/var/log/vacancy-service
@@ -70,7 +70,7 @@ services:
     restart: unless-stopped
     init: true
     build:
-      context: ./auth_service
+      context: ./backend/auth_service
       dockerfile: Dockerfile
     volumes:
       - ./var/log/auth_service:/var/log/auth-service
@@ -111,7 +111,7 @@ services:
     restart: unless-stopped
     init: true
     build:
-      context: ./user_service
+      context: ./backend/user_service
       dockerfile: Dockerfile
     volumes:
       - ./var/log/user_service:/var/log/user-service
@@ -150,7 +150,7 @@ services:
     restart: unless-stopped
     init: true
     build:
-      context: ./gateway_service
+      context: ./backend/gateway_service
       dockerfile: Dockerfile
     volumes:
       - ./var/log/gateway_service:/var/log/gateway-service
@@ -202,7 +202,7 @@ services:
     restart: unless-stopped
     init: true
     build:
-      context: ./web_app
+      context: ./frontend
       target: production
     environment:
       GATEWAY_URL: http://gateway_service:3000
@@ -223,14 +223,14 @@ services:
     restart: unless-stopped
     init: true
     build:
-      context: ./hh_browser_service
+      context: ./backend/hh_browser_service
       target: production
     environment:
       HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
       HH_LIVE_SUBMISSIONS: ${HH_LIVE_SUBMISSIONS:-false}
     security_opt:
       - no-new-privileges:true
-      - seccomp=${HH_BROWSER_SECCOMP_PROFILE:-./hh_browser_service/chromium-seccomp.json}
+      - seccomp=${HH_BROWSER_SECCOMP_PROFILE:-./backend/hh_browser_service/chromium-seccomp.json}
     shm_size: 256mb
     networks:
       - job-network
@@ -240,7 +240,7 @@ services:
     restart: unless-stopped
     init: true
     build:
-      context: ./nginx
+      context: ./inf/nginx
       dockerfile: Dockerfile
     depends_on:
       gateway_service:
