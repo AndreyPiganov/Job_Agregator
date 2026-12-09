@@ -15,7 +15,9 @@ export async function api<T>(path: string, method = 'GET', body?: object): Promi
     ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
   const data = await res.json();
-  if (res.status === 401 && path !== 'session/login') throw new SessionExpired('Войди в аккаунт');
+  if (res.status === 401 && path !== 'session/login' && path !== 'session/register') {
+    throw new SessionExpired('Войди в аккаунт');
+  }
   if (!res.ok) {
     const message = Array.isArray(data.message) ? data.message.join('. ') : data.message;
     throw new Error(message || 'Операцию не удалось выполнить.');
@@ -31,6 +33,7 @@ export function Dashboard() {
   const [selected, setSelected] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Vacancy>();
+  const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -58,11 +61,24 @@ export function Dashboard() {
     }
   }
 
-  function login(event: FormEvent<HTMLFormElement>) {
+  function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const identifier = String(form.get('identifier') ?? '').trim();
+    const password = String(form.get('password') ?? '');
     void act(async () => {
-      await api('session/login', 'POST', { identifier: form.get('identifier'), password: form.get('password') });
+      if (registering) {
+        await api('session/register', 'POST', {
+          ...(identifier.includes('@') ? { email: identifier } : { phone_number: identifier }),
+          password,
+          first_name: String(form.get('first_name') ?? '').trim(),
+          last_name: String(form.get('last_name') ?? '').trim(),
+          enrollment_token: String(form.get('enrollment_token') ?? '').trim() || undefined,
+        });
+        setRegistering(false);
+      } else {
+        await api('session/login', 'POST', { identifier, password });
+      }
       await reload();
     });
   }
@@ -71,14 +87,35 @@ export function Dashboard() {
     return <main className="entry">
       <div className="login card">
         <Brand />
-        <h1>Панель откликов</h1>
+        <h1>{registering ? 'Создать аккаунт' : 'Панель откликов'}</h1>
         {workspace === undefined
           ? <><p role="status">{message || 'Загрузка…'}</p><button className="secondary" onClick={reload}>Обновить</button></>
-          : <form onSubmit={login} className="stack">
-            <label>Почта или телефон<input name="identifier" autoComplete="username" required /></label>
-            <label>Пароль<input name="password" type="password" autoComplete="current-password" required /></label>
+          : <form key={String(registering)} onSubmit={authenticate} className="stack">
+            {registering && <div className="fields">
+              <label>Имя<input name="first_name" autoComplete="given-name" maxLength={100} required /></label>
+              <label>Фамилия<input name="last_name" autoComplete="family-name" maxLength={100} required /></label>
+            </div>}
+            <label>Почта или телефон
+              <input name="identifier" autoComplete="username" maxLength={320}
+                placeholder={registering ? 'name@example.com или +79991234567' : undefined} required />
+            </label>
+            <label>Пароль
+              <input name="password" type="password" autoComplete={registering ? 'new-password' : 'current-password'}
+                minLength={registering ? 12 : undefined} maxLength={72}
+                placeholder={registering ? 'Минимум 12 символов' : undefined} required />
+            </label>
+            {registering && <details>
+              <summary>Есть код приглашения?</summary>
+              <label>Код приглашения<input name="enrollment_token" type="password" maxLength={512} autoComplete="off" /></label>
+            </details>}
             {message && <p role="alert" className="notice">{message}</p>}
-            <button disabled={busy} type="submit">{busy ? 'Вход…' : 'Войти'}</button>
+            <button disabled={busy} type="submit">{registering
+              ? (busy ? 'Создаём аккаунт…' : 'Зарегистрироваться')
+              : (busy ? 'Вход…' : 'Войти')}</button>
+            <button className="secondary" disabled={busy} type="button" onClick={() => {
+              setRegistering(!registering);
+              setMessage('');
+            }}>{registering ? 'Вернуться ко входу' : 'Создать аккаунт'}</button>
           </form>}
       </div>
     </main>;

@@ -33,15 +33,35 @@ function clearTokens(res: NextResponse) {
   res.cookies.set(refresh, '', { ...cookieOptions(), maxAge: 0 });
 }
 
-function gateway(path: string, method: string, body?: string, token?: string) {
+function gateway(path: string, method: string, body?: string, token?: string, enrollmentToken?: string) {
   return fetch(new URL(`/api/v1/${path}`, process.env.GATEWAY_URL ?? 'http://localhost:3000'), {
     method, body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000),
     headers: {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(enrollmentToken ? { 'x-enrollment-token': enrollmentToken } : {}),
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
   });
 }
+
+function registrationInput(data?: string) {
+  try {
+    const input: unknown = JSON.parse(data ?? '');
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return;
+    const { enrollment_token, ...account } = input as Record<string, unknown>;
+    if (enrollment_token === undefined) return { body: data };
+    if (typeof enrollment_token !== 'string' || !/^[\x21-\x7e]{1,512}$/.test(enrollment_token)) return;
+    return { body: JSON.stringify(account), enrollmentToken: enrollment_token };
+  } catch {
+    return;
+  }
+}
+
+const registrationErrors: Record<number, string> = {
+  400: 'Проверь имя, фамилию, контакты и длину пароля.',
+  403: 'Регистрация закрыта или нужен действующий код приглашения.',
+  409: 'Аккаунт с этой почтой или телефоном уже существует.',
+};
 
 function target(path: string, method: string) {
   if (path === 'applications' && method === 'GET') return 'users/me/applications';
@@ -63,11 +83,19 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
   if (data && Buffer.byteLength(data) > 85_000) return json({ message: 'Слишком большой запрос' }, 413);
 
   try {
-    if (path === 'session/login' && method === 'POST') {
-      const upstream = await gateway('auth/login', 'POST', data);
-      if (!upstream.ok) return json({ message: 'Не удалось войти. Проверь почту и пароль.' }, upstream.status);
+    const action = path === 'session/login' ? 'login' : path === 'session/register' ? 'register' : null;
+    if (action && method === 'POST') {
+      const input = action === 'register' ? registrationInput(data) : { body: data };
+      if (!input) return json({ message: 'Проверь данные и код приглашения.' }, 400);
+      const upstream = await gateway('auth/' + action, 'POST', input.body, undefined, input.enrollmentToken);
+      if (!upstream.ok) {
+        const message = action === 'register'
+          ? registrationErrors[upstream.status] ?? 'Не удалось создать аккаунт. Попробуй позже.'
+          : 'Не удалось войти. Проверь почту, телефон или пароль.';
+        return json({ message }, upstream.status);
+      }
       const { tokens } = await upstream.json() as { tokens: Tokens };
-      const res = json({ ok: true });
+      const res = json({ ok: true }, upstream.status);
       saveTokens(res, tokens);
       return res;
     }
