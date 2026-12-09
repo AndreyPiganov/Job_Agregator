@@ -83,6 +83,10 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
   if (data && Buffer.byteLength(data) > 85_000) return json({ message: 'Слишком большой запрос' }, 413);
 
   try {
+    if (path === 'vacancies' && method === 'GET') {
+      return await listCatalog(req.nextUrl.searchParams);
+    }
+
     const action = path === 'session/login' ? 'login' : path === 'session/register' ? 'register' : null;
     if (action && method === 'POST') {
       const input = action === 'register' ? registrationInput(data) : { body: data };
@@ -136,6 +140,23 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
   } catch {
     return json({ message: 'Gateway временно недоступен' }, 502);
   }
+}
+
+async function listCatalog(input: URLSearchParams) {
+  const page = Number(input.get('page') ?? '1');
+  const query = input.get('q')?.trim() ?? '';
+  if (!Number.isSafeInteger(page) || page < 1 || page > 10000 || query.length > 200) {
+    return json({ message: 'Проверь поисковый запрос и номер страницы' }, 400);
+  }
+
+  const params = new URLSearchParams({ page: String(page), items_per_page: '24', sort: 'date_desc' });
+  if (query) {
+    params.set('q', query);
+    params.append('search_field', 'title');
+    params.append('search_field', 'company_name');
+  }
+  const result = await gateway('vacancies?' + params, 'GET');
+  return json(await result.json(), result.status);
 }
 
 export const GET = handle;

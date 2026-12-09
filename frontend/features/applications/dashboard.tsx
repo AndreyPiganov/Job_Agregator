@@ -1,38 +1,51 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { api, SessionExpired } from './api';
+import { VacancyCatalog, type CatalogVacancy } from './catalog';
 import { formats, stages, type Vacancy, type Workspace } from './types';
-import { SettingsPanel } from './settings';
+import { ApplicationRules, ConnectionCard } from './settings';
 
-type View = 'vacancies' | 'drafts' | 'history' | 'settings';
-const views: Record<View, string> = { vacancies: 'Вакансии', drafts: 'Черновики', history: 'История', settings: 'Настройки' };
-const history = new Set(['queued', 'approved', 'sending', 'applied', 'unknown', 'failed']);
-const drafts = new Set(['draft', 'review']);
-
-export async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
-  const res = await fetch('/api/' + path, {
-    method,
-    ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
-  });
-  const data = await res.json();
-  if (res.status === 401 && path !== 'session/login' && path !== 'session/register') {
-    throw new SessionExpired('Войди в аккаунт');
-  }
-  if (!res.ok) {
-    const message = Array.isArray(data.message) ? data.message.join('. ') : data.message;
-    throw new Error(message || 'Операцию не удалось выполнить.');
-  }
-  return data as T;
-}
-
-class SessionExpired extends Error {}
+const views = {
+  vacancies: 'Вакансии',
+  applications: 'Отклики',
+  messages: 'Переписка',
+  platforms: 'Площадки',
+  settings: 'Настройки',
+};
+type View = keyof typeof views;
+const vacancyTabs = { feed: 'Общая лента', matched: 'Под резюме', saved: 'Мои вакансии' };
+const applicationTabs = { all: 'Все', drafts: 'Черновики', queue: 'В работе', sent: 'Отправленные', review: 'На проверку' };
+const platformTabs = { sources: 'Подключения', rules: 'Правила откликов' };
+const applicationGroups: Record<Exclude<keyof typeof applicationTabs, 'all'>, string[]> = {
+  drafts: ['draft'],
+  queue: ['queued', 'approved', 'sending'],
+  sent: ['applied'],
+  review: ['review', 'unknown', 'failed'],
+};
+const applicationStates = new Set(Object.values(applicationGroups).flat());
+const descriptions: Record<View, string> = {
+  vacancies: 'Найди вакансии в общей ленте или вернись к уже добавленным.',
+  applications: 'Следи за черновиками, отправкой и тем, что требует твоего внимания.',
+  messages: 'Открывай диалоги с работодателями и подключай уведомления о приглашениях.',
+  platforms: 'Управляй подключениями и правилами отправки откликов.',
+  settings: 'Управляй своим аккаунтом и уведомлениями.',
+};
 
 export function Dashboard() {
   const [workspace, setWorkspace] = useState<Workspace | null | undefined>();
   const [view, setView] = useState<View>('vacancies');
+  const [vacancyTab, setVacancyTab] = useState<keyof typeof vacancyTabs>('feed');
+  const [applicationTab, setApplicationTab] = useState<keyof typeof applicationTabs>('all');
+  const [platformTab, setPlatformTab] = useState<keyof typeof platformTabs>('sources');
+  const [search, setSearch] = useState('');
+  const [minimumScore, setMinimumScore] = useState(0);
+  const [sort, setSort] = useState('newest');
+  const [catalogRefresh, setCatalogRefresh] = useState(0);
   const [selected, setSelected] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Vacancy>();
+  const [catalogVacancy, setCatalogVacancy] = useState<CatalogVacancy>();
   const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -47,6 +60,20 @@ export function Dashboard() {
   }, []);
 
   useEffect(() => { void reload(); }, [reload]);
+
+  useEffect(() => {
+    function syncView() {
+      const section = window.location.hash.slice(1);
+      setView(Object.hasOwn(views, section) ? section as View : 'vacancies');
+      setAdding(false);
+      setEditing(undefined);
+      setCatalogVacancy(undefined);
+      setMessage('');
+    }
+    syncView();
+    window.addEventListener('hashchange', syncView);
+    return () => window.removeEventListener('hashchange', syncView);
+  }, []);
 
   async function act(action: () => Promise<void>) {
     setBusy(true);
@@ -121,10 +148,49 @@ export function Dashboard() {
     </main>;
   }
 
-  const visible = workspace.vacancies.filter((item) =>
-    view === 'history' ? history.has(item.state) : view === 'drafts' ? drafts.has(item.state) : true);
+  const showCatalog = view === 'vacancies' && vacancyTab === 'feed';
+  const showWorkspace = view === 'applications' || (view === 'vacancies' && !showCatalog);
+  const term = search.trim().toLocaleLowerCase('ru-RU');
+  const visible = workspace.vacancies.filter((item) => {
+    if (view === 'applications') {
+      const inGroup = applicationTab === 'all'
+        ? applicationStates.has(item.state)
+        : applicationGroups[applicationTab].includes(item.state);
+      if (!inGroup) return false;
+    }
+    if (view === 'vacancies' && vacancyTab === 'matched' && item.score === undefined) return false;
+    return item.title.toLocaleLowerCase('ru-RU').includes(term) && (item.score ?? 0) >= minimumScore;
+  }).sort((left, right) => {
+    const newest = right.updated_at.localeCompare(left.updated_at);
+    if (sort === 'match') return (right.score ?? -1) - (left.score ?? -1) || newest;
+    return sort === 'oldest' ? -newest : newest;
+  });
   const vacancy = visible.find((item) => item.id === selected) ?? visible[0];
   const ready = workspace.connections.live_enabled && workspace.connections.hh_connected && workspace.settings.mode !== 'draft';
+  const panel = { workspace, busy, act, reload };
+
+  function closeForm() {
+    setAdding(false);
+    setEditing(undefined);
+    setCatalogVacancy(undefined);
+  }
+
+  function startVacancy(row?: CatalogVacancy) {
+    setVacancyTab('saved');
+    setSearch('');
+    setMinimumScore(0);
+    setEditing(undefined);
+    setCatalogVacancy(row);
+    setAdding(true);
+  }
+
+  function logout() {
+    void act(async () => {
+      await api('session/logout', 'POST');
+      setWorkspace(null);
+      closeForm();
+    });
+  }
 
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -135,7 +201,7 @@ export function Dashboard() {
         work_format: form.get('format'), salary_max_rub: Number(form.get('salary') || 0),
       });
       setSelected(saved.id);
-      setAdding(false);
+      closeForm();
       await reload();
     });
   }
@@ -145,37 +211,89 @@ export function Dashboard() {
       <Brand />
       <nav aria-label="Разделы панели">
         {(Object.keys(views) as View[]).map((id) =>
-          <button key={id} type="button" className={view === id ? 'selected' : 'plain'}
+          <a key={id} href={'#' + id}
             aria-current={view === id ? 'page' : undefined}
-            onClick={() => { setView(id); setAdding(false); setEditing(undefined); setMessage(''); }}>
+            onClick={() => { setSearch(''); setMinimumScore(0); }}>
             {views[id]}
-          </button>)}
+          </a>)}
       </nav>
       <div className="sidebar-footer">
         <span className="status-dot" data-active={ready} />{ready ? 'Отправка включена' : 'Отправка выключена'}
-        <button className="plain" onClick={() => void act(async () => {
-          await api('session/logout', 'POST');
-          setWorkspace(null);
-        })}>Выйти</button>
+        <button className="plain" type="button" onClick={logout}>Выйти</button>
       </div>
     </aside>
     <main>
       <header className="page-header">
         <div><h1>{views[view]}</h1>
-          {view !== 'settings' && <p>{visible.length} в списке</p>}</div>
+          <p>{descriptions[view]}</p></div>
         <div className="actions">
-          <button className="secondary" type="button" disabled={busy} onClick={() => void act(reload)}>Обновить</button>
-          {view === 'vacancies' && <button type="button" onClick={() => { setEditing(undefined); setAdding(!adding); }}>
+          {(view === 'vacancies' || view === 'applications') &&
+            <button className="secondary" type="button" disabled={busy}
+              onClick={() => showCatalog ? setCatalogRefresh((value) => value + 1) : void act(reload)}>Обновить</button>}
+          {view === 'vacancies' && <button type="button" onClick={() => adding ? closeForm() : startVacancy()}>
             {adding ? 'Закрыть форму' : 'Добавить вакансию'}
           </button>}
         </div>
       </header>
       {message && <p className="notice" role="alert">{message}</p>}
-      {view === 'settings' ? <SettingsPanel workspace={workspace} busy={busy} act={act} reload={reload} /> : <>
-        {adding && <VacancyForm key={editing?.id ?? 'new'} vacancy={editing} save={add} busy={busy} />}
+      {view === 'vacancies' && <SectionOptions options={vacancyTabs} active={vacancyTab} label="Виды вакансий"
+        change={(tab) => { setVacancyTab(tab); closeForm(); }} />}
+      {view === 'applications' && <SectionOptions options={applicationTabs} active={applicationTab} label="Статусы откликов"
+        change={(tab) => { setApplicationTab(tab); closeForm(); }} />}
+      {view === 'platforms' && <>
+        <SectionOptions options={platformTabs} active={platformTab} label="Настройки площадок" change={setPlatformTab} />
+        {platformTab === 'rules' ? <div className="narrow"><ApplicationRules {...panel} /></div>
+          : <div className="narrow stack">
+            <ConnectionCard {...panel} provider="hh" />
+            <section className="card editor stack">
+              <div className="actions spread"><h2>Работа России</h2><span className="pill">Источник ленты</span></div>
+              <p>Если источник включён в парсере, его вакансии появятся в общей ленте. Отклик доступен на сайте площадки.</p>
+            </section>
+          </div>}
+      </>}
+      {view === 'messages' && <div className="narrow stack">
+        <section className="card editor stack">
+          <h2>Диалоги на hh.ru</h2>
+          <p>Сообщения и анкеты доступны в личном кабинете HeadHunter. Синхронизация диалогов пока не подключена.</p>
+          <div className="actions"><a className="button-link" href="https://hh.ru/applicant/negotiations"
+            target="_blank" rel="noreferrer">Открыть переписку на hh.ru</a></div>
+        </section>
+        <section className="card editor stack">
+          <h2>Приглашения</h2>
+          <p>Приглашения из подключённой почты HH можно получать в Telegram.</p>
+          <div className="actions"><a href="#settings">Уведомления в Telegram</a></div>
+        </section>
+      </div>}
+      {view === 'settings' && <div className="narrow stack">
+        <ConnectionCard {...panel} provider="telegram" />
+        <section className="card editor stack">
+          <h2>Аккаунт Job Aggregator</h2>
+          <button className="secondary" type="button" disabled={busy} onClick={logout}>Выйти из аккаунта</button>
+        </section>
+      </div>}
+      {showCatalog && <VacancyCatalog savedLinks={workspace.vacancies.map((row) => row.url)}
+        prepare={startVacancy} refresh={catalogRefresh} />}
+      {showWorkspace && <>
+        {adding && <VacancyForm key={editing?.id ?? catalogVacancy?.id ?? 'new'} vacancy={editing}
+          catalogVacancy={catalogVacancy} save={add} busy={busy} />}
+        <div className="card filter-bar">
+          <label>Название вакансии<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <label>Совпадение<select value={minimumScore} onChange={(event) => setMinimumScore(Number(event.target.value))}>
+            <option value={0}>Любое</option><option value={70}>От 70%</option>
+            <option value={85}>От 85%</option><option value={95}>От 95%</option>
+          </select></label>
+          <label>Сортировка<select value={sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="newest">Сначала новые</option><option value="oldest">Сначала старые</option>
+            <option value="match">По совпадению</option>
+          </select></label>
+        </div>
         <div className="workspace">
-          <div className="card list" aria-label="Вакансии">
-            {visible.length === 0 && <p className="empty">{view === 'vacancies' ? 'Добавь первую вакансию HeadHunter.' : 'Список пока пуст.'}</p>}
+          <div className="card list" aria-label={views[view]}>
+            {visible.length === 0 && <p className="empty">{term || minimumScore
+              ? 'Нет результатов с такими фильтрами.'
+              : view === 'vacancies' && vacancyTab === 'matched'
+                ? 'Здесь появятся добавленные вакансии, для которых рассчитано совпадение с резюме.'
+                : 'Список пока пуст.'}</p>}
             {visible.map((row) => <button key={row.id} type="button" className="list-item"
               aria-pressed={vacancy?.id === row.id} onClick={() => setSelected(row.id)}>
               <span className="list-title">{row.title}</span>
@@ -184,10 +302,19 @@ export function Dashboard() {
             </button>)}
           </div>
           {vacancy && <VacancyDetails key={vacancy.id + vacancy.updated_at} row={vacancy} ready={ready}
-            busy={busy} act={act} reload={reload} edit={() => { setEditing(vacancy); setAdding(true); }} />}
+            busy={busy} act={act} reload={reload} edit={() => { setCatalogVacancy(undefined); setEditing(vacancy); setAdding(true); }} />}
         </div>
       </>}
     </main>
+  </div>;
+}
+
+function SectionOptions<Key extends string>({ options, active, label, change }: {
+  options: Record<Key, string>; active: Key; label: string; change: (key: Key) => void;
+}) {
+  return <div className="section-options" role="group" aria-label={label}>
+    {(Object.keys(options) as Key[]).map((key) =>
+      <button key={key} type="button" aria-pressed={active === key} onClick={() => change(key)}>{options[key]}</button>)}
   </div>;
 }
 
@@ -195,16 +322,20 @@ function Brand() {
   return <div className="brand"><span aria-hidden="true">JA</span> Job Aggregator</div>;
 }
 
-function VacancyForm({ vacancy, busy, save }: { vacancy?: Vacancy; busy: boolean; save: (event: FormEvent<HTMLFormElement>) => void }) {
+function VacancyForm({ vacancy, catalogVacancy, busy, save }: {
+  vacancy?: Vacancy; catalogVacancy?: CatalogVacancy; busy: boolean; save: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  const catalogSalary = catalogVacancy?.currency === 'RUB' ? catalogVacancy.salary_to ?? catalogVacancy.salary : undefined;
   return <form className="card editor stack" onSubmit={save}>
     <h2>Вакансия HeadHunter</h2>
-    <label>Ссылка на HH<input name="url" type="url" defaultValue={vacancy?.url} readOnly={Boolean(vacancy)}
+    <label>Ссылка на HH<input name="url" type="url" defaultValue={vacancy?.url ?? catalogVacancy?.link} readOnly={Boolean(vacancy)}
       required placeholder="https://hh.ru/vacancy/123456789" /></label>
-    <label>Название<input name="title" maxLength={240} defaultValue={vacancy?.title} /></label>
-    <label>Описание и требования<textarea name="description" rows={4} maxLength={20_000} defaultValue={vacancy?.description} /></label>
+    <label>Название<input name="title" maxLength={240} defaultValue={vacancy?.title ?? catalogVacancy?.title.slice(0, 240)} /></label>
+    <label>Описание и требования<textarea name="description" rows={4} maxLength={20_000}
+      defaultValue={vacancy?.description ?? catalogVacancy?.description.slice(0, 20_000)} /></label>
     <div className="fields">
       <label>Верхняя граница зарплаты, ₽<input name="salary" type="number" min={0} max={10_000_000}
-        defaultValue={vacancy?.salary_max_rub || undefined} /></label>
+        defaultValue={vacancy?.salary_max_rub || (catalogSalary && catalogSalary <= 10_000_000 ? Math.floor(catalogSalary) : undefined)} /></label>
       <label>Формат<select name="format" defaultValue={vacancy?.work_format ?? 'unknown'}>
         {Object.entries(formats).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select></label>
