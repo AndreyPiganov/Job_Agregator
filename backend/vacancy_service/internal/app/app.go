@@ -2,28 +2,20 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
-	"vacancy_service/internal/config"
-	"vacancy_service/internal/logging"
-	postgresAdapter "vacancy_service/internal/repository/postgres"
-	"vacancy_service/internal/repository/postgres/db"
-	"vacancy_service/internal/service"
+	"vacancy_service/config"
+	grpccontroller "vacancy_service/internal/controller/grpc"
+	"vacancy_service/internal/repo/persistent"
+	"vacancy_service/internal/repo/persistent/db"
+	"vacancy_service/internal/usecase/vacancy"
+	"vacancy_service/pkg/grpcserver"
+	"vacancy_service/pkg/postgres"
 )
 
-func Run(ctx context.Context) (runErr error) {
-	cfg := config.Load()
-	logger, logFiles, err := logging.New(cfg.LogLevel, cfg.LogDir)
-	if err != nil {
-		return fmt.Errorf("configure logger: %w", err)
-	}
-	defer func() {
-		runErr = errors.Join(runErr, logFiles.Close())
-	}()
-	slog.SetDefault(logger)
+func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) (runErr error) {
 	defer func() {
 		if runErr != nil {
 			logger.Error("vacancy service stopped with error", "error", runErr)
@@ -33,7 +25,7 @@ func Run(ctx context.Context) (runErr error) {
 	startupCtx, cancelStartup := context.WithTimeout(ctx, 20*time.Second)
 	defer cancelStartup()
 
-	pool, err := postgresAdapter.Open(startupCtx, cfg.DatabaseURL)
+	pool, err := postgres.Open(startupCtx, cfg.DatabaseURL)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}
@@ -44,12 +36,17 @@ func Run(ctx context.Context) (runErr error) {
 	}
 	cancelStartup()
 
-	repository := postgresAdapter.NewVacancyRepository(pool)
-	vacancyService := service.NewVacancyService(repository)
-	grpcServer, err := newGRPCServer(cfg.GRPCPort, vacancyService, logger)
+	repository := persistent.NewVacancyRepository(pool)
+	vacancies := vacancy.New(repository)
+	options, err := grpccontroller.ServerOptions(logger)
+	if err != nil {
+		return err
+	}
+	grpcServer, err := grpcserver.New(cfg.GRPCPort, options...)
 	if err != nil {
 		return err
 	}
 
-	return runServer(ctx, logger, grpcServer)
+	healthServer := grpccontroller.NewRouter(grpcServer.Server, vacancies, logger)
+	return runServer(ctx, logger, grpcServer, healthServer)
 }

@@ -15,6 +15,23 @@ plugins:
     opt:
       - module=vacancy_service
 
+  # The parser is an independent Go module; never import vacancy_service/internal.
+  - local: protoc-gen-go
+    out: backend/parser_service
+    types:
+      - jobaggregator.vacancy.v1.VacancyService
+    opt:
+      - module=parser_service
+      - Mvacancy/v1/vacancy.proto=parser_service/internal/proto/vacancy/v1
+
+  - local: protoc-gen-go-grpc
+    out: backend/parser_service
+    types:
+      - jobaggregator.vacancy.v1.VacancyService
+    opt:
+      - module=parser_service
+      - Mvacancy/v1/vacancy.proto=parser_service/internal/proto/vacancy/v1
+
   - local: backend/gateway_service/node_modules/.bin/protoc-gen-ts_proto
     out: backend/gateway_service/src/generated
     strategy: all

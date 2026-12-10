@@ -140,6 +140,8 @@ export const ApplicationVacancyScalarFieldEnum = {
   gaps: 'gaps',
   coverLetter: 'coverLetter',
   reason: 'reason',
+  dispatchFingerprint: 'dispatchFingerprint',
+  notifyAfter: 'notifyAfter',
   dispatchAt: 'dispatchAt',
   notifiedAt: 'notifiedAt',
   createdAt: 'createdAt',

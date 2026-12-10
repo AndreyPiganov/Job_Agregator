@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { UserApplicationError } from '../../common/errors/user-application.error';
-import { CreateResumeRequest, Resume, SetResumeStatusRequest, UpdateResumeRequest } from '../../generated/user/v1/user';
+import { CreateResumeRequest, Resume, SetResumeStatusRequest, UpdateResumeRequest, UpdateResumeTextRequest } from '../../generated/user/v1/user';
 import { calculateExperienceMonths } from './utils/resume-experience.calculator';
 import { ResumeMapper } from './resume.mapper';
 import { ResumeRepository } from './resume.repository';
@@ -42,6 +42,11 @@ export class ResumeService {
 
     const totalExperienceMonths = await this.validateReferences(userId, data);
     return this.mapper.toGrpc(await this.resumes.update(userId, resumeId, data, totalExperienceMonths));
+  }
+
+  async updateText({ user_id, resume_id, title, about }: UpdateResumeTextRequest): Promise<Resume> {
+    if (!title.trim()) throw UserApplicationError.invalidArgument('Добавь название резюме.');
+    return this.mapper.toGrpc(await this.resumes.updateText(user_id, resume_id, title.trim(), about.trim() || null));
   }
 
   async setStatus(request: SetResumeStatusRequest): Promise<Resume> {

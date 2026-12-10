@@ -10,10 +10,10 @@ deps:
 	go mod tidy
 
 run:
-	go run ./cmd/api
+	go run ./cmd/app
 
 build:
-	go build -o bin/vacancy-service ./cmd/api
+	go build -o bin/vacancy-service ./cmd/app
 
 test:
 	go test ./...

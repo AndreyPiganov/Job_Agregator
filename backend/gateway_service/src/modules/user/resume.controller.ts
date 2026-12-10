@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, 
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AuthPrincipal, AuthenticatedRequest } from '../auth/interfaces/auth.interfaces';
-import { ResumeDto, SetResumeStatusDto } from './dto/resume.dto';
+import { ResumeDto, ResumeTextDto, SetResumeStatusDto } from './dto/resume.dto';
 import { ResumeService } from './services/resume.service';
 
 @ApiTags('resumes')
@@ -43,6 +43,16 @@ export class ResumeController {
     @Body() dto: ResumeDto,
   ) {
     return this.resumes.update(request.user.user_id, resumeId, dto);
+  }
+
+  @Patch(':resumeId/text')
+  @ApiOperation({ summary: 'Edit the title and description of a current user resume' })
+  updateText(
+    @Req() request: AuthenticatedRequest<AuthPrincipal>,
+    @Param('resumeId', new ParseUUIDPipe({ version: '4' })) resumeId: string,
+    @Body() dto: ResumeTextDto,
+  ) {
+    return this.resumes.updateText(request.user.user_id, resumeId, dto);
   }
 
   @Patch(':resumeId/status')

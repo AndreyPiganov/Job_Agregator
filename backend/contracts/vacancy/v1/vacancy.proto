@@ -71,6 +71,8 @@ message ListVacanciesRequest {
   }];
   VacancySort sort = 8 [(buf.validate.field).enum.defined_only = true];
   VacancyPeriod period = 9 [(buf.validate.field).enum.defined_only = true];
+  // Salary comparisons without currency apply only to legacy, currency-unknown rows.
+  optional string currency = 10 [(buf.validate.field).string.pattern = "^[A-Z]{3}$"];
 }
 
 message ListVacanciesResponse {
@@ -79,6 +81,21 @@ message ListVacanciesResponse {
 }
 
 message CreateVacancyRequest {
+  option (buf.validate.message).cel = {
+    id: "create_vacancy.salary_shape"
+    message: "use either salary or salary_from/salary_to, not both"
+    expression: "!has(this.salary) || (!has(this.salary_from) && !has(this.salary_to))"
+  };
+  option (buf.validate.message).cel = {
+    id: "create_vacancy.salary_range"
+    message: "salary_to must be greater than or equal to salary_from"
+    expression: "!has(this.salary_from) || !has(this.salary_to) || this.salary_to >= this.salary_from"
+  };
+  option (buf.validate.message).cel = {
+    id: "create_vacancy.salary_currency"
+    message: "a salary range requires currency; currency and gross require a salary amount"
+    expression: "(!(has(this.salary_from) || has(this.salary_to)) || has(this.currency)) && (!(has(this.currency) || has(this.salary_gross)) || has(this.salary) || has(this.salary_from) || has(this.salary_to))"
+  };
   string title = 1 [(buf.validate.field).string = {
     min_len: 1
     max_len: 200
@@ -89,7 +106,8 @@ message CreateVacancyRequest {
     max_len: 10000
     pattern: ".*\\S.*"
   }];
-  double salary = 3 [(buf.validate.field).double = {
+  // Legacy exact amount, retained with its existing field number.
+  optional double salary = 3 [(buf.validate.field).double = {
     gte: 0
     finite: true
   }];
@@ -98,15 +116,17 @@ message CreateVacancyRequest {
     uri: true
   }];
   string city = 5 [(buf.validate.field).string = {
-    min_len: 1
     max_len: 100
-    pattern: ".*\\S.*"
   }];
   string company_name = 6 [(buf.validate.field).string = {
     min_len: 1
     max_len: 200
     pattern: ".*\\S.*"
   }];
+  optional double salary_from = 7 [(buf.validate.field).double = {gte: 0 finite: true}];
+  optional double salary_to = 8 [(buf.validate.field).double = {gte: 0 finite: true}];
+  optional string currency = 9 [(buf.validate.field).string.pattern = "^[A-Z]{3}$"];
+  optional bool salary_gross = 10;
 }
 
 message CreateVacancyResponse {
@@ -161,10 +181,14 @@ message Vacancy {
   string title = 2;
   string description = 3;
   int64 company_id = 4;
-  double salary = 5;
+  optional double salary = 5;
   string link = 6;
   string city = 7;
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp updated_at = 9;
   Company company = 10;
+  optional double salary_from = 11;
+  optional double salary_to = 12;
+  optional string currency = 13;
+  optional bool salary_gross = 14;
 }

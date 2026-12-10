@@ -45,10 +45,30 @@ describe('Vacancy gRPC runtime contract', () => {
       search_fields: [VacancySearchField.VACANCY_SEARCH_FIELD_COMPANY_NAME],
       min_salary: 100000,
       max_salary: 300000,
+      currency: 'RUB',
     };
 
     const decoded = method.requestDeserialize(method.requestSerialize(request));
 
     expect(decoded).toEqual(expect.objectContaining(request));
+  });
+
+  it('preserves missing salary, open bounds and explicit false through the runtime descriptor', () => {
+    const method = service.BatchCreateVacancies;
+    const base = {
+      title: 'Go',
+      description: 'Build',
+      link: 'https://example.com/1',
+      city: '',
+      company_name: 'Company',
+    };
+    const request = {
+      vacancies: [base, { ...base, salary_from: 0, salary_to: 200, currency: 'RUB', salary_gross: false }],
+    };
+    const decoded = method.requestDeserialize(method.requestSerialize(request)) as BatchCreateVacanciesRequest;
+    expect(decoded.vacancies[0].salary).toBeUndefined();
+    expect(decoded.vacancies[0].salary_from).toBeUndefined();
+    expect(decoded.vacancies[0].currency).toBeUndefined();
+    expect(decoded.vacancies[1]).toEqual(expect.objectContaining(request.vacancies[1]));
   });
 });

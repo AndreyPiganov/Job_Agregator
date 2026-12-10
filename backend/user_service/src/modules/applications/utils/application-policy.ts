@@ -6,6 +6,36 @@ export const modes = ['draft', 'manual', 'auto'];
 export const workFormats = ['unknown', 'remote', 'hybrid', 'office'];
 export const editable = ['new', 'draft', 'review', 'failed'];
 
+type AnalysisResume = {
+  id: string;
+  title: string;
+  about: string | null;
+  totalExperienceMonths: number;
+  workExperiences: { workExperience: { position: string; description: string | null } }[];
+  skills: { skill: { name: string } }[];
+};
+
+export function hasResumeExperience(resume: Pick<AnalysisResume, 'about' | 'workExperiences'>) {
+  return Boolean(resume.about?.trim() || resume.workExperiences.length);
+}
+
+export function resumeFacts(resume: AnalysisResume) {
+  return {
+    title: resume.title,
+    about: resume.about,
+    months: resume.totalExperienceMonths,
+    experience: resume.workExperiences.map(({ workExperience }) => ({
+      position: workExperience.position,
+      description: workExperience.description,
+    })),
+    skills: resume.skills.map(({ skill }) => skill.name),
+  };
+}
+
+export function dispatchFingerprint(resume: AnalysisResume, hhResumeId: string | null) {
+  return hashCode(JSON.stringify([resume.id, hhResumeId, resumeFacts(resume)]));
+}
+
 export function hhVacancyUrl(value: string) {
   try {
     const url = new URL(value);

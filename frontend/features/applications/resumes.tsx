@@ -14,25 +14,6 @@ type Props = {
 
 const privateVisibility = 3;
 
-function editPayload(resume: Resume) {
-  return {
-    city: resume.city,
-    visibility: resume.visibility,
-    search_status: resume.search_status,
-    business_trip_readiness: resume.business_trip_readiness,
-    salary_amount: resume.salary_amount,
-    salary_currency: resume.salary_currency,
-    employment_types: resume.employment_types,
-    work_schedules: resume.work_schedules,
-    work_formats: resume.work_formats,
-    education_ids: resume.educations.map(({ id }) => id),
-    work_experience_ids: resume.work_experiences.map(({ id }) => id),
-    skill_ids: resume.skills.map(({ id }) => id),
-    professional_role_ids: resume.professional_roles.map(({ id }) => id),
-    certificates: resume.certificates.map(({ title, issuer, url, achieved_at }) => ({ title, issuer, url, achieved_at })),
-  };
-}
-
 export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
   const [resumes, setResumes] = useState<Resume[]>();
   const [loadError, setLoadError] = useState('');
@@ -53,13 +34,11 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
 
   function save(title: string, about: string, edited?: Resume) {
     void act(async () => {
-      const current = edited ? await api<Resume>('resumes/' + edited.id) : undefined;
-      const saved = await api<Resume>(current ? 'resumes/' + current.id : 'resumes', current ? 'PUT' : 'POST', {
-        ...(current ? editPayload(current) : { visibility: privateVisibility }),
-        title,
-        about: about || undefined,
-      });
+      const saved = edited
+        ? await api<Resume>('resumes/' + edited.id + '/text', 'PATCH', { title, about })
+        : await api<Resume>('resumes', 'POST', { title, about, visibility: privateVisibility });
       setResumes((items) => [saved, ...(items ?? []).filter((item) => item.id !== saved.id)]);
+      setRefresh((value) => value + 1);
       setEditor(undefined);
       setNotice('Резюме сохранено.');
     });
@@ -92,7 +71,7 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
             </div>
             {resume.about && <details><summary>Посмотреть текст</summary><p className="preserve">{resume.about}</p></details>}
             <div className="actions">
-              {resume.id !== activeId && <button className="secondary" type="button" disabled={busy || !resume.about?.trim()}
+              {resume.id !== activeId && <button className="secondary" type="button" disabled={busy || (!resume.about?.trim() && !resume.work_experiences?.length)}
                 onClick={() => selectResume(resume.id)}>Использовать для анализа</button>}
               <button className="plain" type="button" disabled={busy} onClick={() => {
                 setNotice('');
@@ -122,17 +101,24 @@ function ResumeEditor({ resume, importing, busy, save, cancel }: {
 }) {
   const [title, setTitle] = useState(resume?.title ?? '');
   const [text, setText] = useState(resume?.about ?? '');
+  const [importedTitle, setImportedTitle] = useState('');
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const oversized = text.trim().length > resumeTextLimit;
 
   async function importFile(file?: File) {
     if (!file) return;
+    const previousTitle = importedTitle;
+    const filename = file.name.replace(/\.[^.]+$/, '').slice(0, 200);
+    setText('');
+    setTitle((value) => value === previousTitle ? '' : value);
+    setImportedTitle('');
     setReading(true);
     setError('');
     try {
       setText(await readResume(file));
-      setTitle((value) => value || file.name.replace(/\.[^.]+$/, '').slice(0, 200));
+      setTitle((value) => value || filename);
+      setImportedTitle(filename);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Не удалось прочитать файл.');
     } finally {
@@ -142,7 +128,7 @@ function ResumeEditor({ resume, importing, busy, save, cancel }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!oversized && title.trim() && text.trim()) save(title.trim(), text.trim(), resume);
+    if (!reading && !busy && !oversized && title.trim() && (text.trim() || resume?.work_experiences?.length)) save(title.trim(), text.trim(), resume);
   }
 
   return <form className="card editor stack" onSubmit={submit}>
@@ -154,10 +140,10 @@ function ResumeEditor({ resume, importing, busy, save, cancel }: {
     {reading && <p role="status">Извлекаем текст…</p>}
     {error && <p role="alert" className="notice">{error}</p>}
     <label>Должность<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required /></label>
-    <label>Опыт и навыки<textarea value={text} onChange={(event) => setText(event.target.value)} rows={10} required /></label>
+    <label>Опыт и навыки<textarea value={text} onChange={(event) => setText(event.target.value)} rows={10} required={!resume?.work_experiences?.length} disabled={reading} /></label>
     <p>{oversized ? 'Сократи текст до 10 000 символов. ' : ''}{text.trim().length} / {resumeTextLimit}</p>
     <div className="actions">
-      <button disabled={busy || reading || oversized || !title.trim() || !text.trim()}>Сохранить резюме</button>
+      <button disabled={busy || reading || oversized || !title.trim() || (!text.trim() && !resume?.work_experiences?.length)}>Сохранить резюме</button>
       <button className="secondary" type="button" disabled={busy || reading} onClick={cancel}>Отмена</button>
     </div>
   </form>;

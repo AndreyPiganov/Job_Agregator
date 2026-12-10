@@ -25,8 +25,12 @@
 - `vacancy_service` — владелец компаний и вакансий. Он предоставляет только
   внутренний gRPC API; не возвращайте в него HTTP transport.
 - `backend/contracts` — единственный источник межсервисных protobuf-контрактов.
-- `parser_service` пока не реализован. Не проектируйте его поведение без
-  отдельной задачи.
+- `parser_service` — Go worker получения вакансий из внешних источников и
+  передачи нормализованных данных в `vacancy_service` через unary gRPC.
+  Реализованы адаптеры официальных API HH.ru и «Работа России» (trudvsem).
+  Отдельный `hh_html` предназначен для HTML-сбора с разрешения площадки,
+  не является автоматическим обходом отказа API.
+  Источники включаются явно через `PARSER_SOURCES`; Habr/GetMatch не подключены.
 
 Не дублируйте ownership. Например, пароль не хранится в `user_service`, а
 контактные данные профиля не нужно получать из `auth_service` при каждом чтении
@@ -163,34 +167,82 @@ utils/                  # только чистые предметные helpers
 
 ## Vacancy service (Go)
 
-Сохраняйте текущую прагматичную структуру:
+Используйте структуру на основе `evrone/go-clean-template`, адаптированную
+под существующий gRPC-only сервис:
 
 ```text
-cmd/api/                         запуск API
-cmd/healthcheck/                 container healthcheck
-internal/app/                    composition root и lifecycle
-internal/config/                 конфигурация
-internal/domain/                 сущности, бизнес-типы и ошибки
-internal/service/                единый VacancyService и service DTO
-internal/repository/             repository ports
-internal/repository/postgres/    PostgreSQL adapter
-internal/repository/postgres/db/ schema, SQL и generated sqlc
-internal/handler/grpc/           gRPC handler, mappers, interceptor, rpcerror
-internal/proto/                  generated protobuf Go code
-internal/logging/                настройка логирования
+cmd/app/                          запуск API, logging и signals
+cmd/healthcheck/                   container healthcheck
+config/                           конфигурация окружения
+internal/app/                      composition root и lifecycle
+internal/entity/                   сущности, use-case input/output и ошибки
+internal/usecase/contracts.go      интерфейсы сценариев
+internal/usecase/vacancy/           реализация связанных сценариев вакансий
+internal/repo/contracts.go         repository ports и query criteria
+internal/repo/persistent/          PostgreSQL adapter
+internal/repo/persistent/db/       schema, SQL и generated sqlc
+internal/controller/grpc/          router, interceptors, rpcerror
+internal/controller/grpc/v1/       gRPC handlers и mappers
+internal/proto/                    generated protobuf Go code
+pkg/grpcserver/                    listener и lifecycle gRPC-сервера
+pkg/postgres/                      подключение PostgreSQL
+pkg/logger/                        настройка логирования
 ```
 
-- Направление зависимостей: handler -> service -> repository port/domain;
-  PostgreSQL реализует repository port; `app` связывает concrete dependencies.
-- Не разносите каждый метод `VacancyService` по отдельному файлу. Делите файл,
+- Controller зависит от usecase contracts; реализация use case зависит от
+  repo contracts/entity. PostgreSQL реализует repository port; `app` связывает
+  concrete dependencies.
+- Не разносите каждый метод `UseCase` по отдельному файлу. Делите файл,
   когда появляется самостоятельная ответственность, а не по количеству методов.
-- Domain не импортирует protobuf, sqlc, pgx или HTTP/JSON presentation types.
+- Entity не импортирует protobuf, sqlc, pgx или HTTP/JSON presentation types.
 - Handler не содержит SQL и бизнес-правил.
-- Service не импортирует pgx/sqlc или generated protobuf.
+- Use case и repo contracts не импортируют pgx/sqlc или generated protobuf.
+- Пакеты `pkg` не импортируют `internal`; регистрацию RPC и health-сервиса
+  держите в controller, а не в универсальном gRPC server helper.
 - PostgreSQL adapter отвечает за mapping DB rows, SQL details и транзакции.
 - `vacancy_service` остаётся gRPC-only; внешний HTTP находится в Gateway.
 - Пока схема запускается из embedded idempotent `schema.sql`. Не изображайте это
   как полноценные versioned migrations.
+- Salary может отсутствовать. `salary` сохраняет legacy точную сумму;
+  `salary_from`/`salary_to` — отдельная форма диапазона с обязательной currency.
+  `salary_gross` nullable: неизвестно не равно false. Старым строкам не назначать
+  валюту автоматически. Сравнения зарплат выполняются только в одной валюте;
+  без currency сравниваются только legacy строки с неизвестной валютой.
+- Пустой city означает отсутствие города в источнике. Не подставляйте регион,
+  полный адрес или слово Remote в качестве выдуманного города.
+
+## Parser service (Go)
+
+- Используйте `cmd/app`, `config`, `internal/app`, `internal/entity`,
+  `internal/usecase/importer`, `internal/client/vacancy` и `internal/proto`.
+- Это worker без публичного HTTP API, собственной БД и входного gRPC API.
+  Хранением компаний/вакансий и upsert по ссылке владеет Vacancy.
+- Source реализует `internal/usecase.Source`: сам управляет страницами,
+  source-specific mapping, HTTP и ограничениями источника. Добавляйте реальные
+  адаптеры в `internal/source/<source>` только вместе с их реализацией.
+- Use case зависит от Source/VacancyWriter, не от HTTP или generated protobuf.
+  Client отображает entity в protobuf и ограничивает RPC таймаутом.
+- Циклы последовательные, источник имеет общий deadline; страницы отправляются
+  пакетами не больше 1000. Уже записанные пакеты не откатываются при ошибке.
+- `PARSER_SOURCES=hh,trudvsem` включает источники. Пустое значение означает idle;
+  Compose-профиль `parser` включается вручную. Habr/GetMatch не реализованы.
+- `hh_html` выбирается вместо `hh`, не одновременно. HTML-запросы последовательные,
+  пауза после ответа не меньше 5s, лимит деталей задаёт `HH_HTML_MAX_VACANCIES`.
+  401/403/CAPTCHA приостанавливают источник до ручного перезапуска после решения
+  проблемы доступа; 429/временные ошибки включают cooldown с учётом `Retry-After`.
+  Состояние ограничений хранится в памяти; одна реплика, рестарты не служат обходом.
+  Разметка HH берётся из публичного JobPosting JSON-LD. Не подставляйте месячную
+  периодичность или налоговый признак, если они неизвестны.
+- HTTP transport ограничивает размер ответа, таймаут и частоту запросов.
+  Не обходите 401/403/CAPTCHA; токены, полные ответы и контакты не логируются.
+  Источники не обращаются к URL из JSON для загрузки деталей: HH строит URL из ID.
+- Go protobuf для Parser генерируется из корневых contracts отдельными plugin
+  entries в `buf.gen.yaml` с import mapping. Не импортируйте другой Go-сервис
+  через его `internal` и не копируйте контракт вручную.
+- Mapping источников сохраняет отсутствие зарплаты и её диапазон, нормализует
+  RUR/«руб.» в RUB без конвертации сумм. Немесячную зарплату HH пропускает.
+  Полный адрес Trudvsem сохраняется в описании, city остаётся пустым.
+  Source ID и исходная дата публикации пока не хранятся отдельно от ссылки.
 
 ## Контракты и generated code
 
@@ -223,6 +275,9 @@ internal/logging/                настройка логирования
   dev override не должен попадать в production-команды или CI.
 - Режим Node.js задаётся через `NODE_ENV`; состав образа выбирается через
   `build.target`. Production остаётся последней стадией Dockerfile.
+- Production Vacancy запускается через `USER app` (UID/GID `10001:10001`).
+  Права на bind mount файловых логов подготавливаются на хосте при развёртывании;
+  entrypoint с root/chown при старте не используется.
 
 ## Проверка изменений
 
@@ -230,6 +285,7 @@ internal/logging/                настройка логирования
 
 ```bash
 make vacancy-check
+make parser-check
 make gateway-check
 make auth-check
 make user-check

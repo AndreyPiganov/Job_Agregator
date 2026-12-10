@@ -18,6 +18,7 @@ export class VacancyMapper {
       search_fields: (query.search_field ?? []).map((value) => this.searchFieldToGrpc(value)).sort(),
       min_salary: query.min_salary,
       max_salary: query.max_salary,
+      currency: query.currency,
       sort: this.sortToGrpc(query.sort),
       period: this.periodToGrpc(query.period),
     };

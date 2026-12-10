@@ -42,6 +42,21 @@ services:
       options:
         max-file: "5"
 
+  parser_service:
+    # Source selection and HH HTML limits are inherited from docker-compose.yml.
+    build:
+      target: production
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-file: "5"
+
   auth_service:
     build:
       target: production

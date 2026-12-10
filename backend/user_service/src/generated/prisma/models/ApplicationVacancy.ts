@@ -50,6 +50,8 @@ export type ApplicationVacancyMinAggregateOutputType = {
   score: number | null
   coverLetter: string | null
   reason: string | null
+  dispatchFingerprint: string | null
+  notifyAfter: Date | null
   dispatchAt: Date | null
   notifiedAt: Date | null
   createdAt: Date | null
@@ -70,6 +72,8 @@ export type ApplicationVacancyMaxAggregateOutputType = {
   score: number | null
   coverLetter: string | null
   reason: string | null
+  dispatchFingerprint: string | null
+  notifyAfter: Date | null
   dispatchAt: Date | null
   notifiedAt: Date | null
   createdAt: Date | null
@@ -91,6 +95,8 @@ export type ApplicationVacancyCountAggregateOutputType = {
   gaps: number
   coverLetter: number
   reason: number
+  dispatchFingerprint: number
+  notifyAfter: number
   dispatchAt: number
   notifiedAt: number
   createdAt: number
@@ -123,6 +129,8 @@ export type ApplicationVacancyMinAggregateInputType = {
   score?: true
   coverLetter?: true
   reason?: true
+  dispatchFingerprint?: true
+  notifyAfter?: true
   dispatchAt?: true
   notifiedAt?: true
   createdAt?: true
@@ -143,6 +151,8 @@ export type ApplicationVacancyMaxAggregateInputType = {
   score?: true
   coverLetter?: true
   reason?: true
+  dispatchFingerprint?: true
+  notifyAfter?: true
   dispatchAt?: true
   notifiedAt?: true
   createdAt?: true
@@ -164,6 +174,8 @@ export type ApplicationVacancyCountAggregateInputType = {
   gaps?: true
   coverLetter?: true
   reason?: true
+  dispatchFingerprint?: true
+  notifyAfter?: true
   dispatchAt?: true
   notifiedAt?: true
   createdAt?: true
@@ -272,6 +284,8 @@ export type ApplicationVacancyGroupByOutputType = {
   gaps: string[]
   coverLetter: string
   reason: string
+  dispatchFingerprint: string | null
+  notifyAfter: Date | null
   dispatchAt: Date | null
   notifiedAt: Date | null
   createdAt: Date
@@ -316,6 +330,8 @@ export type ApplicationVacancyWhereInput = {
   gaps?: Prisma.StringNullableListFilter<"ApplicationVacancy">
   coverLetter?: Prisma.StringFilter<"ApplicationVacancy"> | string
   reason?: Prisma.StringFilter<"ApplicationVacancy"> | string
+  dispatchFingerprint?: Prisma.StringNullableFilter<"ApplicationVacancy"> | string | null
+  notifyAfter?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   dispatchAt?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   notifiedAt?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"ApplicationVacancy"> | Date | string
@@ -338,6 +354,8 @@ export type ApplicationVacancyOrderByWithRelationInput = {
   gaps?: Prisma.SortOrder
   coverLetter?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  dispatchFingerprint?: Prisma.SortOrderInput | Prisma.SortOrder
+  notifyAfter?: Prisma.SortOrderInput | Prisma.SortOrder
   dispatchAt?: Prisma.SortOrderInput | Prisma.SortOrder
   notifiedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -364,6 +382,8 @@ export type ApplicationVacancyWhereUniqueInput = Prisma.AtLeast<{
   gaps?: Prisma.StringNullableListFilter<"ApplicationVacancy">
   coverLetter?: Prisma.StringFilter<"ApplicationVacancy"> | string
   reason?: Prisma.StringFilter<"ApplicationVacancy"> | string
+  dispatchFingerprint?: Prisma.StringNullableFilter<"ApplicationVacancy"> | string | null
+  notifyAfter?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   dispatchAt?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   notifiedAt?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"ApplicationVacancy"> | Date | string
@@ -386,6 +406,8 @@ export type ApplicationVacancyOrderByWithAggregationInput = {
   gaps?: Prisma.SortOrder
   coverLetter?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  dispatchFingerprint?: Prisma.SortOrderInput | Prisma.SortOrder
+  notifyAfter?: Prisma.SortOrderInput | Prisma.SortOrder
   dispatchAt?: Prisma.SortOrderInput | Prisma.SortOrder
   notifiedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -415,6 +437,8 @@ export type ApplicationVacancyScalarWhereWithAggregatesInput = {
   gaps?: Prisma.StringNullableListFilter<"ApplicationVacancy">
   coverLetter?: Prisma.StringWithAggregatesFilter<"ApplicationVacancy"> | string
   reason?: Prisma.StringWithAggregatesFilter<"ApplicationVacancy"> | string
+  dispatchFingerprint?: Prisma.StringNullableWithAggregatesFilter<"ApplicationVacancy"> | string | null
+  notifyAfter?: Prisma.DateTimeNullableWithAggregatesFilter<"ApplicationVacancy"> | Date | string | null
   dispatchAt?: Prisma.DateTimeNullableWithAggregatesFilter<"ApplicationVacancy"> | Date | string | null
   notifiedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"ApplicationVacancy"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ApplicationVacancy"> | Date | string
@@ -435,6 +459,8 @@ export type ApplicationVacancyCreateInput = {
   gaps?: Prisma.ApplicationVacancyCreategapsInput | string[]
   coverLetter?: string
   reason?: string
+  dispatchFingerprint?: string | null
+  notifyAfter?: Date | string | null
   dispatchAt?: Date | string | null
   notifiedAt?: Date | string | null
   createdAt?: Date | string
@@ -457,6 +483,8 @@ export type ApplicationVacancyUncheckedCreateInput = {
   gaps?: Prisma.ApplicationVacancyCreategapsInput | string[]
   coverLetter?: string
   reason?: string
+  dispatchFingerprint?: string | null
+  notifyAfter?: Date | string | null
   dispatchAt?: Date | string | null
   notifiedAt?: Date | string | null
   createdAt?: Date | string
@@ -477,6 +505,8 @@ export type ApplicationVacancyUpdateInput = {
   gaps?: Prisma.ApplicationVacancyUpdategapsInput | string[]
   coverLetter?: Prisma.StringFieldUpdateOperationsInput | string
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  dispatchFingerprint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notifyAfter?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dispatchAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -499,6 +529,8 @@ export type ApplicationVacancyUncheckedUpdateInput = {
   gaps?: Prisma.ApplicationVacancyUpdategapsInput | string[]
   coverLetter?: Prisma.StringFieldUpdateOperationsInput | string
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  dispatchFingerprint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notifyAfter?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dispatchAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -520,6 +552,8 @@ export type ApplicationVacancyCreateManyInput = {
   gaps?: Prisma.ApplicationVacancyCreategapsInput | string[]
   coverLetter?: string
   reason?: string
+  dispatchFingerprint?: string | null
+  notifyAfter?: Date | string | null
   dispatchAt?: Date | string | null
   notifiedAt?: Date | string | null
   createdAt?: Date | string
@@ -540,6 +574,8 @@ export type ApplicationVacancyUpdateManyMutationInput = {
   gaps?: Prisma.ApplicationVacancyUpdategapsInput | string[]
   coverLetter?: Prisma.StringFieldUpdateOperationsInput | string
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  dispatchFingerprint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notifyAfter?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dispatchAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -561,6 +597,8 @@ export type ApplicationVacancyUncheckedUpdateManyInput = {
   gaps?: Prisma.ApplicationVacancyUpdategapsInput | string[]
   coverLetter?: Prisma.StringFieldUpdateOperationsInput | string
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  dispatchFingerprint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notifyAfter?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dispatchAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -597,6 +635,8 @@ export type ApplicationVacancyCountOrderByAggregateInput = {
   gaps?: Prisma.SortOrder
   coverLetter?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  dispatchFingerprint?: Prisma.SortOrder
+  notifyAfter?: Prisma.SortOrder
   dispatchAt?: Prisma.SortOrder
   notifiedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -622,6 +662,8 @@ export type ApplicationVacancyMaxOrderByAggregateInput = {
   score?: Prisma.SortOrder
   coverLetter?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  dispatchFingerprint?: Prisma.SortOrder
+  notifyAfter?: Prisma.SortOrder
   dispatchAt?: Prisma.SortOrder
   notifiedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -642,6 +684,8 @@ export type ApplicationVacancyMinOrderByAggregateInput = {
   score?: Prisma.SortOrder
   coverLetter?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  dispatchFingerprint?: Prisma.SortOrder
+  notifyAfter?: Prisma.SortOrder
   dispatchAt?: Prisma.SortOrder
   notifiedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -726,6 +770,8 @@ export type ApplicationVacancyCreateWithoutUserInput = {
   gaps?: Prisma.ApplicationVacancyCreategapsInput | string[]
   coverLetter?: string
   reason?: string
+  dispatchFingerprint?: string | null
+  notifyAfter?: Date | string | null
   dispatchAt?: Date | string | null
   notifiedAt?: Date | string | null
   createdAt?: Date | string
@@ -746,6 +792,8 @@ export type ApplicationVacancyUncheckedCreateWithoutUserInput = {
   gaps?: Prisma.ApplicationVacancyCreategapsInput | string[]
   coverLetter?: string
   reason?: string
+  dispatchFingerprint?: string | null
+  notifyAfter?: Date | string | null
   dispatchAt?: Date | string | null
   notifiedAt?: Date | string | null
   createdAt?: Date | string
@@ -796,6 +844,8 @@ export type ApplicationVacancyScalarWhereInput = {
   gaps?: Prisma.StringNullableListFilter<"ApplicationVacancy">
   coverLetter?: Prisma.StringFilter<"ApplicationVacancy"> | string
   reason?: Prisma.StringFilter<"ApplicationVacancy"> | string
+  dispatchFingerprint?: Prisma.StringNullableFilter<"ApplicationVacancy"> | string | null
+  notifyAfter?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   dispatchAt?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   notifiedAt?: Prisma.DateTimeNullableFilter<"ApplicationVacancy"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"ApplicationVacancy"> | Date | string
@@ -816,6 +866,8 @@ export type ApplicationVacancyCreateManyUserInput = {
   gaps?: Prisma.ApplicationVacancyCreategapsInput | string[]
   coverLetter?: string
   reason?: string
+  dispatchFingerprint?: string | null
+  notifyAfter?: Date | string | null
   dispatchAt?: Date | string | null
   notifiedAt?: Date | string | null
   createdAt?: Date | string
@@ -836,6 +888,8 @@ export type ApplicationVacancyUpdateWithoutUserInput = {
   gaps?: Prisma.ApplicationVacancyUpdategapsInput | string[]
   coverLetter?: Prisma.StringFieldUpdateOperationsInput | string
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  dispatchFingerprint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notifyAfter?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dispatchAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -856,6 +910,8 @@ export type ApplicationVacancyUncheckedUpdateWithoutUserInput = {
   gaps?: Prisma.ApplicationVacancyUpdategapsInput | string[]
   coverLetter?: Prisma.StringFieldUpdateOperationsInput | string
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  dispatchFingerprint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notifyAfter?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dispatchAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -876,6 +932,8 @@ export type ApplicationVacancyUncheckedUpdateManyWithoutUserInput = {
   gaps?: Prisma.ApplicationVacancyUpdategapsInput | string[]
   coverLetter?: Prisma.StringFieldUpdateOperationsInput | string
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  dispatchFingerprint?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notifyAfter?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dispatchAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -899,6 +957,8 @@ export type ApplicationVacancySelect<ExtArgs extends runtime.Types.Extensions.In
   gaps?: boolean
   coverLetter?: boolean
   reason?: boolean
+  dispatchFingerprint?: boolean
+  notifyAfter?: boolean
   dispatchAt?: boolean
   notifiedAt?: boolean
   createdAt?: boolean
@@ -921,6 +981,8 @@ export type ApplicationVacancySelectCreateManyAndReturn<ExtArgs extends runtime.
   gaps?: boolean
   coverLetter?: boolean
   reason?: boolean
+  dispatchFingerprint?: boolean
+  notifyAfter?: boolean
   dispatchAt?: boolean
   notifiedAt?: boolean
   createdAt?: boolean
@@ -943,6 +1005,8 @@ export type ApplicationVacancySelectUpdateManyAndReturn<ExtArgs extends runtime.
   gaps?: boolean
   coverLetter?: boolean
   reason?: boolean
+  dispatchFingerprint?: boolean
+  notifyAfter?: boolean
   dispatchAt?: boolean
   notifiedAt?: boolean
   createdAt?: boolean
@@ -965,13 +1029,15 @@ export type ApplicationVacancySelectScalar = {
   gaps?: boolean
   coverLetter?: boolean
   reason?: boolean
+  dispatchFingerprint?: boolean
+  notifyAfter?: boolean
   dispatchAt?: boolean
   notifiedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ApplicationVacancyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "hhId" | "url" | "source" | "title" | "description" | "salaryMax" | "workFormat" | "state" | "score" | "gaps" | "coverLetter" | "reason" | "dispatchAt" | "notifiedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["applicationVacancy"]>
+export type ApplicationVacancyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "hhId" | "url" | "source" | "title" | "description" | "salaryMax" | "workFormat" | "state" | "score" | "gaps" | "coverLetter" | "reason" | "dispatchFingerprint" | "notifyAfter" | "dispatchAt" | "notifiedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["applicationVacancy"]>
 export type ApplicationVacancyInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -1002,6 +1068,8 @@ export type $ApplicationVacancyPayload<ExtArgs extends runtime.Types.Extensions.
     gaps: string[]
     coverLetter: string
     reason: string
+    dispatchFingerprint: string | null
+    notifyAfter: Date | null
     dispatchAt: Date | null
     notifiedAt: Date | null
     createdAt: Date
@@ -1444,6 +1512,8 @@ export interface ApplicationVacancyFieldRefs {
   readonly gaps: Prisma.FieldRef<"ApplicationVacancy", 'String[]'>
   readonly coverLetter: Prisma.FieldRef<"ApplicationVacancy", 'String'>
   readonly reason: Prisma.FieldRef<"ApplicationVacancy", 'String'>
+  readonly dispatchFingerprint: Prisma.FieldRef<"ApplicationVacancy", 'String'>
+  readonly notifyAfter: Prisma.FieldRef<"ApplicationVacancy", 'DateTime'>
   readonly dispatchAt: Prisma.FieldRef<"ApplicationVacancy", 'DateTime'>
   readonly notifiedAt: Prisma.FieldRef<"ApplicationVacancy", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"ApplicationVacancy", 'DateTime'>

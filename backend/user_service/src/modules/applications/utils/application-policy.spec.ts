@@ -1,4 +1,4 @@
-import { filterReason, hhVacancyUrl, moscowDayStart, openSession, sealSession } from './application-policy';
+import { dispatchFingerprint, hasResumeExperience, filterReason, hhVacancyUrl, moscowDayStart, openSession, sealSession } from './application-policy';
 
 describe('application policy', () => {
   it('accepts and normalizes only direct HTTPS vacancy links on HH', () => {
@@ -21,6 +21,25 @@ describe('application policy', () => {
     expect(filterReason(settings, { ...vacancy, description: '' })).toContain('описание');
     expect(filterReason(settings, vacancy)).toContain('Зарплата');
     expect(filterReason(settings, { ...vacancy, salaryMax: 120_000 })).toBe('');
+  });
+
+  const resume = {
+    id: 'resume-a', title: 'Backend', about: ' ', totalExperienceMonths: 12, skills: [],
+    workExperiences: [{ workExperience: { position: 'Developer', description: 'API' } }],
+  };
+
+  it('accepts structured experience or text and rejects empty resumes', () => {
+    expect(hasResumeExperience(resume)).toBe(true);
+    expect(hasResumeExperience({ about: 'Developer', workExperiences: [] })).toBe(true);
+    expect(hasResumeExperience({ about: '  ', workExperiences: [] })).toBe(false);
+  });
+
+  it('invalidates an automatic letter when its local resume, HH resume or facts change', () => {
+    const original = dispatchFingerprint(resume, 'hh-a');
+    expect(dispatchFingerprint({ ...resume }, 'hh-a')).toBe(original);
+    expect(dispatchFingerprint({ ...resume, id: 'resume-b' }, 'hh-a')).not.toBe(original);
+    expect(dispatchFingerprint(resume, 'hh-b')).not.toBe(original);
+    expect(dispatchFingerprint({ ...resume, workExperiences: [] }, 'hh-a')).not.toBe(original);
   });
 
   it('uses the Moscow calendar day for dispatch limits', () => {

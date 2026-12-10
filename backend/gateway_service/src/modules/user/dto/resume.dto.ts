@@ -29,6 +29,19 @@ import {
 } from '../../../generated/user/v1/user';
 import { DATE_PATTERN } from '../constants/user.constants';
 
+export class ResumeTextDto {
+  @ApiProperty({ maxLength: 200 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(200)
+  title!: string;
+
+  @ApiProperty({ maxLength: 10000 })
+  @IsString()
+  @MaxLength(10000)
+  about!: string;
+}
+
 export class CertificateDto implements CertificateInput {
   @ApiProperty({ maxLength: 200 })
   @IsString()

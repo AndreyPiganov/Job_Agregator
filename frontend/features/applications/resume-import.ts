@@ -17,7 +17,7 @@ export async function readResume(file: File): Promise<string> {
     text = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
   } else if (extension === 'pdf') {
     const { getDocumentProxy } = await import('unpdf');
-    const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()), { isEvalSupported: false });
+    const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
     try {
       if (pdf.numPages > 30) throw new Error('Для импорта сократи PDF до 30 страниц.');
       const pages: string[] = [];
@@ -28,7 +28,7 @@ export async function readResume(file: File): Promise<string> {
       }
       text = pages.join('\n\n');
     } finally {
-      await pdf.destroy();
+      await pdf.loadingTask.destroy();
     }
   } else {
     throw new Error('Поддерживаются PDF, DOCX и TXT.');

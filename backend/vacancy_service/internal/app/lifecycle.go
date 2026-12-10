@@ -7,14 +7,17 @@ import (
 	"log/slog"
 	"time"
 
+	"vacancy_service/pkg/grpcserver"
+
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
 )
 
-func runServer(ctx context.Context, logger *slog.Logger, grpcServer *grpcRuntime) error {
+func runServer(ctx context.Context, logger *slog.Logger, grpcServer *grpcserver.Server, healthServer *health.Server) error {
 	serverErrors := make(chan error, 1)
 	go func() {
-		logger.Info("gRPC server started", "address", grpcServer.listener.Addr().String())
-		serverErrors <- grpcServer.serve()
+		logger.Info("gRPC server started", "address", grpcServer.Address())
+		serverErrors <- grpcServer.Serve()
 	}()
 
 	var serveErr error
@@ -27,11 +30,11 @@ func runServer(ctx context.Context, logger *slog.Logger, grpcServer *grpcRuntime
 		logger.Info("vacancy service stopping", "reason", ctx.Err())
 	}
 
-	grpcServer.prepareShutdown()
+	healthServer.Shutdown()
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShutdown()
 
-	shutdownErr := grpcServer.shutdown(shutdownCtx)
+	shutdownErr := grpcServer.Shutdown(shutdownCtx)
 
 	logger.Info("vacancy service stopped")
 	return errors.Join(serveErr, shutdownErr)

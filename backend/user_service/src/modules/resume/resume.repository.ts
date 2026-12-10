@@ -102,6 +102,14 @@ export class ResumeRepository {
     });
   }
 
+  updateText(userId: string, resumeId: string, title: string, about: string | null) {
+    return this.prisma.resume.update({
+      where: { id: resumeId, userId },
+      data: { title, about },
+      include: resumeInclude,
+    });
+  }
+
   setStatus(userId: string, resumeId: string, status: ResumeStatus) {
     return this.prisma.resume.update({
       where: { id: resumeId, userId },

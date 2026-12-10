@@ -68,6 +68,7 @@ function target(path: string, method: string) {
   if (path === 'applications' && method === 'GET') return 'users/me/applications';
   if (path === 'resumes' && ['GET', 'POST'].includes(method)) return 'users/me/resumes';
   if (/^resumes\/[a-f0-9-]{36}$/i.test(path) && ['GET', 'PUT'].includes(method)) return 'users/me/' + path;
+  if (/^resumes\/[a-f0-9-]{36}\/text$/i.test(path) && method === 'PATCH') return 'users/me/' + path;
   if (/^applications\/(settings|notifications|resume)$/.test(path) && method === 'PUT') return 'users/me/' + path;
   if (path === 'applications/vacancies' && method === 'POST') return 'users/me/' + path;
   if (/^applications\/connections\/(hh|telegram)$/.test(path) && ['POST', 'DELETE'].includes(method)) return 'users/me/' + path;
@@ -81,7 +82,7 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
   if (method !== 'GET' && req.headers.get('origin') !== publicOrigin().origin) {
     return json({ message: 'Запрос с неизвестного сайта' }, 403);
   }
-  const data = ['POST', 'PUT'].includes(method) ? await req.text() : undefined;
+  const data = ['POST', 'PUT', 'PATCH'].includes(method) ? await req.text() : undefined;
   if (data && Buffer.byteLength(data) > 85_000) return json({ message: 'Слишком большой запрос' }, 413);
 
   try {
@@ -164,4 +165,5 @@ async function listCatalog(input: URLSearchParams) {
 export const GET = handle;
 export const POST = handle;
 export const PUT = handle;
+export const PATCH = handle;
 export const DELETE = handle;

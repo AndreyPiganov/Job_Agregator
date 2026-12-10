@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsString } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsBoolean, IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateVacancyDto {
   @ApiProperty({
@@ -23,10 +23,44 @@ export class CreateVacancyDto {
   @IsString()
   description!: string;
 
-  @ApiProperty({ description: 'Salary amount', example: 250000, minimum: 0 })
+  @ApiPropertyOptional({
+    description: 'Legacy exact salary; do not combine with salary_from/salary_to',
+    example: 250000,
+    minimum: 0,
+  })
+  @IsOptional()
   @Type(() => Number)
   @IsNumber({ allowInfinity: false, allowNaN: false })
-  salary!: number;
+  @Min(0)
+  salary?: number;
+
+  @ApiPropertyOptional({ description: 'Lower salary bound; requires currency', example: 200000, minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ allowInfinity: false, allowNaN: false })
+  @Min(0)
+  salary_from?: number;
+
+  @ApiPropertyOptional({ description: 'Upper salary bound, not below salary_from', example: 300000, minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ allowInfinity: false, allowNaN: false })
+  @Min(0)
+  salary_to?: number;
+
+  @ApiPropertyOptional({
+    description: 'Currency code; omitted when salary is unknown',
+    example: 'RUB',
+    pattern: '^[A-Z]{3}$',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
+  @ApiPropertyOptional({ description: 'true: before tax; false: after tax; omitted: unknown' })
+  @IsOptional()
+  @IsBoolean()
+  salary_gross?: boolean;
 
   @ApiProperty({
     description: 'Link to the original vacancy',
@@ -38,11 +72,10 @@ export class CreateVacancyDto {
   link!: string;
 
   @ApiProperty({
-    description: 'Vacancy city',
+    description: 'Vacancy city; empty string if the source does not specify a city',
     example: 'Moscow',
-    minLength: 1,
+    minLength: 0,
     maxLength: 100,
-    pattern: '.*\\S.*',
   })
   @IsString()
   city!: string;

@@ -70,6 +70,8 @@ model ApplicationVacancy {
   gaps          String[]  @default([])
   coverLetter   String    @default("") @map("cover_letter") @db.Text
   reason        String    @default("")
+  dispatchFingerprint String? @map("dispatch_fingerprint") @db.VarChar(64)
+  notifyAfter   DateTime? @map("notify_after") @db.Timestamptz(3)
   dispatchAt    DateTime? @map("dispatch_at") @db.Timestamptz(3)
   notifiedAt    DateTime? @map("notified_at") @db.Timestamptz(3)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

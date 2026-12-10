@@ -1,9 +1,18 @@
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsInt, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsInt, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { queryList } from './query-list.transform';
 
 export class ListVacanciesQuery {
+  @ApiPropertyOptional({
+    description:
+      'Currency for salary filtering/sorting. Without it, salary comparisons include only legacy currency-unknown records.',
+    example: 'RUB',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
   @ApiPropertyOptional({ description: 'Page number', example: 1, minimum: 1 })
   @IsOptional()
   @Type(() => Number)

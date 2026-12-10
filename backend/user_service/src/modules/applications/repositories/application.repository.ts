@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { isPrismaKnownRequestError } from '../../../common/database/prisma-error';
 import { PrismaService } from '../../../common/database/prisma.service';
 import type { ApplicationSettings, ApplicationVacancy, Prisma } from '../../../generated/prisma/client';
-import { editable, filterReason, moscowDayStart } from '../utils/application-policy';
+import { dispatchFingerprint, editable, filterReason, moscowDayStart } from '../utils/application-policy';
 
 @Injectable()
 export class ApplicationRepository {
@@ -64,15 +64,16 @@ export class ApplicationRepository {
     return result.count === 1;
   }
 
-  resume(userId: string, id: string) {
-    return this.db.resume.findFirst({
+  resume(userId: string, id: string, db: Pick<Prisma.TransactionClient, 'resume'> = this.db) {
+    return db.resume.findFirst({
       where: { id, userId },
       select: {
+        id: true,
         title: true,
         about: true,
         totalExperienceMonths: true,
-        workExperiences: { include: { workExperience: true } },
-        skills: { include: { skill: true } },
+        workExperiences: { orderBy: { workExperienceId: 'asc' }, select: { workExperience: { select: { position: true, description: true } } } },
+        skills: { orderBy: { skillId: 'asc' }, select: { skill: { select: { name: true } } } },
       },
     });
   }
@@ -94,7 +95,7 @@ export class ApplicationRepository {
       const current = await tx.applicationVacancy.findFirst({ where: { id: row.id, userId: row.userId } });
       if (!current || current.state !== row.state) return null;
       const automatic = current.state === 'queued';
-      const reason =
+      let reason =
         settings.mode === 'draft'
           ? 'Отправка приостановлена в настройках.'
           : !settings.hhSession || !settings.hhResumeId
@@ -105,6 +106,12 @@ export class ApplicationRepository {
                   Boolean(filterReason(settings, current)))
               ? 'Условия автоотклика изменились.'
               : '';
+      if (!reason && automatic) {
+        const resume = settings.resumeId ? await this.resume(row.userId, settings.resumeId, tx) : null;
+        if (!resume || current.dispatchFingerprint !== dispatchFingerprint(resume, settings.hhResumeId)) {
+          reason = 'Резюме изменилось. Проверь письмо или запусти анализ повторно.';
+        }
+      }
       if (reason) {
         await tx.applicationVacancy.updateMany({
           where: { id: row.id, state: current.state },
@@ -191,6 +198,7 @@ export class ApplicationRepository {
     return this.db.applicationVacancy.findMany({
       where: {
         notifiedAt: null,
+        OR: [{ notifyAfter: null }, { notifyAfter: { lte: new Date() } }],
         state: { in: ['applied', 'unknown', 'failed', 'review', 'draft'] },
         user: { applicationSettings: { telegramChatId: { not: null } } },
       },
@@ -200,7 +208,14 @@ export class ApplicationRepository {
     });
   }
 
+  deferNotification(id: string, updatedAt: Date) {
+    return this.db.applicationVacancy.updateMany({
+      where: { id, updatedAt, notifiedAt: null },
+      data: { notifyAfter: new Date(Date.now() + 5 * 60_000), updatedAt },
+    });
+  }
+
   markNotified(id: string, updatedAt: Date) {
-    return this.db.applicationVacancy.updateMany({ where: { id, updatedAt }, data: { notifiedAt: new Date() } });
+    return this.db.applicationVacancy.updateMany({ where: { id, updatedAt }, data: { notifiedAt: new Date(), notifyAfter: null, updatedAt } });
   }
 }

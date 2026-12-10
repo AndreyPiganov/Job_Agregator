@@ -65,6 +65,43 @@ services:
     networks:
       - job-network
 
+  parser_service:
+    profiles: ["parser"]
+    container_name: parser_service
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./backend/parser_service
+      dockerfile: Dockerfile
+    environment:
+      VACANCY_GRPC_URL: vacancy_service:50051
+      PARSER_GRPC_TIMEOUT: ${PARSER_GRPC_TIMEOUT:-10s}
+      PARSER_INTERVAL: ${PARSER_INTERVAL:-30m}
+      PARSER_SOURCE_TIMEOUT: ${PARSER_SOURCE_TIMEOUT:-5m}
+      PARSER_BATCH_SIZE: ${PARSER_BATCH_SIZE:-100}
+      PARSER_SOURCES: ${PARSER_SOURCES:-}
+      PARSER_QUERY: ${PARSER_QUERY:-}
+      PARSER_MAX_PAGES: ${PARSER_MAX_PAGES:-3}
+      PARSER_PAGE_SIZE: ${PARSER_PAGE_SIZE:-20}
+      PARSER_HTTP_TIMEOUT: ${PARSER_HTTP_TIMEOUT:-15s}
+      PARSER_REQUEST_DELAY: ${PARSER_REQUEST_DELAY:-1s}
+      PARSER_HTTP_USER_AGENT: ${PARSER_HTTP_USER_AGENT:-}
+      HH_AREA: ${HH_AREA:-}
+      HH_ACCESS_TOKEN: ${HH_ACCESS_TOKEN:-}
+      HH_HTML_REQUEST_DELAY: ${HH_HTML_REQUEST_DELAY:-5s}
+      HH_HTML_COOLDOWN: ${HH_HTML_COOLDOWN:-1h}
+      HH_HTML_MAX_VACANCIES: ${HH_HTML_MAX_VACANCIES:-20}
+      TRUDVSEM_REGION: ${TRUDVSEM_REGION:-}
+    depends_on:
+      vacancy_service:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+    networks:
+      - job-network
+
   auth_service:
     container_name: auth_service
     restart: unless-stopped

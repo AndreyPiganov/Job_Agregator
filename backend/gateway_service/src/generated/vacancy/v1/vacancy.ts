@@ -58,6 +58,8 @@ export interface ListVacanciesRequest {
   max_salary?: number | undefined;
   sort: VacancySort;
   period: VacancyPeriod;
+  /** Salary comparisons without currency apply only to legacy, currency-unknown rows. */
+  currency?: string | undefined;
 }
 
 export interface ListVacanciesResponse {
@@ -68,10 +70,15 @@ export interface ListVacanciesResponse {
 export interface CreateVacancyRequest {
   title: string;
   description: string;
-  salary: number;
+  /** Legacy exact amount, retained with its existing field number. */
+  salary?: number | undefined;
   link: string;
   city: string;
   company_name: string;
+  salary_from?: number | undefined;
+  salary_to?: number | undefined;
+  currency?: string | undefined;
+  salary_gross?: boolean | undefined;
 }
 
 export interface CreateVacancyResponse {
@@ -101,12 +108,16 @@ export interface Vacancy {
   title: string;
   description: string;
   company_id: string;
-  salary: number;
+  salary?: number | undefined;
   link: string;
   city: string;
   created_at?: Timestamp | undefined;
   updated_at?: Timestamp | undefined;
   company?: Company | undefined;
+  salary_from?: number | undefined;
+  salary_to?: number | undefined;
+  currency?: string | undefined;
+  salary_gross?: boolean | undefined;
 }
 
 export const JOBAGGREGATOR_VACANCY_V1_PACKAGE_NAME = "jobaggregator.vacancy.v1";
@@ -122,13 +133,21 @@ export interface VacancyServiceClient {
 }
 
 export interface VacancyServiceController {
-  getVacancy(request: GetVacancyRequest): Observable<GetVacancyResponse>;
+  getVacancy(
+    request: GetVacancyRequest,
+  ): Promise<GetVacancyResponse> | Observable<GetVacancyResponse> | GetVacancyResponse;
 
-  listVacancies(request: ListVacanciesRequest): Observable<ListVacanciesResponse>;
+  listVacancies(
+    request: ListVacanciesRequest,
+  ): Promise<ListVacanciesResponse> | Observable<ListVacanciesResponse> | ListVacanciesResponse;
 
-  createVacancy(request: CreateVacancyRequest): Observable<CreateVacancyResponse>;
+  createVacancy(
+    request: CreateVacancyRequest,
+  ): Promise<CreateVacancyResponse> | Observable<CreateVacancyResponse> | CreateVacancyResponse;
 
-  batchCreateVacancies(request: BatchCreateVacanciesRequest): Observable<BatchCreateVacanciesResponse>;
+  batchCreateVacancies(
+    request: BatchCreateVacanciesRequest,
+  ): Promise<BatchCreateVacanciesResponse> | Observable<BatchCreateVacanciesResponse> | BatchCreateVacanciesResponse;
 }
 
 export function VacancyServiceControllerMethods() {

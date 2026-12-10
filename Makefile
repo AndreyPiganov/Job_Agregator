@@ -4,8 +4,11 @@ VACANCY_DIR := backend/vacancy_service
 GATEWAY_DIR := backend/gateway_service
 AUTH_DIR := backend/auth_service
 USER_DIR := backend/user_service
+PARSER_DIR := backend/parser_service
 
 .DEFAULT_GOAL := help
+
+.PHONY: parser-run parser-build parser-test parser-vet parser-check parser-format
 
 .PHONY: help dev up build rebuild up-build pull stop down down-volumes restart \
 	restart-vacancy restart-auth restart-user restart-gateway ps config logs logs-vacancy logs-auth logs-user logs-gateway \
@@ -23,6 +26,8 @@ USER_DIR := backend/user_service
 	prod-config prod-up prod-build prod-down prod-ps prod-logs
 
 help:
+	@echo "  make parser-check     Vet, test and build the Go parser worker"
+	@echo "  make parser-run       Run parser locally (idle until sources are added)"
 	@echo "Development:"
 	@echo "  make dev              Build and run containers in the foreground"
 	@echo "  make up               Run containers in the background"
@@ -200,6 +205,23 @@ vacancy-format:
 
 vacancy-check: vacancy-vet vacancy-test vacancy-build
 
+parser-run:
+	$(MAKE) -C $(PARSER_DIR) run
+
+parser-build:
+	$(MAKE) -C $(PARSER_DIR) build
+
+parser-test:
+	$(MAKE) -C $(PARSER_DIR) test
+
+parser-vet:
+	$(MAKE) -C $(PARSER_DIR) vet
+
+parser-format:
+	cd $(PARSER_DIR) && go fmt ./...
+
+parser-check: parser-vet parser-test parser-build
+
 # gateway_service commands run directly on the host.
 gateway-deps:
 	cd $(GATEWAY_DIR) && npm ci
@@ -291,13 +313,13 @@ user-prisma-migrate:
 
 user-check: user-prisma-validate user-format-check user-lint user-test user-build
 
-test: vacancy-test gateway-test auth-test user-test
+test: vacancy-test parser-test gateway-test auth-test user-test
 
-vet: vacancy-vet
+vet: vacancy-vet parser-vet
 
-fmt: vacancy-format gateway-format auth-format user-format
+fmt: vacancy-format parser-format gateway-format auth-format user-format
 
-check: vacancy-check gateway-check auth-check user-check
+check: vacancy-check parser-check gateway-check auth-check user-check
 
 proto-tools:
 	$(MAKE) -C $(VACANCY_DIR) proto-tools

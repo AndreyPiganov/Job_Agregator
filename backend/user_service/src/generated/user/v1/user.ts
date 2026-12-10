@@ -353,6 +353,13 @@ export interface UpdateResumeRequest {
   resume?: ResumeDraft | undefined;
 }
 
+export interface UpdateResumeTextRequest {
+  user_id: string;
+  resume_id: string;
+  title: string;
+  about: string;
+}
+
 export interface SetResumeStatusRequest {
   user_id: string;
   resume_id: string;
@@ -573,6 +580,8 @@ export interface ResumeServiceClient {
 
   updateResume(request: UpdateResumeRequest): Observable<UpdateResumeResponse>;
 
+  updateResumeText(request: UpdateResumeTextRequest): Observable<UpdateResumeResponse>;
+
   setResumeStatus(request: SetResumeStatusRequest): Observable<SetResumeStatusResponse>;
 
   deleteResume(request: DeleteResumeRequest): Observable<DeleteResumeResponse>;
@@ -595,6 +604,10 @@ export interface ResumeServiceController {
     request: UpdateResumeRequest,
   ): Promise<UpdateResumeResponse> | Observable<UpdateResumeResponse> | UpdateResumeResponse;
 
+  updateResumeText(
+    request: UpdateResumeTextRequest,
+  ): Promise<UpdateResumeResponse> | Observable<UpdateResumeResponse> | UpdateResumeResponse;
+
   setResumeStatus(
     request: SetResumeStatusRequest,
   ): Promise<SetResumeStatusResponse> | Observable<SetResumeStatusResponse> | SetResumeStatusResponse;
@@ -611,6 +624,7 @@ export function ResumeServiceControllerMethods() {
       "getResume",
       "listResumes",
       "updateResume",
+      "updateResumeText",
       "setResumeStatus",
       "deleteResume",
     ];

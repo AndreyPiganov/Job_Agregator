@@ -2,7 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import type { ApplicationVacancy } from '../../../generated/prisma/client';
 import { ApplicationIntegrations } from '../clients/application-integrations';
 import { ApplicationRepository } from '../repositories/application.repository';
-import { filterReason, hashCode, openSession } from '../utils/application-policy';
+import { dispatchFingerprint, filterReason, hashCode, hasResumeExperience, openSession, resumeFacts } from '../utils/application-policy';
 import { ApplicationMailService } from './application-mail.service';
 
 type TelegramUpdate = {
@@ -48,8 +48,9 @@ export class ApplicationWorker implements OnApplicationBootstrap, OnApplicationS
   private async tick() {
     await this.repo.recover();
     await Promise.all([
-      this.analyzePending(),
-      this.deliverNext(),
+      this.analyzePending().catch(() => this.logger.warn('Application analysis failed')),
+      this.deliverNext().catch(() => this.logger.warn('Application delivery failed')),
+      this.notify().catch(() => this.logger.warn('Application notifications failed')),
       this.telegram().catch(() => this.logger.warn('Application Telegram update failed')),
       this.mail.poll().catch(() => this.logger.warn('Application mail poll failed')),
     ]);
@@ -72,25 +73,13 @@ export class ApplicationWorker implements OnApplicationBootstrap, OnApplicationS
       const filter = filterReason(settings, vacancy);
       if (filter) return await move('review', filter);
       const resume = settings.resumeId ? await this.repo.resume(vacancy.userId, settings.resumeId) : null;
-      if (!resume || (!resume.about && !resume.workExperiences.length)) {
+      if (!resume || !hasResumeExperience(resume)) {
         return await move('review', 'Выбери резюме с описанием опыта и запусти анализ снова.');
       }
       if (!this.integrations.modelConfigured)
         return await move('review', 'Модель не настроена. Письмо можно написать вручную.');
 
-      const draft = await this.integrations.draft(
-        {
-          title: resume.title,
-          about: resume.about,
-          months: resume.totalExperienceMonths,
-          experience: resume.workExperiences.map(({ workExperience: item }) => ({
-            position: item.position,
-            description: item.description,
-          })),
-          skills: resume.skills.map(({ skill }) => skill.name),
-        },
-        vacancy,
-      );
+      const draft = await this.integrations.draft(resumeFacts(resume), vacancy);
       const review = draft.needs_review || draft.gaps.length > 0;
       const auto =
         !review &&
@@ -104,6 +93,7 @@ export class ApplicationWorker implements OnApplicationBootstrap, OnApplicationS
         score: draft.score,
         gaps: draft.gaps,
         coverLetter: draft.cover_letter,
+        dispatchFingerprint: auto ? dispatchFingerprint(resume, settings.hhResumeId) : null,
         notifiedAt: null,
       });
     } catch {
@@ -153,6 +143,10 @@ export class ApplicationWorker implements OnApplicationBootstrap, OnApplicationS
       }
       this.telegramOffset = update.update_id + 1;
     }
+  }
+
+  private async notify() {
+    if (!process.env.APPLICATION_TELEGRAM_TOKEN) return;
     for (const row of await this.repo.notifications()) {
       const settings = row.user.applicationSettings;
       if (!settings?.telegramChatId) continue;
@@ -168,11 +162,17 @@ export class ApplicationWorker implements OnApplicationBootstrap, OnApplicationS
         failed: 'Ошибка отправки',
         unknown: 'Исход отправки неизвестен',
       };
-      await this.integrations.telegram('sendMessage', {
-        chat_id: settings.telegramChatId,
-        text: [names[row.state], row.title, row.reason, row.url].filter(Boolean).join('\n'),
-        link_preview_options: { is_disabled: true },
-      });
+      try {
+        await this.integrations.telegram('sendMessage', {
+          chat_id: settings.telegramChatId,
+          text: [names[row.state], row.title, row.reason, row.url].filter(Boolean).join('\n'),
+          link_preview_options: { is_disabled: true },
+        });
+      } catch {
+        this.logger.warn('Telegram notification deferred');
+        await this.repo.deferNotification(row.id, row.updatedAt);
+        continue;
+      }
       await this.repo.markNotified(row.id, row.updatedAt);
     }
   }

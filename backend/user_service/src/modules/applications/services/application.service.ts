@@ -13,6 +13,7 @@ import { ApplicationRepository } from '../repositories/application.repository';
 import {
   editable,
   hashCode,
+  hasResumeExperience,
   hhVacancyUrl,
   modes,
   pairingCode,
@@ -60,7 +61,7 @@ export class ApplicationService {
       }
       const resume = await this.repo.resume(userId, analysis_resume_id);
       if (!resume) throw AppError.notFound('Резюме');
-      if (!resume.about?.trim()) throw AppError.invalidArgument('Добавь опыт и навыки в резюме.');
+      if (!hasResumeExperience(resume)) throw AppError.invalidArgument('Добавь опыт и навыки в резюме.');
       await this.repo.settings(userId);
       await this.repo.updateSettings(userId, { resumeId: analysis_resume_id });
       return this.workspace(userId);
@@ -79,8 +80,10 @@ export class ApplicationService {
       throw AppError.invalidArgument('Проверь направления, зарплату, порог мэтча и дневной лимит.');
     }
     const current = await this.repo.settings(userId);
-    if (settings.resume_id && !(await this.repo.resume(userId, settings.resume_id))) {
-      throw AppError.notFound('Резюме');
+    if (settings.resume_id) {
+      const resume = await this.repo.resume(userId, settings.resume_id);
+      if (!resume) throw AppError.notFound('Резюме');
+      if (!hasResumeExperience(resume)) throw AppError.invalidArgument('Добавь опыт и навыки в резюме.');
     }
     if (settings.hh_resume_id && !current.hhResumeIds.includes(settings.hh_resume_id)) {
       throw AppError.invalidArgument('Выбери резюме из подключённого аккаунта HH.');

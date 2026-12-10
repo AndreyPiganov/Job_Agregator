@@ -273,16 +273,18 @@ func (x *GetVacancyResponse) GetVacancy() *Vacancy {
 // ListVacanciesRequest contains both pagination and optional filters. An empty
 // filter returns all vacancies, so clients do not need a second list RPC.
 type ListVacanciesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          *int32                 `protobuf:"varint,1,opt,name=page,proto3,oneof" json:"page,omitempty"`
-	ItemsPerPage  *int32                 `protobuf:"varint,2,opt,name=items_per_page,json=itemsPerPage,proto3,oneof" json:"items_per_page,omitempty"`
-	Keyword       *string                `protobuf:"bytes,3,opt,name=keyword,proto3,oneof" json:"keyword,omitempty"`
-	Cities        []string               `protobuf:"bytes,4,rep,name=cities,proto3" json:"cities,omitempty"`
-	SearchFields  []VacancySearchField   `protobuf:"varint,5,rep,packed,name=search_fields,json=searchFields,proto3,enum=jobaggregator.vacancy.v1.VacancySearchField" json:"search_fields,omitempty"`
-	MinSalary     *float64               `protobuf:"fixed64,6,opt,name=min_salary,json=minSalary,proto3,oneof" json:"min_salary,omitempty"`
-	MaxSalary     *float64               `protobuf:"fixed64,7,opt,name=max_salary,json=maxSalary,proto3,oneof" json:"max_salary,omitempty"`
-	Sort          VacancySort            `protobuf:"varint,8,opt,name=sort,proto3,enum=jobaggregator.vacancy.v1.VacancySort" json:"sort,omitempty"`
-	Period        VacancyPeriod          `protobuf:"varint,9,opt,name=period,proto3,enum=jobaggregator.vacancy.v1.VacancyPeriod" json:"period,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Page         *int32                 `protobuf:"varint,1,opt,name=page,proto3,oneof" json:"page,omitempty"`
+	ItemsPerPage *int32                 `protobuf:"varint,2,opt,name=items_per_page,json=itemsPerPage,proto3,oneof" json:"items_per_page,omitempty"`
+	Keyword      *string                `protobuf:"bytes,3,opt,name=keyword,proto3,oneof" json:"keyword,omitempty"`
+	Cities       []string               `protobuf:"bytes,4,rep,name=cities,proto3" json:"cities,omitempty"`
+	SearchFields []VacancySearchField   `protobuf:"varint,5,rep,packed,name=search_fields,json=searchFields,proto3,enum=jobaggregator.vacancy.v1.VacancySearchField" json:"search_fields,omitempty"`
+	MinSalary    *float64               `protobuf:"fixed64,6,opt,name=min_salary,json=minSalary,proto3,oneof" json:"min_salary,omitempty"`
+	MaxSalary    *float64               `protobuf:"fixed64,7,opt,name=max_salary,json=maxSalary,proto3,oneof" json:"max_salary,omitempty"`
+	Sort         VacancySort            `protobuf:"varint,8,opt,name=sort,proto3,enum=jobaggregator.vacancy.v1.VacancySort" json:"sort,omitempty"`
+	Period       VacancyPeriod          `protobuf:"varint,9,opt,name=period,proto3,enum=jobaggregator.vacancy.v1.VacancyPeriod" json:"period,omitempty"`
+	// Salary comparisons without currency apply only to legacy, currency-unknown rows.
+	Currency      *string `protobuf:"bytes,10,opt,name=currency,proto3,oneof" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -380,6 +382,13 @@ func (x *ListVacanciesRequest) GetPeriod() VacancyPeriod {
 	return VacancyPeriod_VACANCY_PERIOD_UNSPECIFIED
 }
 
+func (x *ListVacanciesRequest) GetCurrency() string {
+	if x != nil && x.Currency != nil {
+		return *x.Currency
+	}
+	return ""
+}
+
 type ListVacanciesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Vacancies     []*Vacancy             `protobuf:"bytes,1,rep,name=vacancies,proto3" json:"vacancies,omitempty"`
@@ -433,13 +442,18 @@ func (x *ListVacanciesResponse) GetPageInfo() *PageInfo {
 }
 
 type CreateVacancyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	Salary        float64                `protobuf:"fixed64,3,opt,name=salary,proto3" json:"salary,omitempty"`
-	Link          string                 `protobuf:"bytes,4,opt,name=link,proto3" json:"link,omitempty"`
-	City          string                 `protobuf:"bytes,5,opt,name=city,proto3" json:"city,omitempty"`
-	CompanyName   string                 `protobuf:"bytes,6,opt,name=company_name,json=companyName,proto3" json:"company_name,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Title       string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	// Legacy exact amount, retained with its existing field number.
+	Salary        *float64 `protobuf:"fixed64,3,opt,name=salary,proto3,oneof" json:"salary,omitempty"`
+	Link          string   `protobuf:"bytes,4,opt,name=link,proto3" json:"link,omitempty"`
+	City          string   `protobuf:"bytes,5,opt,name=city,proto3" json:"city,omitempty"`
+	CompanyName   string   `protobuf:"bytes,6,opt,name=company_name,json=companyName,proto3" json:"company_name,omitempty"`
+	SalaryFrom    *float64 `protobuf:"fixed64,7,opt,name=salary_from,json=salaryFrom,proto3,oneof" json:"salary_from,omitempty"`
+	SalaryTo      *float64 `protobuf:"fixed64,8,opt,name=salary_to,json=salaryTo,proto3,oneof" json:"salary_to,omitempty"`
+	Currency      *string  `protobuf:"bytes,9,opt,name=currency,proto3,oneof" json:"currency,omitempty"`
+	SalaryGross   *bool    `protobuf:"varint,10,opt,name=salary_gross,json=salaryGross,proto3,oneof" json:"salary_gross,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -489,8 +503,8 @@ func (x *CreateVacancyRequest) GetDescription() string {
 }
 
 func (x *CreateVacancyRequest) GetSalary() float64 {
-	if x != nil {
-		return x.Salary
+	if x != nil && x.Salary != nil {
+		return *x.Salary
 	}
 	return 0
 }
@@ -514,6 +528,34 @@ func (x *CreateVacancyRequest) GetCompanyName() string {
 		return x.CompanyName
 	}
 	return ""
+}
+
+func (x *CreateVacancyRequest) GetSalaryFrom() float64 {
+	if x != nil && x.SalaryFrom != nil {
+		return *x.SalaryFrom
+	}
+	return 0
+}
+
+func (x *CreateVacancyRequest) GetSalaryTo() float64 {
+	if x != nil && x.SalaryTo != nil {
+		return *x.SalaryTo
+	}
+	return 0
+}
+
+func (x *CreateVacancyRequest) GetCurrency() string {
+	if x != nil && x.Currency != nil {
+		return *x.Currency
+	}
+	return ""
+}
+
+func (x *CreateVacancyRequest) GetSalaryGross() bool {
+	if x != nil && x.SalaryGross != nil {
+		return *x.SalaryGross
+	}
+	return false
 }
 
 type CreateVacancyResponse struct {
@@ -758,12 +800,16 @@ type Vacancy struct {
 	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	CompanyId     int64                  `protobuf:"varint,4,opt,name=company_id,json=companyId,proto3" json:"company_id,omitempty"`
-	Salary        float64                `protobuf:"fixed64,5,opt,name=salary,proto3" json:"salary,omitempty"`
+	Salary        *float64               `protobuf:"fixed64,5,opt,name=salary,proto3,oneof" json:"salary,omitempty"`
 	Link          string                 `protobuf:"bytes,6,opt,name=link,proto3" json:"link,omitempty"`
 	City          string                 `protobuf:"bytes,7,opt,name=city,proto3" json:"city,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Company       *Company               `protobuf:"bytes,10,opt,name=company,proto3" json:"company,omitempty"`
+	SalaryFrom    *float64               `protobuf:"fixed64,11,opt,name=salary_from,json=salaryFrom,proto3,oneof" json:"salary_from,omitempty"`
+	SalaryTo      *float64               `protobuf:"fixed64,12,opt,name=salary_to,json=salaryTo,proto3,oneof" json:"salary_to,omitempty"`
+	Currency      *string                `protobuf:"bytes,13,opt,name=currency,proto3,oneof" json:"currency,omitempty"`
+	SalaryGross   *bool                  `protobuf:"varint,14,opt,name=salary_gross,json=salaryGross,proto3,oneof" json:"salary_gross,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -827,8 +873,8 @@ func (x *Vacancy) GetCompanyId() int64 {
 }
 
 func (x *Vacancy) GetSalary() float64 {
-	if x != nil {
-		return x.Salary
+	if x != nil && x.Salary != nil {
+		return *x.Salary
 	}
 	return 0
 }
@@ -868,6 +914,34 @@ func (x *Vacancy) GetCompany() *Company {
 	return nil
 }
 
+func (x *Vacancy) GetSalaryFrom() float64 {
+	if x != nil && x.SalaryFrom != nil {
+		return *x.SalaryFrom
+	}
+	return 0
+}
+
+func (x *Vacancy) GetSalaryTo() float64 {
+	if x != nil && x.SalaryTo != nil {
+		return *x.SalaryTo
+	}
+	return 0
+}
+
+func (x *Vacancy) GetCurrency() string {
+	if x != nil && x.Currency != nil {
+		return *x.Currency
+	}
+	return ""
+}
+
+func (x *Vacancy) GetSalaryGross() bool {
+	if x != nil && x.SalaryGross != nil {
+		return *x.SalaryGross
+	}
+	return false
+}
+
 var File_vacancy_v1_vacancy_proto protoreflect.FileDescriptor
 
 const file_vacancy_v1_vacancy_proto_rawDesc = "" +
@@ -876,7 +950,7 @@ const file_vacancy_v1_vacancy_proto_rawDesc = "" +
 	"\x11GetVacancyRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x02id\"Q\n" +
 	"\x12GetVacancyResponse\x12;\n" +
-	"\avacancy\x18\x01 \x01(\v2!.jobaggregator.vacancy.v1.VacancyR\avacancy\"\xd8\a\n" +
+	"\avacancy\x18\x01 \x01(\v2!.jobaggregator.vacancy.v1.VacancyR\avacancy\"\x99\b\n" +
 	"\x14ListVacanciesRequest\x12 \n" +
 	"\x04page\x18\x01 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x00R\x04page\x88\x01\x01\x124\n" +
 	"\x0eitems_per_page\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x01R\fitemsPerPage\x88\x01\x01\x12'\n" +
@@ -888,7 +962,10 @@ const file_vacancy_v1_vacancy_proto_rawDesc = "" +
 	"\n" +
 	"max_salary\x18\a \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00H\x04R\tmaxSalary\x88\x01\x01\x12C\n" +
 	"\x04sort\x18\b \x01(\x0e2%.jobaggregator.vacancy.v1.VacancySortB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04sort\x12I\n" +
-	"\x06period\x18\t \x01(\x0e2'.jobaggregator.vacancy.v1.VacancyPeriodB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06period:\xe4\x02\xbaH\xe0\x02\x1a\xaf\x01\n" +
+	"\x06period\x18\t \x01(\x0e2'.jobaggregator.vacancy.v1.VacancyPeriodB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06period\x122\n" +
+	"\bcurrency\x18\n" +
+	" \x01(\tB\x11\xbaH\x0er\f2\n" +
+	"^[A-Z]{3}$H\x05R\bcurrency\x88\x01\x01:\xe4\x02\xbaH\xe0\x02\x1a\xaf\x01\n" +
 	"\x1flist_vacancies.keyword_required\x123keyword is required when search_fields is specified\x1aWsize(this.search_fields) == 0 || (has(this.keyword) && this.keyword.matches('.*\\\\S.*'))\x1a\xab\x01\n" +
 	"\x1blist_vacancies.salary_range\x126max_salary must be greater than or equal to min_salary\x1aT!has(this.min_salary) || !has(this.max_salary) || this.max_salary >= this.min_salaryB\a\n" +
 	"\x05_pageB\x11\n" +
@@ -896,17 +973,34 @@ const file_vacancy_v1_vacancy_proto_rawDesc = "" +
 	"\n" +
 	"\b_keywordB\r\n" +
 	"\v_min_salaryB\r\n" +
-	"\v_max_salary\"\x99\x01\n" +
+	"\v_max_salaryB\v\n" +
+	"\t_currency\"\x99\x01\n" +
 	"\x15ListVacanciesResponse\x12?\n" +
 	"\tvacancies\x18\x01 \x03(\v2!.jobaggregator.vacancy.v1.VacancyR\tvacancies\x12?\n" +
-	"\tpage_info\x18\x02 \x01(\v2\".jobaggregator.vacancy.v1.PageInfoR\bpageInfo\"\x9f\x02\n" +
+	"\tpage_info\x18\x02 \x01(\v2\".jobaggregator.vacancy.v1.PageInfoR\bpageInfo\"\xaf\t\n" +
 	"\x14CreateVacancyRequest\x12(\n" +
 	"\x05title\x18\x01 \x01(\tB\x12\xbaH\x0fr\r\x10\x01\x18\xc8\x012\x06.*\\S.*R\x05title\x124\n" +
-	"\vdescription\x18\x02 \x01(\tB\x12\xbaH\x0fr\r\x10\x01\x18\x90N2\x06.*\\S.*R\vdescription\x12(\n" +
-	"\x06salary\x18\x03 \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\x06salary\x12\x1f\n" +
-	"\x04link\x18\x04 \x01(\tB\v\xbaH\br\x06\x18\x80\x10\x88\x01\x01R\x04link\x12%\n" +
-	"\x04city\x18\x05 \x01(\tB\x11\xbaH\x0er\f\x10\x01\x18d2\x06.*\\S.*R\x04city\x125\n" +
-	"\fcompany_name\x18\x06 \x01(\tB\x12\xbaH\x0fr\r\x10\x01\x18\xc8\x012\x06.*\\S.*R\vcompanyName\"T\n" +
+	"\vdescription\x18\x02 \x01(\tB\x12\xbaH\x0fr\r\x10\x01\x18\x90N2\x06.*\\S.*R\vdescription\x12-\n" +
+	"\x06salary\x18\x03 \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x06salary\x88\x01\x01\x12\x1f\n" +
+	"\x04link\x18\x04 \x01(\tB\v\xbaH\br\x06\x18\x80\x10\x88\x01\x01R\x04link\x12\x1b\n" +
+	"\x04city\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x18dR\x04city\x125\n" +
+	"\fcompany_name\x18\x06 \x01(\tB\x12\xbaH\x0fr\r\x10\x01\x18\xc8\x012\x06.*\\S.*R\vcompanyName\x126\n" +
+	"\vsalary_from\x18\a \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00H\x01R\n" +
+	"salaryFrom\x88\x01\x01\x122\n" +
+	"\tsalary_to\x18\b \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00H\x02R\bsalaryTo\x88\x01\x01\x122\n" +
+	"\bcurrency\x18\t \x01(\tB\x11\xbaH\x0er\f2\n" +
+	"^[A-Z]{3}$H\x03R\bcurrency\x88\x01\x01\x12&\n" +
+	"\fsalary_gross\x18\n" +
+	" \x01(\bH\x04R\vsalaryGross\x88\x01\x01:\x83\x05\xbaH\xff\x04\x1a\x9a\x01\n" +
+	"\x1bcreate_vacancy.salary_shape\x124use either salary or salary_from/salary_to, not both\x1aE!has(this.salary) || (!has(this.salary_from) && !has(this.salary_to))\x1a\xab\x01\n" +
+	"\x1bcreate_vacancy.salary_range\x126salary_to must be greater than or equal to salary_from\x1aT!has(this.salary_from) || !has(this.salary_to) || this.salary_to >= this.salary_from\x1a\xb1\x02\n" +
+	"\x1ecreate_vacancy.salary_currency\x12La salary range requires currency; currency and gross require a salary amount\x1a\xc0\x01(!(has(this.salary_from) || has(this.salary_to)) || has(this.currency)) && (!(has(this.currency) || has(this.salary_gross)) || has(this.salary) || has(this.salary_from) || has(this.salary_to))B\t\n" +
+	"\a_salaryB\x0e\n" +
+	"\f_salary_fromB\f\n" +
+	"\n" +
+	"_salary_toB\v\n" +
+	"\t_currencyB\x0f\n" +
+	"\r_salary_gross\"T\n" +
 	"\x15CreateVacancyResponse\x12;\n" +
 	"\avacancy\x18\x01 \x01(\v2!.jobaggregator.vacancy.v1.VacancyR\avacancy\"x\n" +
 	"\x1bBatchCreateVacanciesRequest\x12Y\n" +
@@ -918,14 +1012,14 @@ const file_vacancy_v1_vacancy_proto_rawDesc = "" +
 	"\x0eitems_per_page\x18\x02 \x01(\x05R\fitemsPerPage\"-\n" +
 	"\aCompany\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xe3\x02\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xc0\x04\n" +
 	"\aVacancy\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1d\n" +
 	"\n" +
-	"company_id\x18\x04 \x01(\x03R\tcompanyId\x12\x16\n" +
-	"\x06salary\x18\x05 \x01(\x01R\x06salary\x12\x12\n" +
+	"company_id\x18\x04 \x01(\x03R\tcompanyId\x12\x1b\n" +
+	"\x06salary\x18\x05 \x01(\x01H\x00R\x06salary\x88\x01\x01\x12\x12\n" +
 	"\x04link\x18\x06 \x01(\tR\x04link\x12\x12\n" +
 	"\x04city\x18\a \x01(\tR\x04city\x129\n" +
 	"\n" +
@@ -933,7 +1027,18 @@ const file_vacancy_v1_vacancy_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12;\n" +
 	"\acompany\x18\n" +
-	" \x01(\v2!.jobaggregator.vacancy.v1.CompanyR\acompany*\xa7\x01\n" +
+	" \x01(\v2!.jobaggregator.vacancy.v1.CompanyR\acompany\x12$\n" +
+	"\vsalary_from\x18\v \x01(\x01H\x01R\n" +
+	"salaryFrom\x88\x01\x01\x12 \n" +
+	"\tsalary_to\x18\f \x01(\x01H\x02R\bsalaryTo\x88\x01\x01\x12\x1f\n" +
+	"\bcurrency\x18\r \x01(\tH\x03R\bcurrency\x88\x01\x01\x12&\n" +
+	"\fsalary_gross\x18\x0e \x01(\bH\x04R\vsalaryGross\x88\x01\x01B\t\n" +
+	"\a_salaryB\x0e\n" +
+	"\f_salary_fromB\f\n" +
+	"\n" +
+	"_salary_toB\v\n" +
+	"\t_currencyB\x0f\n" +
+	"\r_salary_gross*\xa7\x01\n" +
 	"\x12VacancySearchField\x12$\n" +
 	" VACANCY_SEARCH_FIELD_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aVACANCY_SEARCH_FIELD_TITLE\x10\x01\x12$\n" +
@@ -1022,6 +1127,8 @@ func file_vacancy_v1_vacancy_proto_init() {
 		return
 	}
 	file_vacancy_v1_vacancy_proto_msgTypes[2].OneofWrappers = []any{}
+	file_vacancy_v1_vacancy_proto_msgTypes[4].OneofWrappers = []any{}
+	file_vacancy_v1_vacancy_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -5,7 +5,8 @@ import { api, SessionExpired } from './api';
 import { VacancyCatalog, type CatalogVacancy } from './catalog';
 import { ResumesPanel } from './resumes';
 import { formats, stages, type Vacancy, type Workspace } from './types';
-import { AccountSettings, ApplicationRules, ConnectionCard } from './settings';
+import { AccountSettings } from './account-settings';
+import { ApplicationRules, ConnectionCard } from './settings';
 
 const views = {
   vacancies: 'Вакансии',

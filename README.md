@@ -18,12 +18,16 @@ HTTP API в `gateway_service`; остальные сервисы общаютс�
 - Prisma-миграции и справочники `user_service`;
 - development и production Docker Compose.
 
+`parser_service` импортирует вакансии из API HH.ru и «Работа России» (trudvsem)
+через пакетный gRPC-клиент Vacancy. Есть отдельный HTML-адаптер HH (`hh_html`)
+для согласованного с площадкой сбора. Источники выключены по умолчанию.
+
 Пока не реализованы:
 
 - подтверждение email/телефона и SMTP — таблица `auth.email_codes` существует,
   но регистрация её пока не использует;
 - OAuth — модель внешних identity подготовлена, самого flow ещё нет;
-- `parser_service`;
+- адаптеры Habr/GetMatch и других площадок для `parser_service`;
 - Kafka/outbox;
 - отдельный migration tool для схемы `vacancy_service`.
 
@@ -36,6 +40,7 @@ HTTP API в `gateway_service`; остальные сервисы общаютс�
 | `auth_service` | identity, password/OAuth credentials, роли, JWT и refresh-сессии | gRPC :5005 |
 | `user_service` | пользователь, контакты, профиль, образование, опыт и резюме | gRPC :5000 |
 | `vacancy_service` | хранение, upsert, чтение и поиск вакансий | gRPC :50051 |
+| `parser_service` | импорт HH.ru/«Работа России», Compose-профиль `parser` | исходящие HTTP и gRPC, без входного API |
 | PostgreSQL | отдельные схемы `public`, `auth` и `user` | :5432 внутри Compose |
 | Redis | Gateway-кэш в DB 0 и auth-сессии в DB 1 | :6379 внутри Compose |
 
@@ -46,6 +51,7 @@ flowchart LR
     Gateway -->|gRPC| Auth[auth_service]
     Gateway -->|gRPC| User[user_service]
     Gateway -->|gRPC| Vacancy[vacancy_service]
+    Parser[parser_service] -->|BatchCreateVacancies gRPC| Vacancy
     Gateway -->|cache DB 0| Redis[(Redis)]
     Auth -->|sessions DB 1| Redis
     Auth -->|CreateUser gRPC| User
@@ -80,25 +86,32 @@ transport-адаптером, сервис содержит сценарии и�
 с Prisma, а mapper преобразует транспортные и persistence-модели. Общие фильтры,
 gRPC proxy, ошибки и инфраструктура находятся в `src/common`.
 
-`vacancy_service` использует прагматичную Clean Architecture:
+`vacancy_service` использует структуру на основе
+[evrone/go-clean-template](https://github.com/evrone/go-clean-template/blob/master/README_RU.md),
+адаптированную под внутренний gRPC API:
 
 ```text
-cmd/api
-  └── internal/app                  composition root и lifecycle
-
-internal/handler/grpc               входной gRPC-адаптер
-            ↓
-internal/service/VacancyService     use-case методы
-            ↓
-internal/repository                 VacancyRepository port
-            ↑
-internal/repository/postgres        PostgreSQL/pgx/sqlc adapter
-
-internal/domain                     Vacancy, Company, бизнес-типы и ошибки
+cmd/app/                            точка входа
+config/                             конфигурация окружения
+internal/app/                       composition root и lifecycle
+internal/entity/                    сущности, входные/выходные типы и ошибки
+internal/usecase/contracts.go        интерфейс сценариев Vacancy
+internal/usecase/vacancy/            реализация сценариев
+internal/repo/contracts.go           порт VacancyRepository
+internal/repo/persistent/            PostgreSQL/pgx/sqlc adapter
+internal/controller/grpc/            router, interceptors и gRPC errors
+internal/controller/grpc/v1/         handlers и protobuf mappers
+pkg/                                grpcserver, postgres, logger
+cmd/healthcheck/                     container healthcheck
 ```
 
-В Go-сервисе use-case-методы намеренно находятся в одном читаемом
-`vacancy_service.go`, а не разнесены по одному файлу на метод.
+Controller зависит от интерфейса use case, а реализация use case — от
+repository port и entity. PostgreSQL adapter реализует этот port; конкретные
+зависимости связываются в `internal/app`. Пакеты `pkg` не зависят от бизнес-кода.
+Связанные сценарии вакансий остаются вместе в `internal/usecase/vacancy/usecase.go`.
+Generated protobuf остаётся в `internal/proto`, sqlc — в
+`internal/repo/persistent/db`. Embedded `schema.sql` по-прежнему применяется
+идемпотентно при запуске; это не система версионированных миграций.
 
 ## Структура репозитория
 
@@ -109,7 +122,7 @@ internal/domain                     Vacancy, Company, бизнес-типы и �
 │   ├── auth_service/           учётные записи и сессии
 │   ├── user_service/           профили, резюме и очередь откликов
 │   ├── vacancy_service/        каталог вакансий
-│   ├── parser_service/         каталог для worker импорта
+│   ├── parser_service/         импорт вакансий
 │   ├── hh_browser_service/     подключение HH и отправка откликов
 │   ├── contracts/              protobuf-контракты
 │   └── postman/                коллекции и smoke-тесты API
@@ -124,6 +137,51 @@ internal/domain                     Vacancy, Company, бизнес-типы и �
 ```
 
 Запускайте Compose и Make из корня репозитория.
+
+### Parser worker
+
+`parser_service` организован в том же стиле Go Clean Architecture: `cmd/app`,
+`config`, `internal/app`, `entity`, `usecase/importer` и `client/vacancy`.
+Источник выдаёт страницы нормализованных вакансий, use case разбивает их на
+пакеты, gRPC client вызывает `BatchCreateVacancies`. PostgreSQL остаётся только
+за Vacancy. Generated Go-клиент создаётся общим `make proto-generate`.
+
+```bash
+make parser-check
+make parser-run
+# Или development Compose (также запустит зависимости):
+docker compose --profile parser up --build parser_service
+# Production использует только base + prod:
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile parser up --build -d parser_service
+```
+
+По умолчанию `PARSER_SOURCES` пуст: worker пишет предупреждение и ждёт остановки.
+Для импорта задайте в `.env` `PARSER_SOURCES=hh,trudvsem`, собственный
+`PARSER_HTTP_USER_AGENT` с названием приложения и контактом, `PARSER_QUERY`
+(например, `Golang`). При необходимости задайте `HH_ACCESS_TOKEN`, `HH_AREA`
+и `TRUDVSEM_REGION`. Конкретные региональные коды у площадок отличаются.
+Параметры циклов: `PARSER_INTERVAL=30m`,
+`PARSER_SOURCE_TIMEOUT=5m`, `PARSER_GRPC_TIMEOUT=10s`, `PARSER_BATCH_SIZE=100`.
+Для локального запуска `VACANCY_GRPC_URL` по умолчанию `localhost:50051`,
+Compose использует `vacancy_service:50051`. Логи JSON в stdout, уровень — `LOG_LEVEL`.
+По умолчанию обход ограничен тремя страницами по 20 записей за цикл, пауза между
+запросами — 1s. Это ограниченный повторный обход поиска, не полная синхронизация
+каталога: cursor/checkpoint и удаление архивных вакансий пока не реализованы.
+Подробности и ограничения: [backend/parser_service/README.md](backend/parser_service/README.md).
+
+Для разрешённого HTML-сбора вместо `hh` выберите `PARSER_SOURCES=hh_html,trudvsem`.
+Одновременное включение `hh` и `hh_html` запрещено конфигурацией. HTML-адаптер
+не использует `HH_ACCESS_TOKEN`, cookies, обход CAPTCHA или имитацию браузера.
+`HH_HTML_REQUEST_DELAY=5s` — минимальная пауза после ответа (нижняя граница 5s),
+`HH_HTML_MAX_VACANCIES=20` — лимит уникальных деталей за цикл (1–100),
+`HH_HTML_COOLDOWN=1h` — пауза после временной ошибки (не меньше 15m).
+HTTP timeout остаётся `PARSER_HTTP_TIMEOUT`, deadline источника —
+`PARSER_SOURCE_TIMEOUT`. Размер HTML-страницы поиска фиксирован: 20;
+`PARSER_PAGE_SIZE` относится только к API-адаптерам.
+403/401/CAPTCHA останавливают HTML-источник до ручного перезапуска после
+устранения причины; 429 учитывает `Retry-After` между циклами. Состояние паузы
+хранится в памяти процесса: не перезапускайте worker ради сброса ограничения.
+Паузы не гарантируют отсутствие блокировок и не заменяют разрешение площадки.
 
 ## Быстрый запуск
 
@@ -251,6 +309,16 @@ Login использует единое поле `identifier`:
 
 Пример создания:
 
+`salary` — совместимая точная сумма, которую теперь можно не передавать.
+Для диапазона используйте `salary_from`, `salary_to`, `currency` (например,
+`RUB`) и при наличии `salary_gross`. Хотя бы одна граница обязательна для
+диапазона; верхняя не меньше нижней. Точная сумма и диапазон вместе не
+принимаются. Неизвестная зарплата не превращается в ноль, пустой `city`
+означает неизвестный город. Старым зарплатам в БД валюта не назначается.
+
+Новая форма: `"salary_from": 180000, "salary_to": 250000, "currency": "RUB",
+"salary_gross": false` вместо `salary`.
+
 ```bash
 curl -X POST http://localhost/api/v1/vacancies \
   -H 'Content-Type: application/json' \
@@ -289,8 +357,15 @@ Batch endpoint принимает только JSON-массив, а не объ
 | `search_field` | `title`, `description`, `company_name`; можно повторять или разделять запятыми |
 | `city` | можно повторять или разделять запятыми |
 | `min_salary`, `max_salary` | неотрицательные числа |
+| `currency` | код валюты, например `RUB`; задавайте для сравнения зарплат импортированных вакансий |
 | `sort` | `date_desc`, `date_asc`, `salary_desc`, `salary_asc` |
 | `period` | `day`, `3_days`, `week` |
+
+Зарплатный фильтр проверяет пересечение диапазонов, незаданные границы открыты.
+Для сортировки используется нижняя граница, затем верхняя/точная сумма, если
+нижней нет; неизвестные значения идут последними. Числовое сравнение без
+`currency` ограничено legacy записями с неизвестной валютой. Для импортированных
+зарплат задавайте валюту явно. Валютные и gross/net пересчёты не выполняются.
 
 Пример:
 
@@ -357,6 +432,7 @@ make health             # Redis, Gateway, Nginx и Vacancy healthchecks
 make test               # тесты всех реализованных сервисов
 make check              # format check, lint/test/build по сервисам
 make vacancy-check
+make parser-check
 make gateway-check
 make auth-check
 make user-check
@@ -365,7 +441,8 @@ make user-check
 ## Контракты и генерация
 
 Исходниками являются только файлы в `backend/contracts/*/v1/*.proto`. Сгенерированные
-файлы в `src/generated` и `vacancy_service/internal/proto` вручную не изменяются.
+файлы в `src/generated`, `vacancy_service/internal/proto` и
+`parser_service/internal/proto` вручную не изменяются.
 
 ```bash
 make proto-tools
@@ -416,7 +493,29 @@ node scripts/http-smoke.mjs
 
 ## Production
 
-Перед запуском заполните обязательные production secrets и URLs в `.env`:
+Перед запуском заполните обязательные production secrets и URLs в `.env`.
+
+Vacancy запускается сразу от пользователя `app` с фиксированными UID/GID
+`10001:10001`. Каталог файловых логов подключается с хоста, поэтому на Linux
+подготовьте его из корня проекта до первого production-запуска:
+
+```bash
+sudo install -d -o 10001 -g 10001 -m 0750 ./var/log/vacancy_service
+```
+
+Если каталог уже содержит логи от предыдущего запуска, назначьте владельца
+также существующим файлам:
+
+```bash
+sudo chown -R 10001:10001 ./var/log/vacancy_service
+```
+
+Эта подготовка выполняется на хосте Docker. Для bind mounts с Windows/WSL
+учитывайте права файловой системы хоста: Linux `chown` может не менять их так же,
+как на обычной Linux-файловой системе. Пользователь контейнера должен иметь
+доступ на запись. Контейнер больше не меняет владельца каталога при старте.
+
+После подготовки окружения:
 
 ```bash
 make prod-config

@@ -298,7 +298,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Backend Engineer Postman\",\n  \"description\": \"Vacancy created from Postman\",\n  \"salary\": 250000,\n  \"link\": \"{{vacancy_link}}\",\n  \"city\": \"Moscow\",\n  \"company_name\": \"Postman Test Company\"\n}",
+              "raw": "{\n  \"title\": \"Backend Engineer Postman\",\n  \"description\": \"Vacancy created from Postman\",\n  \"salary\": 250000,\n  \"currency\": \"RUB\",\n  \"link\": \"{{vacancy_link}}\",\n  \"city\": \"Moscow\",\n  \"company_name\": \"Postman Test Company\"\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": "{{base_url}}/api/v1/vacancies"
@@ -327,7 +327,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "[\n  {\n    \"title\": \"Go Developer Postman\",\n    \"description\": \"First batch vacancy\",\n    \"salary\": 220000,\n    \"link\": \"{{batch_vacancy_link_1}}\",\n    \"city\": \"Moscow\",\n    \"company_name\": \"Postman Test Company\"\n  },\n  {\n    \"title\": \"TypeScript Developer Postman\",\n    \"description\": \"Second batch vacancy\",\n    \"salary\": 210000,\n    \"link\": \"{{batch_vacancy_link_2}}\",\n    \"city\": \"Kazan\",\n    \"company_name\": \"Postman Test Company\"\n  }\n]",
+              "raw": "[\n  {\n    \"title\": \"Go Developer Postman\",\n    \"description\": \"First batch vacancy\",\n    \"salary_from\": 220000,\n    \"salary_to\": 280000,\n    \"currency\": \"RUB\",\n    \"salary_gross\": false,\n    \"link\": \"{{batch_vacancy_link_1}}\",\n    \"city\": \"Moscow\",\n    \"company_name\": \"Postman Test Company\"\n  },\n  {\n    \"title\": \"TypeScript Developer Postman\",\n    \"description\": \"Second batch vacancy\",\n    \"link\": \"{{batch_vacancy_link_2}}\",\n    \"city\": \"Kazan\",\n    \"company_name\": \"Postman Test Company\"\n  }\n]",
               "options": { "raw": { "language": "json" } }
             },
             "url": "{{base_url}}/api/v1/vacancies/batch"
@@ -348,7 +348,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base_url}}/api/v1/vacancies/filter?q=Backend&search_field=title&city=Moscow&min_salary=100000&sort=salary_desc&period=week&page=1&items_per_page=25"
+            "url": "{{base_url}}/api/v1/vacancies/filter?q=Backend&search_field=title&city=Moscow&currency=RUB&min_salary=100000&sort=salary_desc&period=week&page=1&items_per_page=25"
           }
         },
         {

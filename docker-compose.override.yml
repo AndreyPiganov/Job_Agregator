@@ -34,6 +34,20 @@ services:
       options:
         max-file: "3"
 
+  parser_service:
+    # Source selection and HH HTML limits are inherited from docker-compose.yml.
+    build:
+      target: development
+    volumes:
+      - ./backend/parser_service:/app
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+    logging:
+      options:
+        max-file: "3"
+
   auth_service:
     build:
       target: development

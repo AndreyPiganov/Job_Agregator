@@ -15,6 +15,7 @@ import {
   SetResumeStatusRequest,
   SetResumeStatusResponse,
   UpdateResumeRequest,
+  UpdateResumeTextRequest,
   UpdateResumeResponse,
 } from '../../generated/user/v1/user';
 import { ResumeService } from './resume.service';
@@ -39,6 +40,10 @@ export class ResumeController implements ResumeServiceController {
 
   async updateResume(request: UpdateResumeRequest): Promise<UpdateResumeResponse> {
     return { resume: await this.resumeService.update(request) };
+  }
+
+  async updateResumeText(request: UpdateResumeTextRequest): Promise<UpdateResumeResponse> {
+    return { resume: await this.resumeService.updateText(request) };
   }
 
   async setResumeStatus(request: SetResumeStatusRequest): Promise<SetResumeStatusResponse> {

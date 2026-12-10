@@ -4,29 +4,26 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"net"
 	"testing"
+
+	"vacancy_service/pkg/grpcserver"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 )
 
 func TestRunServerStopsGRPCWhenContextIsCanceled(t *testing.T) {
-	grpcListener, err := net.Listen("tcp", "127.0.0.1:0")
+	grpcServer, err := grpcserver.New("0")
 	if err != nil {
 		t.Fatalf("listen gRPC: %v", err)
 	}
 
-	grpcServer := &grpcRuntime{
-		listener: grpcListener,
-		server:   grpc.NewServer(),
-		health:   health.NewServer(),
-	}
+	healthServer := health.NewServer()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if err := runServer(ctx, logger, grpcServer); err != nil {
+	if err := runServer(ctx, logger, grpcServer, healthServer); err != nil {
 		t.Fatalf("runServer returned error: %v", err)
 	}
 }

@@ -2,17 +2,13 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from './api';
-import { stages, type Resume, type Workspace } from './types';
+import type { Resume, Workspace, WorkspacePanelProps } from './types';
 
-type Props = {
-  workspace: Workspace; busy: boolean;
-  act: (action: () => Promise<void>) => Promise<void>; reload: () => Promise<void>;
-};
 type Provider = 'hh' | 'telegram';
 type Pairing = { code: string; url: string; expires_in: number };
 const trackOptions = { node: 'Node.js / NestJS', go: 'Go', devops: 'DevOps' };
 
-export function ApplicationRules({ workspace, busy, act, reload }: Props) {
+export function ApplicationRules({ workspace, busy, act, reload }: WorkspacePanelProps) {
   const { settings, connections } = workspace;
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [resumeLoadError, setResumeLoadError] = useState('');
@@ -87,7 +83,7 @@ export function ApplicationRules({ workspace, busy, act, reload }: Props) {
   </section>;
 }
 
-export function ConnectionCard({ workspace, busy, act, reload, provider, children }: Props & {
+export function ConnectionCard({ workspace, busy, act, reload, provider, children }: WorkspacePanelProps & {
   provider: Provider;
   children?: React.ReactNode;
 }) {
@@ -164,108 +160,4 @@ export function ConnectionCard({ workspace, busy, act, reload, provider, childre
     </div>}
     {children}
   </section>;
-}
-
-const notifications = [
-  { id: 'draft', title: 'Готовые черновики', description: 'Когда для вакансии подготовлено сопроводительное письмо.' },
-  { id: 'applied', title: 'Отправленные отклики', description: 'Когда отправка отклика подтверждена.' },
-  { id: 'attention', title: 'Вопросы и ошибки отклика', description: 'Когда нужна ручная проверка или результат отправки не подтверждён.' },
-  { id: 'invitation', title: 'Приглашения на HH', description: 'Когда приглашение поступило в подключённую почту HeadHunter.' },
-];
-
-export function AccountSettings({ workspace, busy, act, reload, updateWorkspace, logout }: Props & {
-  updateWorkspace: (workspace: Workspace) => void; logout: () => void;
-}) {
-  const disabledEvents = workspace.telegram_preferences?.disabled_events ?? [];
-  const [disabled, setDisabled] = useState(disabledEvents);
-  const [saved, setSaved] = useState(false);
-  const [identity, setIdentity] = useState('');
-  const [copyStatus, setCopyStatus] = useState('');
-  const [exportStatus, setExportStatus] = useState('');
-  const rows = workspace.vacancies.filter(({ state }) => !['new', 'analyzing'].includes(state));
-  const changed = notifications.some(({ id }) => disabled.includes(id) !== disabledEvents.includes(id));
-
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void act(async () => {
-      const state = await api<Workspace>('applications/notifications', 'PUT', { disabled_events: disabled });
-      updateWorkspace(state);
-      setDisabled(state.telegram_preferences?.disabled_events ?? []);
-      setSaved(true);
-    });
-  }
-
-  function copyId() {
-    void act(async () => {
-      const principal = await api<{ user_id: string }>('session/me');
-      setIdentity(principal.user_id);
-      try {
-        await navigator.clipboard.writeText(principal.user_id);
-        setCopyStatus('ID скопирован.');
-      } catch {
-        setCopyStatus('Выдели ID и скопируй его вручную.');
-      }
-    });
-  }
-
-  function exportRows() {
-    const data = rows.map((row) => [row.title, row.url, stages[row.state] ?? row.state, row.score ?? '', row.updated_at]);
-    const header = ['Вакансия', 'Ссылка', 'Статус', 'Совпадение', 'Обновлено'];
-    const csv = [header, ...data].map((row) => row.map(csvField).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'job-aggregator-applications.csv';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setExportStatus('Файл подготовлен.');
-  }
-
-  return <div className="narrow stack">
-    <ConnectionCard {...{ workspace, busy, act, reload }} provider="telegram">
-      <form className="stack" onSubmit={save}>
-        <fieldset className="notification-fields">
-          <legend>События</legend>
-          {notifications.map(({ id, title, description }) => <label className="notification-option" key={id}>
-            <span>{title}<small>{description}</small></span>
-            <input type="checkbox" checked={!disabled.includes(id)} disabled={busy}
-              onChange={(event) => {
-                const on = event.target.checked;
-                setDisabled((current) => on ? current.filter((value) => value !== id) : [...current, id]);
-                setSaved(false);
-              }} />
-          </label>)}
-        </fieldset>
-        <div className="actions">
-          <button type="submit" disabled={busy || !changed}>Сохранить уведомления</button>
-          {saved && <span role="status">Настройки сохранены</span>}
-        </div>
-      </form>
-    </ConnectionCard>
-    <section className="card editor stack">
-      <h2>Интеграции</h2>
-      <p>Скачай отклики в CSV для Excel, Google Таблиц или импорта в CRM.</p>
-      <div className="actions">
-        <button type="button" className="secondary" onClick={exportRows} disabled={rows.length === 0}>Выгрузить отклики</button>
-        {exportStatus && <span role="status">{exportStatus}</span>}
-        {rows.length === 0 && <span className="list-meta">Откликов пока нет</span>}
-      </div>
-    </section>
-    <section className="card editor stack">
-      <h2>Аккаунт Job Aggregator</h2>
-      <p>Вход по почте или телефону и паролю.</p>
-      <div className="actions">
-        <button type="button" className="secondary" disabled={busy} onClick={copyId}>Скопировать ID аккаунта</button>
-        <button type="button" className="plain" disabled={busy} onClick={logout}>Выйти из аккаунта</button>
-      </div>
-      {identity && <code>{identity}</code>}
-      {copyStatus && <p role="status">{copyStatus}</p>}
-    </section>
-  </div>;
-}
-
-function csvField(value: string | number) {
-  const text = String(value).replace(/[\r\n]+/g, ' ');
-  const safe = /^[=+\-@\t\r\n]/.test(text.trimStart()) ? "'" + text : text;
-  return '"' + safe.replaceAll('"', '""') + '"';
 }

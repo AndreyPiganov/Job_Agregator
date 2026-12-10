@@ -10,7 +10,7 @@ import {
   Resume,
   ResumeServiceClient,
 } from '../../../generated/user/v1/user';
-import { ResumeDto, SetResumeStatusDto } from '../dto/resume.dto';
+import { ResumeDto, ResumeTextDto, SetResumeStatusDto } from '../dto/resume.dto';
 
 @Injectable()
 export class ResumeService implements OnModuleInit {
@@ -67,19 +67,24 @@ export class ResumeService implements OnModuleInit {
 
   async update(userId: string, resumeId: string, resume: ResumeDto): Promise<Resume> {
     const updated = (await this.resumes.updateResume({ user_id: userId, resume_id: resumeId, resume })).resume;
-    await Promise.all([
-      this.cache.set(resumeCacheKey(userId, resumeId), updated, this.cacheTtlMs),
-      this.cache.delete(resumeListCacheKey(userId)),
-    ]);
-    return updated;
+    return this.cacheUpdated(userId, updated);
   }
 
   async setStatus(userId: string, resumeId: string, request: SetResumeStatusDto): Promise<Resume> {
     const updated = (
       await this.resumes.setResumeStatus({ user_id: userId, resume_id: resumeId, status: request.status })
     ).resume;
+    return this.cacheUpdated(userId, updated);
+  }
+
+  async updateText(userId: string, resumeId: string, text: ResumeTextDto): Promise<Resume> {
+    const { resume } = await this.resumes.updateResumeText({ user_id: userId, resume_id: resumeId, ...text });
+    return this.cacheUpdated(userId, resume);
+  }
+
+  private async cacheUpdated(userId: string, updated: Resume): Promise<Resume> {
     await Promise.all([
-      this.cache.set(resumeCacheKey(userId, resumeId), updated, this.cacheTtlMs),
+      this.cache.set(resumeCacheKey(userId, updated.id), updated, this.cacheTtlMs),
       this.cache.delete(resumeListCacheKey(userId)),
     ]);
     return updated;
