@@ -74,6 +74,14 @@ main { max-width: 1540px; min-width: 0; width: 100%; margin: 0 auto; padding: cl
 .detail, .editor, .empty { padding: clamp(.85rem, 2.25vw, 1.5rem); }
 main > .editor, main > .notice { margin-bottom: 1rem; }
 .narrow { max-width: 760px; }
+.resume-card h2, .editor code { overflow-wrap: anywhere; }
+.notification-fields { padding: .8rem 1rem; }
+.notification-option {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem 0;
+}
+.notification-option + .notification-option { border-top: 1px solid var(--line); }
+.notification-option small { display: block; color: var(--muted); font-weight: 400; margin-top: .15rem; }
+.notification-option input { width: 1.15rem; height: 1.15rem; accent-color: var(--green); flex: 0 0 auto; }
 .section-options {
   display: flex; flex-wrap: wrap; gap: .5rem; padding-bottom: .85rem;
   margin-bottom: 1rem; border-bottom: 1px solid var(--line);

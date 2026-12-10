@@ -154,8 +154,13 @@ export class ApplicationWorker implements OnApplicationBootstrap, OnApplicationS
       this.telegramOffset = update.update_id + 1;
     }
     for (const row of await this.repo.notifications()) {
-      const chat = row.user.applicationSettings?.telegramChatId;
-      if (!chat) continue;
+      const settings = row.user.applicationSettings;
+      if (!settings?.telegramChatId) continue;
+      const event = row.state === 'applied' || row.state === 'draft' ? row.state : 'attention';
+      if (settings.telegramDisabledEvents.includes(event)) {
+        await this.repo.markNotified(row.id, row.updatedAt);
+        continue;
+      }
       const names: Record<string, string> = {
         applied: 'Отклик отправлен',
         draft: 'Готов черновик',
@@ -164,7 +169,7 @@ export class ApplicationWorker implements OnApplicationBootstrap, OnApplicationS
         unknown: 'Исход отправки неизвестен',
       };
       await this.integrations.telegram('sendMessage', {
-        chat_id: chat,
+        chat_id: settings.telegramChatId,
         text: [names[row.state], row.title, row.reason, row.url].filter(Boolean).join('\n'),
         link_preview_options: { is_disabled: true },
       });

@@ -89,6 +89,7 @@ export type ApplicationSettingsCountAggregateOutputType = {
   telegramChatId: number
   telegramCodeHash: number
   telegramCodeExpires: number
+  telegramDisabledEvents: number
   _all: number
 }
 
@@ -156,6 +157,7 @@ export type ApplicationSettingsCountAggregateInputType = {
   telegramChatId?: true
   telegramCodeHash?: true
   telegramCodeExpires?: true
+  telegramDisabledEvents?: true
   _all?: true
 }
 
@@ -262,6 +264,7 @@ export type ApplicationSettingsGroupByOutputType = {
   telegramChatId: string | null
   telegramCodeHash: string | null
   telegramCodeExpires: Date | null
+  telegramDisabledEvents: string[]
   _count: ApplicationSettingsCountAggregateOutputType | null
   _avg: ApplicationSettingsAvgAggregateOutputType | null
   _sum: ApplicationSettingsSumAggregateOutputType | null
@@ -304,6 +307,7 @@ export type ApplicationSettingsWhereInput = {
   telegramChatId?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
   telegramCodeHash?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
   telegramCodeExpires?: Prisma.DateTimeNullableFilter<"ApplicationSettings"> | Date | string | null
+  telegramDisabledEvents?: Prisma.StringNullableListFilter<"ApplicationSettings">
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }
 
@@ -324,6 +328,7 @@ export type ApplicationSettingsOrderByWithRelationInput = {
   telegramChatId?: Prisma.SortOrderInput | Prisma.SortOrder
   telegramCodeHash?: Prisma.SortOrderInput | Prisma.SortOrder
   telegramCodeExpires?: Prisma.SortOrderInput | Prisma.SortOrder
+  telegramDisabledEvents?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
 }
 
@@ -347,6 +352,7 @@ export type ApplicationSettingsWhereUniqueInput = Prisma.AtLeast<{
   hhSession?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
   hhCodeExpires?: Prisma.DateTimeNullableFilter<"ApplicationSettings"> | Date | string | null
   telegramCodeExpires?: Prisma.DateTimeNullableFilter<"ApplicationSettings"> | Date | string | null
+  telegramDisabledEvents?: Prisma.StringNullableListFilter<"ApplicationSettings">
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }, "userId" | "hhCodeHash" | "telegramChatId" | "telegramCodeHash">
 
@@ -367,6 +373,7 @@ export type ApplicationSettingsOrderByWithAggregationInput = {
   telegramChatId?: Prisma.SortOrderInput | Prisma.SortOrder
   telegramCodeHash?: Prisma.SortOrderInput | Prisma.SortOrder
   telegramCodeExpires?: Prisma.SortOrderInput | Prisma.SortOrder
+  telegramDisabledEvents?: Prisma.SortOrder
   _count?: Prisma.ApplicationSettingsCountOrderByAggregateInput
   _avg?: Prisma.ApplicationSettingsAvgOrderByAggregateInput
   _max?: Prisma.ApplicationSettingsMaxOrderByAggregateInput
@@ -394,6 +401,7 @@ export type ApplicationSettingsScalarWhereWithAggregatesInput = {
   telegramChatId?: Prisma.StringNullableWithAggregatesFilter<"ApplicationSettings"> | string | null
   telegramCodeHash?: Prisma.StringNullableWithAggregatesFilter<"ApplicationSettings"> | string | null
   telegramCodeExpires?: Prisma.DateTimeNullableWithAggregatesFilter<"ApplicationSettings"> | Date | string | null
+  telegramDisabledEvents?: Prisma.StringNullableListFilter<"ApplicationSettings">
 }
 
 export type ApplicationSettingsCreateInput = {
@@ -412,6 +420,7 @@ export type ApplicationSettingsCreateInput = {
   telegramChatId?: string | null
   telegramCodeHash?: string | null
   telegramCodeExpires?: Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsCreatetelegramDisabledEventsInput | string[]
   user: Prisma.UserCreateNestedOneWithoutApplicationSettingsInput
 }
 
@@ -432,6 +441,7 @@ export type ApplicationSettingsUncheckedCreateInput = {
   telegramChatId?: string | null
   telegramCodeHash?: string | null
   telegramCodeExpires?: Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsCreatetelegramDisabledEventsInput | string[]
 }
 
 export type ApplicationSettingsUpdateInput = {
@@ -450,6 +460,7 @@ export type ApplicationSettingsUpdateInput = {
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsUpdatetelegramDisabledEventsInput | string[]
   user?: Prisma.UserUpdateOneRequiredWithoutApplicationSettingsNestedInput
 }
 
@@ -470,6 +481,7 @@ export type ApplicationSettingsUncheckedUpdateInput = {
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsUpdatetelegramDisabledEventsInput | string[]
 }
 
 export type ApplicationSettingsCreateManyInput = {
@@ -489,6 +501,7 @@ export type ApplicationSettingsCreateManyInput = {
   telegramChatId?: string | null
   telegramCodeHash?: string | null
   telegramCodeExpires?: Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsCreatetelegramDisabledEventsInput | string[]
 }
 
 export type ApplicationSettingsUpdateManyMutationInput = {
@@ -507,6 +520,7 @@ export type ApplicationSettingsUpdateManyMutationInput = {
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsUpdatetelegramDisabledEventsInput | string[]
 }
 
 export type ApplicationSettingsUncheckedUpdateManyInput = {
@@ -526,6 +540,7 @@ export type ApplicationSettingsUncheckedUpdateManyInput = {
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsUpdatetelegramDisabledEventsInput | string[]
 }
 
 export type ApplicationSettingsNullableScalarRelationFilter = {
@@ -558,6 +573,7 @@ export type ApplicationSettingsCountOrderByAggregateInput = {
   telegramChatId?: Prisma.SortOrder
   telegramCodeHash?: Prisma.SortOrder
   telegramCodeExpires?: Prisma.SortOrder
+  telegramDisabledEvents?: Prisma.SortOrder
 }
 
 export type ApplicationSettingsAvgOrderByAggregateInput = {
@@ -646,6 +662,10 @@ export type ApplicationSettingsCreatehhResumeIdsInput = {
   set: string[]
 }
 
+export type ApplicationSettingsCreatetelegramDisabledEventsInput = {
+  set: string[]
+}
+
 export type ApplicationSettingsUpdatetracksInput = {
   set?: string[]
   push?: string | string[]
@@ -676,6 +696,11 @@ export type NullableDateTimeFieldUpdateOperationsInput = {
   set?: Date | string | null
 }
 
+export type ApplicationSettingsUpdatetelegramDisabledEventsInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
 export type ApplicationSettingsCreateWithoutUserInput = {
   tracks?: Prisma.ApplicationSettingsCreatetracksInput | string[]
   minimumSalary?: number
@@ -692,6 +717,7 @@ export type ApplicationSettingsCreateWithoutUserInput = {
   telegramChatId?: string | null
   telegramCodeHash?: string | null
   telegramCodeExpires?: Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsCreatetelegramDisabledEventsInput | string[]
 }
 
 export type ApplicationSettingsUncheckedCreateWithoutUserInput = {
@@ -710,6 +736,7 @@ export type ApplicationSettingsUncheckedCreateWithoutUserInput = {
   telegramChatId?: string | null
   telegramCodeHash?: string | null
   telegramCodeExpires?: Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsCreatetelegramDisabledEventsInput | string[]
 }
 
 export type ApplicationSettingsCreateOrConnectWithoutUserInput = {
@@ -744,6 +771,7 @@ export type ApplicationSettingsUpdateWithoutUserInput = {
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsUpdatetelegramDisabledEventsInput | string[]
 }
 
 export type ApplicationSettingsUncheckedUpdateWithoutUserInput = {
@@ -762,6 +790,7 @@ export type ApplicationSettingsUncheckedUpdateWithoutUserInput = {
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegramCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  telegramDisabledEvents?: Prisma.ApplicationSettingsUpdatetelegramDisabledEventsInput | string[]
 }
 
 
@@ -783,6 +812,7 @@ export type ApplicationSettingsSelect<ExtArgs extends runtime.Types.Extensions.I
   telegramChatId?: boolean
   telegramCodeHash?: boolean
   telegramCodeExpires?: boolean
+  telegramDisabledEvents?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["applicationSettings"]>
 
@@ -803,6 +833,7 @@ export type ApplicationSettingsSelectCreateManyAndReturn<ExtArgs extends runtime
   telegramChatId?: boolean
   telegramCodeHash?: boolean
   telegramCodeExpires?: boolean
+  telegramDisabledEvents?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["applicationSettings"]>
 
@@ -823,6 +854,7 @@ export type ApplicationSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime
   telegramChatId?: boolean
   telegramCodeHash?: boolean
   telegramCodeExpires?: boolean
+  telegramDisabledEvents?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["applicationSettings"]>
 
@@ -843,9 +875,10 @@ export type ApplicationSettingsSelectScalar = {
   telegramChatId?: boolean
   telegramCodeHash?: boolean
   telegramCodeExpires?: boolean
+  telegramDisabledEvents?: boolean
 }
 
-export type ApplicationSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "tracks" | "minimumSalary" | "remoteOnly" | "minimumMatch" | "dailyLimit" | "mode" | "resumeId" | "hhResumeId" | "hhResumeIds" | "hhSession" | "hhCodeHash" | "hhCodeExpires" | "telegramChatId" | "telegramCodeHash" | "telegramCodeExpires", ExtArgs["result"]["applicationSettings"]>
+export type ApplicationSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "tracks" | "minimumSalary" | "remoteOnly" | "minimumMatch" | "dailyLimit" | "mode" | "resumeId" | "hhResumeId" | "hhResumeIds" | "hhSession" | "hhCodeHash" | "hhCodeExpires" | "telegramChatId" | "telegramCodeHash" | "telegramCodeExpires" | "telegramDisabledEvents", ExtArgs["result"]["applicationSettings"]>
 export type ApplicationSettingsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -878,6 +911,7 @@ export type $ApplicationSettingsPayload<ExtArgs extends runtime.Types.Extensions
     telegramChatId: string | null
     telegramCodeHash: string | null
     telegramCodeExpires: Date | null
+    telegramDisabledEvents: string[]
   }, ExtArgs["result"]["applicationSettings"]>
   composites: {}
 }
@@ -1318,6 +1352,7 @@ export interface ApplicationSettingsFieldRefs {
   readonly telegramChatId: Prisma.FieldRef<"ApplicationSettings", 'String'>
   readonly telegramCodeHash: Prisma.FieldRef<"ApplicationSettings", 'String'>
   readonly telegramCodeExpires: Prisma.FieldRef<"ApplicationSettings", 'DateTime'>
+  readonly telegramDisabledEvents: Prisma.FieldRef<"ApplicationSettings", 'String[]'>
 }
     
 

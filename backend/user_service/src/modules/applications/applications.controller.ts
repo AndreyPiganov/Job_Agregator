@@ -22,7 +22,7 @@ export class ApplicationsController {
     return { workspace: await this.applications.workspace(data.user_id) };
   }
   async updateSettings(data: UpdateSettingsRequest) {
-    return { workspace: await this.applications.settings(data.user_id, data.settings) };
+    return { workspace: await this.applications.settings(data) };
   }
   async saveVacancy(data: SaveVacancyRequest) {
     return { vacancy: await this.applications.save(data.user_id, data.vacancy) };

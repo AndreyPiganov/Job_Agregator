@@ -93,7 +93,7 @@ export class ApplicationMailService {
 
   private async invitation(owner: string) {
     const settings = await this.repo.settings(owner);
-    if (!settings.telegramChatId) return;
+    if (!settings.telegramChatId || settings.telegramDisabledEvents.includes('invitation')) return;
     await this.integrations.telegram('sendMessage', {
       chat_id: settings.telegramChatId,
       text: 'В почте HH появилось приглашение. Открой сообщения на hh.ru, чтобы проверить.',

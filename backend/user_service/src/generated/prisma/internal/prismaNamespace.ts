@@ -2280,7 +2280,8 @@ export const ApplicationSettingsScalarFieldEnum = {
   hhCodeExpires: 'hhCodeExpires',
   telegramChatId: 'telegramChatId',
   telegramCodeHash: 'telegramCodeHash',
-  telegramCodeExpires: 'telegramCodeExpires'
+  telegramCodeExpires: 'telegramCodeExpires',
+  telegramDisabledEvents: 'telegramDisabledEvents'
 } as const
 
 export type ApplicationSettingsScalarFieldEnum = (typeof ApplicationSettingsScalarFieldEnum)[keyof typeof ApplicationSettingsScalarFieldEnum]

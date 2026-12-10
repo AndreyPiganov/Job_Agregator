@@ -59,6 +59,22 @@ export class ApplicationSettingsDto {
   hh_resume_id?: string;
 }
 
+const telegramEvents = ['draft', 'applied', 'attention', 'invitation'];
+
+export class TelegramPreferencesDto {
+  @ApiProperty({ isArray: true, enum: telegramEvents })
+  @IsArray()
+  @ArrayMaxSize(telegramEvents.length)
+  @IsIn(telegramEvents, { each: true })
+  disabled_events!: string[];
+}
+
+export class AnalysisResumeDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('4')
+  resume_id!: string;
+}
+
 export class ApplicationVacancyDto {
   @ApiProperty({ example: 'https://hh.ru/vacancy/123456789' })
   @IsString()

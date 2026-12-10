@@ -3,11 +3,13 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AuthPrincipal, AuthenticatedRequest } from '../auth/interfaces/auth.interfaces';
 import {
+  AnalysisResumeDto,
   ApplicationLetterDto,
   ApplicationProviderDto,
   ApplicationSettingsDto,
   ApplicationVacancyDto,
   FinishHhConnectionDto,
+  TelegramPreferencesDto,
 } from './dto/application.dto';
 import { GatewayApplicationsService } from './services/applications.service';
 
@@ -34,6 +36,22 @@ export class ApplicationsController {
         user_id: req.user.user_id,
         settings: { ...dto, resume_id: dto.resume_id ?? '', hh_resume_id: dto.hh_resume_id ?? '' },
       })
+    ).workspace;
+  }
+
+  @Put('notifications')
+  @ApiOperation({ summary: 'Set Telegram notification preferences for the current user' })
+  async notifications(@Req() req: Request, @Body() dto: TelegramPreferencesDto) {
+    return (
+      await this.applications.rpc.updateSettings({ user_id: req.user.user_id, telegram_preferences: dto })
+    ).workspace;
+  }
+
+  @Put('resume')
+  @ApiOperation({ summary: 'Select an owned resume for vacancy analysis' })
+  async selectResume(@Req() req: Request, @Body() dto: AnalysisResumeDto) {
+    return (
+      await this.applications.rpc.updateSettings({ user_id: req.user.user_id, analysis_resume_id: dto.resume_id })
     ).workspace;
   }
 

@@ -28,6 +28,27 @@ export type Workspace = {
   settings: Settings;
   vacancies: Vacancy[];
   connections: { hh_connected: boolean; telegram_connected: boolean; live_enabled: boolean; hh_resume_ids: string[] };
+  telegram_preferences?: { disabled_events: string[] };
+};
+
+export type Resume = {
+  id: string;
+  title: string;
+  about?: string;
+  city?: string;
+  visibility: number;
+  search_status: number;
+  business_trip_readiness?: number;
+  salary_amount?: number;
+  salary_currency?: string;
+  employment_types: number[];
+  work_schedules: number[];
+  work_formats: number[];
+  educations: { id: string }[];
+  work_experiences: { id: string }[];
+  skills: { id: number }[];
+  professional_roles: { id: number }[];
+  certificates: { title: string; issuer?: string; url?: string; achieved_at?: string }[];
 };
 
 export const stages: Record<string, string> = {

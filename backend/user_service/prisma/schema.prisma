@@ -47,6 +47,7 @@ model ApplicationSettings {
   telegramChatId  String?  @unique @map("telegram_chat_id")
   telegramCodeHash String? @unique @map("telegram_code_hash")
   telegramCodeExpires DateTime? @map("telegram_code_expires") @db.Timestamptz(3)
+  telegramDisabledEvents String[] @default([]) @map("telegram_disabled_events")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

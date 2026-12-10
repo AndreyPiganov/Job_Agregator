@@ -32,6 +32,12 @@ message ApplicationSettings {
 message UpdateSettingsRequest {
   string user_id = 1;
   ApplicationSettings settings = 2;
+  TelegramNotificationPreferences telegram_preferences = 3;
+  optional string analysis_resume_id = 4;
+}
+
+message TelegramNotificationPreferences {
+  repeated string disabled_events = 1;
 }
 
 message ApplicationVacancy {
@@ -93,6 +99,7 @@ message ApplicationWorkspace {
   ApplicationSettings settings = 1;
   repeated ApplicationVacancy vacancies = 2;
   ApplicationConnectionStatus connections = 3;
+  TelegramNotificationPreferences telegram_preferences = 4;
 }
 
 message CreateConnectionCodeRequest {

@@ -28,6 +28,12 @@ export interface ApplicationSettings {
 export interface UpdateSettingsRequest {
   user_id: string;
   settings?: ApplicationSettings | undefined;
+  telegram_preferences?: TelegramNotificationPreferences | undefined;
+  analysis_resume_id?: string | undefined;
+}
+
+export interface TelegramNotificationPreferences {
+  disabled_events: string[];
 }
 
 export interface ApplicationVacancy {
@@ -89,6 +95,7 @@ export interface ApplicationWorkspace {
   settings?: ApplicationSettings | undefined;
   vacancies: ApplicationVacancy[];
   connections?: ApplicationConnectionStatus | undefined;
+  telegram_preferences?: TelegramNotificationPreferences | undefined;
 }
 
 export interface CreateConnectionCodeRequest {

@@ -64,9 +64,11 @@ const registrationErrors: Record<number, string> = {
 };
 
 function target(path: string, method: string) {
+  if (path === 'session/me' && method === 'GET') return 'auth/me';
   if (path === 'applications' && method === 'GET') return 'users/me/applications';
   if (path === 'resumes' && ['GET', 'POST'].includes(method)) return 'users/me/resumes';
-  if (path === 'applications/settings' && method === 'PUT') return 'users/me/' + path;
+  if (/^resumes\/[a-f0-9-]{36}$/i.test(path) && ['GET', 'PUT'].includes(method)) return 'users/me/' + path;
+  if (/^applications\/(settings|notifications|resume)$/.test(path) && method === 'PUT') return 'users/me/' + path;
   if (path === 'applications/vacancies' && method === 'POST') return 'users/me/' + path;
   if (/^applications\/connections\/(hh|telegram)$/.test(path) && ['POST', 'DELETE'].includes(method)) return 'users/me/' + path;
   if (/^applications\/vacancies\/[a-f0-9-]{36}\/(draft|submit)$/.test(path) && method === 'POST') return 'users/me/' + path;

@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 export const tracks = ['node', 'go', 'devops'];
+export const telegramEvents = ['draft', 'applied', 'attention', 'invitation'];
 export const modes = ['draft', 'manual', 'auto'];
 export const workFormats = ['unknown', 'remote', 'hybrid', 'office'];
 export const editable = ['new', 'draft', 'review', 'failed'];

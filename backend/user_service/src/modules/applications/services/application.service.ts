@@ -6,6 +6,7 @@ import type {
   ApplicationSettings,
   ApplicationVacancy,
   ApplicationVacancyInput,
+  UpdateSettingsRequest,
 } from '../../../generated/user/v1/applications';
 import { ApplicationIntegrations } from '../clients/application-integrations';
 import { ApplicationRepository } from '../repositories/application.repository';
@@ -16,6 +17,7 @@ import {
   modes,
   pairingCode,
   sealSession,
+  telegramEvents,
   tracks,
   workFormats,
 } from '../utils/application-policy';
@@ -33,10 +35,37 @@ export class ApplicationService {
       settings: toSettings(settings),
       vacancies: vacancies.map(toVacancy),
       connections: this.connections(settings),
+      telegram_preferences: { disabled_events: settings.telegramDisabledEvents },
     };
   }
 
-  async settings(userId: string, settings?: ApplicationSettings) {
+  async settings({ user_id: userId, settings, telegram_preferences, analysis_resume_id }: UpdateSettingsRequest) {
+    if ([settings, telegram_preferences, analysis_resume_id].filter((value) => value != null).length !== 1) {
+      throw AppError.invalidArgument('Выбери один набор настроек.');
+    }
+
+    if (telegram_preferences) {
+      const { disabled_events } = telegram_preferences;
+      if (disabled_events.some((event) => !telegramEvents.includes(event))) {
+        throw AppError.invalidArgument('Неизвестный тип уведомления.');
+      }
+      await this.repo.settings(userId);
+      await this.repo.updateSettings(userId, { telegramDisabledEvents: [...new Set(disabled_events)] });
+      return this.workspace(userId);
+    }
+
+    if (analysis_resume_id != null) {
+      if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(analysis_resume_id)) {
+        throw AppError.invalidArgument('Выбери резюме из своего списка.');
+      }
+      const resume = await this.repo.resume(userId, analysis_resume_id);
+      if (!resume) throw AppError.notFound('Резюме');
+      if (!resume.about?.trim()) throw AppError.invalidArgument('Добавь опыт и навыки в резюме.');
+      await this.repo.settings(userId);
+      await this.repo.updateSettings(userId, { resumeId: analysis_resume_id });
+      return this.workspace(userId);
+    }
+
     if (
       !settings ||
       settings.tracks.some((track) => !tracks.includes(track)) ||

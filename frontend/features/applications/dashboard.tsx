@@ -3,13 +3,15 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, SessionExpired } from './api';
 import { VacancyCatalog, type CatalogVacancy } from './catalog';
+import { ResumesPanel } from './resumes';
 import { formats, stages, type Vacancy, type Workspace } from './types';
-import { ApplicationRules, ConnectionCard } from './settings';
+import { AccountSettings, ApplicationRules, ConnectionCard } from './settings';
 
 const views = {
   vacancies: 'Вакансии',
   applications: 'Отклики',
   messages: 'Переписка',
+  resumes: 'Резюме',
   platforms: 'Площадки',
   settings: 'Настройки',
 };
@@ -28,6 +30,7 @@ const descriptions: Record<View, string> = {
   vacancies: 'Найди вакансии в общей ленте или вернись к уже добавленным.',
   applications: 'Следи за черновиками, отправкой и тем, что требует твоего внимания.',
   messages: 'Открывай диалоги с работодателями и подключай уведомления о приглашениях.',
+  resumes: 'Импортируй опыт и навыки и выбери резюме для оценки вакансий.',
   platforms: 'Управляй подключениями и правилами отправки откликов.',
   settings: 'Управляй своим аккаунтом и уведомлениями.',
 };
@@ -264,13 +267,8 @@ export function Dashboard() {
           <div className="actions"><a href="#settings">Уведомления в Telegram</a></div>
         </section>
       </div>}
-      {view === 'settings' && <div className="narrow stack">
-        <ConnectionCard {...panel} provider="telegram" />
-        <section className="card editor stack">
-          <h2>Аккаунт Job Aggregator</h2>
-          <button className="secondary" type="button" disabled={busy} onClick={logout}>Выйти из аккаунта</button>
-        </section>
-      </div>}
+      {view === 'resumes' && <ResumesPanel workspace={workspace} busy={busy} act={act} updateWorkspace={setWorkspace} />}
+      {view === 'settings' && <AccountSettings {...panel} logout={logout} updateWorkspace={setWorkspace} />}
       {showCatalog && <VacancyCatalog savedLinks={workspace.vacancies.map((row) => row.url)}
         prepare={startVacancy} refresh={catalogRefresh} />}
       {showWorkspace && <>
