@@ -8,6 +8,14 @@ type Provider = 'hh' | 'telegram';
 type Pairing = { code: string; url: string; expires_in: number };
 const trackOptions = { node: 'Node.js / NestJS', go: 'Go', devops: 'DevOps' };
 
+// ── HH connect flow ──────────────────────────────────────────────
+
+type HhConnectState =
+  | { step: 'idle' }
+  | { step: 'form' }
+  | { step: 'start', identifier: string, connect_id: string }
+  | { step: 'verify', connect_id: string, code: string };
+
 export function ApplicationRules({ workspace, busy, act, reload }: WorkspacePanelProps) {
   const { settings, connections } = workspace;
   const [resumes, setResumes] = useState<Resume[]>([]);
@@ -92,6 +100,10 @@ export function ConnectionCard({ workspace, busy, act, reload, provider, childre
   const connected = telegram ? connections.telegram_connected : connections.hh_connected;
   const [pending, setPending] = useState<(Pairing & { expiresAt: number })>();
   const [connectionMessage, setConnectionMessage] = useState('');
+  // HH connect flow
+  const [hhState, setHhState] = useState<HhConnectState>({ step: 'idle' });
+  const [hhIdentifier, setHhIdentifier] = useState('');
+  const [hhCode, setHhCode] = useState('');
 
   useEffect(() => {
     if (!pending) return;
@@ -135,6 +147,38 @@ export function ConnectionCard({ workspace, busy, act, reload, provider, childre
     });
   }
 
+  // HH connect flow handlers
+  async function startHhConnect() {
+    const identifier = hhIdentifier.trim();
+    if (!identifier) return;
+    void act(async () => {
+      const result = await api<{ connect_id: string }>('applications/hh/connect/start', 'POST', { identifier });
+      setHhState({ step: 'start', identifier, connect_id: result.connect_id });
+    });
+  }
+
+  async function verifyHhConnect() {
+    const code = hhCode.trim();
+    if (!code || hhState.step !== 'start') return;
+    void act(async () => {
+      try {
+        await api('applications/hh/connect/verify', 'POST', { connect_id: hhState.connect_id, code });
+        await reload();
+      } finally {
+        setHhCode('');
+        setHhIdentifier('');
+        setHhState({ step: 'idle' });
+      }
+    });
+  }
+
+  // If HH is in a flow step and connected — reset
+  useEffect(() => {
+    if (connected && hhState.step !== 'idle') {
+      setHhState({ step: 'idle' });
+    }
+  }, [connected, hhState.step]);
+
   return <section className="card editor stack">
     <div className="actions spread">
       <h2>{telegram ? 'Уведомления в Telegram' : 'HeadHunter'}</h2>
@@ -143,19 +187,54 @@ export function ConnectionCard({ workspace, busy, act, reload, provider, childre
     <p>{telegram
       ? 'Подключи бота и выбери, о каких событиях получать уведомления.'
       : 'Подключи аккаунт hh.ru, чтобы выбрать резюме для отправки откликов.'}</p>
-    {!telegram && connected && <p>Резюме в подключённом аккаунте: {connections.hh_resume_ids.length}</p>}
-    <button className="secondary" type="button" disabled={busy} onClick={changeConnection}>
+    {!telegram && connected && (
+      <p>
+        Резюме в подключённом аккаунте: {connections.hh_resume_ids.length}.
+        {(workspace.resumes?.length ?? 0) > 0 && <> Импортировано на платформу: {workspace.resumes.length}.</>}
+      </p>
+    )}
+    {!telegram && connected && <button className="secondary" type="button" disabled={busy} onClick={() => void act(async () => {
+      await api('applications/resync-hh', 'POST');
+      await reload();
+    })}>Подтянуть резюме заново</button>}
+    {!telegram && hhState.step === 'idle' && !connected && <button className="secondary" type="button" disabled={busy} onClick={() => setHhState({ step: 'form' })}>
+      Подключить
+    </button>}
+    {!telegram && hhState.step === 'form' && !connected && <div className="notice stack">
+      <label>Почта или телефон
+        <input type="text" value={hhIdentifier} onChange={(e) => setHhIdentifier(e.target.value)}
+          placeholder="email или +79991234567" maxLength={320} required />
+      </label>
+      <div className="actions">
+        <button type="button" disabled={busy || !hhIdentifier.trim()} onClick={startHhConnect}>
+          Отправить код
+        </button>
+        <button className="secondary" type="button" disabled={busy} onClick={() => { setHhState({ step: 'idle' }); setHhIdentifier(''); }}>
+          Отмена
+        </button>
+      </div>
+    </div>}
+    {!telegram && hhState.step === 'start' && !connected && <div className="notice stack">
+      <p>Если HH прислал код на <strong>{hhIdentifier}</strong>, введи его ниже.</p>
+      <label>Код из HH
+        <input type="text" value={hhCode} onChange={(e) => setHhCode(e.target.value)}
+          placeholder="123456" maxLength={10} required />
+      </label>
+      <div className="actions">
+        <button type="button" disabled={busy || !hhCode.trim()} onClick={verifyHhConnect}>
+          Подтвердить
+        </button>
+        <button className="secondary" type="button" disabled={busy} onClick={() => { setHhState({ step: 'idle' }); setHhIdentifier(''); setHhCode(''); }}>
+          Отмена
+        </button>
+      </div>
+    </div>}
+    {(telegram || connected) && <button className="secondary" type="button" disabled={busy} onClick={changeConnection}>
       {connected ? 'Отключить' : pending ? 'Начать привязку заново' : 'Подключить'}
-    </button>
-    {!connected && connectionMessage && <p className="notice" role="status">{connectionMessage}</p>}
-    {pending && !connected && <div className="notice stack">
-      {telegram
-        ? <p><a href={pending.url} target="_blank" rel="noreferrer">Открыть бота в Telegram</a> и нажать Start.</p>
-        : <div>
-          <p>Запусти <code>npm run connect</code> из <code>backend/hh_browser_service</code> и введи код привязки.</p>
-          <code className="pairing-code">{pending.code}</code>
-          <p>Телефон или почту и код подтверждения введи в окне hh.ru.</p>
-        </div>}
+    </button>}
+    {telegram && !connected && connectionMessage && <p className="notice" role="status">{connectionMessage}</p>}
+    {telegram && pending && !connected && <div className="notice stack">
+      <p><a href={pending.url} target="_blank" rel="noreferrer">Открыть бота в Telegram</a> и нажать Start.</p>
       <p role="status">Ожидаем подтверждения подключения.</p>
     </div>}
     {children}

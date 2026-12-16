@@ -265,6 +265,9 @@ services:
     environment:
       HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
       HH_LIVE_SUBMISSIONS: ${HH_LIVE_SUBMISSIONS:-false}
+      CAPTCHA_AI_URL: ${CAPTCHA_AI_URL:-https://api.openai.com/v1/chat/completions}
+      CAPTCHA_AI_KEY: ${CAPTCHA_AI_KEY:-}
+      CAPTCHA_AI_MODEL: ${CAPTCHA_AI_MODEL:-gpt-4o}
     security_opt:
       - no-new-privileges:true
       - seccomp=${HH_BROWSER_SECCOMP_PROFILE:-./backend/hh_browser_service/chromium-seccomp.json}

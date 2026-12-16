@@ -83,10 +83,25 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
     <section className="card editor stack">
       <h2>Резюме на HeadHunter</h2>
       <p>{workspace.connections.hh_connected
-        ? `В подключённом аккаунте найдено резюме: ${hhCount}.`
+        ? `В подключённом аккаунте найдено резюме: ${hhCount}. Импортировано на платформу: ${workspace.resumes?.length ?? 0}.`
         : 'Подключи аккаунт hh.ru в разделе «Площадки», чтобы использовать резюме для отправки откликов.'}</p>
       {hhId && <p>Для отправки выбрано резюме <code>{hhId}</code>.</p>}
       <p>Чтобы использовать текст резюме HH для анализа, скачай его на hh.ru и импортируй файл здесь.</p>
+      {workspace.resumes && workspace.resumes.length > 0 && <div className="stack">
+        <p>Резюме, подтянутые с hh.ru:</p>
+        {workspace.resumes.map((resume) => <article className="card stack" key={resume.id}>
+          <div className="actions spread">
+            <h3>{resume.title}</h3>
+            <span className="pill">из hh.ru</span>
+          </div>
+          {resume.description && <p className="preserve">{resume.description}</p>}
+          <div className="actions">
+            {resume.views != null && <span>Просмотры: {resume.views}</span>}
+            {resume.invitations != null && <span>Приглашения: {resume.invitations}</span>}
+            {resume.url && <a href={resume.url} target="_blank" rel="noreferrer">Открыть на hh.ru</a>}
+          </div>
+        </article>)}
+      </div>}
       <div className="actions"><a href="#platforms">Площадки и правила откликов</a></div>
     </section>
   </div>;

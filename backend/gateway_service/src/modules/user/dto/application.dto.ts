@@ -121,12 +121,30 @@ export class ApplicationProviderDto {
 }
 
 export class FinishHhConnectionDto {
-  @ApiProperty({ writeOnly: true })
-  @Matches(/^[\w-]{32}$/)
+  @ApiProperty({ writeOnly: true, example: '1234' })
+  @Matches(/^\d{4,8}$/)
   code!: string;
 
   @ApiProperty({ writeOnly: true })
   @IsString()
   @MaxLength(75_000)
   storage_state!: string;
+}
+
+export class StartHhConnectionDto {
+  @ApiProperty({ example: 'user@example.com' })
+  @IsString()
+  @MaxLength(320)
+  identifier!: string;
+}
+
+export class VerifyHhConnectionDto {
+  @ApiProperty({ writeOnly: true })
+  @IsString()
+  @MaxLength(100)
+  connect_id!: string;
+
+  @ApiProperty({ writeOnly: true, example: '1234' })
+  @Matches(/^\d{4,8}$/)
+  code!: string;
 }

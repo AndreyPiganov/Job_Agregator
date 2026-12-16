@@ -26,7 +26,7 @@ export class GatewayApplicationsService implements OnModuleInit {
     });
     this.pairing = createUnaryGrpcClientProxy(client, {
       service: 'user service',
-      timeoutMs: 27_000,
+      timeoutMs: 90_000,
       errors: this.errors,
     });
   }

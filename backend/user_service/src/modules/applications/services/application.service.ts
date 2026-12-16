@@ -14,8 +14,10 @@ import {
   editable,
   hashCode,
   hasResumeExperience,
+  hhResumeUrl,
   hhVacancyUrl,
   modes,
+  openSession,
   pairingCode,
   sealSession,
   telegramEvents,
@@ -31,12 +33,17 @@ export class ApplicationService {
   ) {}
 
   async workspace(userId: string) {
-    const [settings, vacancies] = await Promise.all([this.repo.settings(userId), this.repo.list(userId)]);
+    const [settings, vacancies, hhResumes] = await Promise.all([
+      this.repo.settings(userId),
+      this.repo.list(userId),
+      this.repo.listHhResumes(userId),
+    ]);
     return {
       settings: toSettings(settings),
       vacancies: vacancies.map(toVacancy),
       connections: this.connections(settings),
       telegram_preferences: { disabled_events: settings.telegramDisabledEvents },
+      resumes: hhResumes.map(toHhResume),
     };
   }
 
@@ -188,6 +195,7 @@ export class ApplicationService {
     if (!ids.length) throw AppError.failedPrecondition('На HH не подтверждён вход или нет резюме.');
     const saved = await this.repo.finishHh(pending.userId, hash, sealSession(pending.userId, storageState), ids);
     if (!saved) throw AppError.notFound('Код подключения');
+    await this.syncHhResumes(pending.userId, storageState);
     return this.connections(await this.repo.settings(pending.userId));
   }
 
@@ -217,6 +225,68 @@ export class ApplicationService {
     throw AppError.invalidArgument('Неизвестный провайдер.');
   }
 
+  async startHhConnection(userId: string, identifier: string): Promise<string> {
+    await this.repo.settings(userId);
+    if (!this.integrations.browserConfigured) {
+      throw AppError.failedPrecondition('Для подключения HH настрой браузерный сервис и ключ сессий.');
+    }
+    if (!identifier || identifier.length > 320) {
+      throw AppError.invalidArgument('Укажи email или телефон для входа на hh.ru.');
+    }
+    return this.integrations.startHhConnection(userId, identifier).catch(() => {
+      throw AppError.failedPrecondition('Не удалось начать привязку HH. Попробуй позже.');
+    });
+  }
+
+  async verifyHhConnection(connectId: string, code: string, userId: string): Promise<ApplicationConnectionStatus> {
+    if (!this.integrations.browserConfigured) {
+      throw AppError.failedPrecondition('Для подключения HH настрой браузерный сервис и ключ сессий.');
+    }
+    if (!connectId || !code || !/^\d{4,8}$/.test(code)) {
+      throw AppError.invalidArgument('Некорректные данные подключения HH.');
+    }
+    const result = await this.integrations.finishHhConnection(connectId, code, userId).catch(() => {
+      throw AppError.failedPrecondition('Вход в HH не подтверждён или срок привязки истёк. Начни заново.');
+    });
+    await this.repo.updateSettings(userId, {
+      hhSession: sealSession(userId, result.storage_state),
+      hhResumeIds: result.resume_ids,
+      hhResumeId: result.resume_ids.length === 1 ? result.resume_ids[0] : null,
+      hhCodeHash: null,
+      hhCodeExpires: null,
+      mode: 'draft',
+    });
+    await this.syncHhResumes(userId, result.storage_state);
+    return this.connections(await this.repo.settings(userId));
+  }
+
+  /**
+   * Подтягивает резюме с hh.ru и сохраняет в платформу.
+   * При привязке список уже приходит из finishHhConnection, поэтому
+   * повторный парсинг не требуется; resyncHh использует storage_state сессии.
+   */
+  private async syncHhResumes(userId: string, storageState: string) {
+    const resumes = await this.integrations.resumes(storageState).catch(() => []);
+    const ids: string[] = [];
+    for (const resume of resumes) {
+      const hh = hhResumeUrl(resume.url ?? '');
+      await this.repo.saveHhResume(userId, { ...resume, id: hh?.id ?? resume.id });
+      ids.push(hh?.id ?? resume.id);
+    }
+    await this.repo.syncHhResumeIds(userId, ids);
+  }
+
+  /** Переподтягивает резюме с hh.ru по уже сохранённой сессии (без повторной привязки). */
+  async resyncHh(userId: string): Promise<ApplicationConnectionStatus> {
+    const settings = await this.repo.settings(userId);
+    if (!settings.hhSession) {
+      throw AppError.failedPrecondition('Подключи аккаунт hh.ru, чтобы подтянуть резюме.');
+    }
+    const storageState = openSession(userId, settings.hhSession);
+    await this.syncHhResumes(userId, storageState);
+    return this.connections(await this.repo.settings(userId));
+  }
+
   private connections(settings: Settings): ApplicationConnectionStatus {
     return {
       hh_connected: Boolean(settings.hhSession),
@@ -240,6 +310,27 @@ export class ApplicationService {
     if (!updated) throw AppError.notFound('Вакансия');
     return toVacancy(updated);
   }
+}
+
+function toHhResume(resume: {
+  id: string;
+  title: string | null;
+  about: string | null;
+  viewsCount: number;
+  invitationsCount: number;
+  hhResumeId: string | null;
+  hhResumeUrl: string | null;
+  updatedAt: Date;
+}) {
+  return {
+    id: resume.hhResumeId ?? resume.id,
+    title: resume.title ?? '',
+    description: resume.about ?? '',
+    views: resume.viewsCount,
+    invitations: resume.invitationsCount,
+    url: resume.hhResumeUrl ?? '',
+    source: 'hh',
+  };
 }
 
 function toSettings(settings: Settings): ApplicationSettings {

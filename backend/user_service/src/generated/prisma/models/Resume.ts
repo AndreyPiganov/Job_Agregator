@@ -48,6 +48,9 @@ export type ResumeMinAggregateOutputType = {
   title: string | null
   about: string | null
   city: string | null
+  source: string | null
+  hhResumeId: string | null
+  hhResumeUrl: string | null
   status: $Enums.ResumeStatus | null
   visibility: $Enums.ResumeVisibility | null
   searchStatus: $Enums.SearchStatus | null
@@ -69,6 +72,9 @@ export type ResumeMaxAggregateOutputType = {
   title: string | null
   about: string | null
   city: string | null
+  source: string | null
+  hhResumeId: string | null
+  hhResumeUrl: string | null
   status: $Enums.ResumeStatus | null
   visibility: $Enums.ResumeVisibility | null
   searchStatus: $Enums.SearchStatus | null
@@ -90,6 +96,9 @@ export type ResumeCountAggregateOutputType = {
   title: number
   about: number
   city: number
+  source: number
+  hhResumeId: number
+  hhResumeUrl: number
   status: number
   visibility: number
   searchStatus: number
@@ -132,6 +141,9 @@ export type ResumeMinAggregateInputType = {
   title?: true
   about?: true
   city?: true
+  source?: true
+  hhResumeId?: true
+  hhResumeUrl?: true
   status?: true
   visibility?: true
   searchStatus?: true
@@ -153,6 +165,9 @@ export type ResumeMaxAggregateInputType = {
   title?: true
   about?: true
   city?: true
+  source?: true
+  hhResumeId?: true
+  hhResumeUrl?: true
   status?: true
   visibility?: true
   searchStatus?: true
@@ -174,6 +189,9 @@ export type ResumeCountAggregateInputType = {
   title?: true
   about?: true
   city?: true
+  source?: true
+  hhResumeId?: true
+  hhResumeUrl?: true
   status?: true
   visibility?: true
   searchStatus?: true
@@ -285,6 +303,9 @@ export type ResumeGroupByOutputType = {
   title: string
   about: string | null
   city: string | null
+  source: string
+  hhResumeId: string | null
+  hhResumeUrl: string | null
   status: $Enums.ResumeStatus
   visibility: $Enums.ResumeVisibility
   searchStatus: $Enums.SearchStatus
@@ -332,6 +353,9 @@ export type ResumeWhereInput = {
   title?: Prisma.StringFilter<"Resume"> | string
   about?: Prisma.StringNullableFilter<"Resume"> | string | null
   city?: Prisma.StringNullableFilter<"Resume"> | string | null
+  source?: Prisma.StringFilter<"Resume"> | string
+  hhResumeId?: Prisma.StringNullableFilter<"Resume"> | string | null
+  hhResumeUrl?: Prisma.StringNullableFilter<"Resume"> | string | null
   status?: Prisma.EnumResumeStatusFilter<"Resume"> | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFilter<"Resume"> | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFilter<"Resume"> | $Enums.SearchStatus
@@ -362,6 +386,9 @@ export type ResumeOrderByWithRelationInput = {
   title?: Prisma.SortOrder
   about?: Prisma.SortOrderInput | Prisma.SortOrder
   city?: Prisma.SortOrderInput | Prisma.SortOrder
+  source?: Prisma.SortOrder
+  hhResumeId?: Prisma.SortOrderInput | Prisma.SortOrder
+  hhResumeUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   visibility?: Prisma.SortOrder
   searchStatus?: Prisma.SortOrder
@@ -388,6 +415,7 @@ export type ResumeOrderByWithRelationInput = {
 
 export type ResumeWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  userId_hhResumeId?: Prisma.ResumeUserIdHhResumeIdCompoundUniqueInput
   AND?: Prisma.ResumeWhereInput | Prisma.ResumeWhereInput[]
   OR?: Prisma.ResumeWhereInput[]
   NOT?: Prisma.ResumeWhereInput | Prisma.ResumeWhereInput[]
@@ -395,6 +423,9 @@ export type ResumeWhereUniqueInput = Prisma.AtLeast<{
   title?: Prisma.StringFilter<"Resume"> | string
   about?: Prisma.StringNullableFilter<"Resume"> | string | null
   city?: Prisma.StringNullableFilter<"Resume"> | string | null
+  source?: Prisma.StringFilter<"Resume"> | string
+  hhResumeId?: Prisma.StringNullableFilter<"Resume"> | string | null
+  hhResumeUrl?: Prisma.StringNullableFilter<"Resume"> | string | null
   status?: Prisma.EnumResumeStatusFilter<"Resume"> | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFilter<"Resume"> | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFilter<"Resume"> | $Enums.SearchStatus
@@ -417,7 +448,7 @@ export type ResumeWhereUniqueInput = Prisma.AtLeast<{
   certificates?: Prisma.CertificateListRelationFilter
   skills?: Prisma.ResumeSkillListRelationFilter
   professionalRoles?: Prisma.ResumeProfessionalRoleListRelationFilter
-}, "id">
+}, "id" | "userId_hhResumeId">
 
 export type ResumeOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -425,6 +456,9 @@ export type ResumeOrderByWithAggregationInput = {
   title?: Prisma.SortOrder
   about?: Prisma.SortOrderInput | Prisma.SortOrder
   city?: Prisma.SortOrderInput | Prisma.SortOrder
+  source?: Prisma.SortOrder
+  hhResumeId?: Prisma.SortOrderInput | Prisma.SortOrder
+  hhResumeUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   visibility?: Prisma.SortOrder
   searchStatus?: Prisma.SortOrder
@@ -457,6 +491,9 @@ export type ResumeScalarWhereWithAggregatesInput = {
   title?: Prisma.StringWithAggregatesFilter<"Resume"> | string
   about?: Prisma.StringNullableWithAggregatesFilter<"Resume"> | string | null
   city?: Prisma.StringNullableWithAggregatesFilter<"Resume"> | string | null
+  source?: Prisma.StringWithAggregatesFilter<"Resume"> | string
+  hhResumeId?: Prisma.StringNullableWithAggregatesFilter<"Resume"> | string | null
+  hhResumeUrl?: Prisma.StringNullableWithAggregatesFilter<"Resume"> | string | null
   status?: Prisma.EnumResumeStatusWithAggregatesFilter<"Resume"> | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityWithAggregatesFilter<"Resume"> | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusWithAggregatesFilter<"Resume"> | $Enums.SearchStatus
@@ -480,6 +517,9 @@ export type ResumeCreateInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -510,6 +550,9 @@ export type ResumeUncheckedCreateInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -538,6 +581,9 @@ export type ResumeUpdateInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -568,6 +614,9 @@ export type ResumeUncheckedUpdateInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -597,6 +646,9 @@ export type ResumeCreateManyInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -620,6 +672,9 @@ export type ResumeUpdateManyMutationInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -644,6 +699,9 @@ export type ResumeUncheckedUpdateManyInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -696,12 +754,20 @@ export type EnumWorkFormatNullableListFilter<$PrismaModel = never> = {
   isEmpty?: boolean
 }
 
+export type ResumeUserIdHhResumeIdCompoundUniqueInput = {
+  userId: string
+  hhResumeId: string
+}
+
 export type ResumeCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   title?: Prisma.SortOrder
   about?: Prisma.SortOrder
   city?: Prisma.SortOrder
+  source?: Prisma.SortOrder
+  hhResumeId?: Prisma.SortOrder
+  hhResumeUrl?: Prisma.SortOrder
   status?: Prisma.SortOrder
   visibility?: Prisma.SortOrder
   searchStatus?: Prisma.SortOrder
@@ -734,6 +800,9 @@ export type ResumeMaxOrderByAggregateInput = {
   title?: Prisma.SortOrder
   about?: Prisma.SortOrder
   city?: Prisma.SortOrder
+  source?: Prisma.SortOrder
+  hhResumeId?: Prisma.SortOrder
+  hhResumeUrl?: Prisma.SortOrder
   status?: Prisma.SortOrder
   visibility?: Prisma.SortOrder
   searchStatus?: Prisma.SortOrder
@@ -755,6 +824,9 @@ export type ResumeMinOrderByAggregateInput = {
   title?: Prisma.SortOrder
   about?: Prisma.SortOrder
   city?: Prisma.SortOrder
+  source?: Prisma.SortOrder
+  hhResumeId?: Prisma.SortOrder
+  hhResumeUrl?: Prisma.SortOrder
   status?: Prisma.SortOrder
   visibility?: Prisma.SortOrder
   searchStatus?: Prisma.SortOrder
@@ -943,6 +1015,9 @@ export type ResumeCreateWithoutUserInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -971,6 +1046,9 @@ export type ResumeUncheckedCreateWithoutUserInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1029,6 +1107,9 @@ export type ResumeScalarWhereInput = {
   title?: Prisma.StringFilter<"Resume"> | string
   about?: Prisma.StringNullableFilter<"Resume"> | string | null
   city?: Prisma.StringNullableFilter<"Resume"> | string | null
+  source?: Prisma.StringFilter<"Resume"> | string
+  hhResumeId?: Prisma.StringNullableFilter<"Resume"> | string | null
+  hhResumeUrl?: Prisma.StringNullableFilter<"Resume"> | string | null
   status?: Prisma.EnumResumeStatusFilter<"Resume"> | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFilter<"Resume"> | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFilter<"Resume"> | $Enums.SearchStatus
@@ -1052,6 +1133,9 @@ export type ResumeCreateWithoutEducationsInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1081,6 +1165,9 @@ export type ResumeUncheckedCreateWithoutEducationsInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1124,6 +1211,9 @@ export type ResumeUpdateWithoutEducationsInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1153,6 +1243,9 @@ export type ResumeUncheckedUpdateWithoutEducationsInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1180,6 +1273,9 @@ export type ResumeCreateWithoutWorkExperiencesInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1209,6 +1305,9 @@ export type ResumeUncheckedCreateWithoutWorkExperiencesInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1252,6 +1351,9 @@ export type ResumeUpdateWithoutWorkExperiencesInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1281,6 +1383,9 @@ export type ResumeUncheckedUpdateWithoutWorkExperiencesInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1308,6 +1413,9 @@ export type ResumeCreateWithoutCertificatesInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1337,6 +1445,9 @@ export type ResumeUncheckedCreateWithoutCertificatesInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1380,6 +1491,9 @@ export type ResumeUpdateWithoutCertificatesInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1409,6 +1523,9 @@ export type ResumeUncheckedUpdateWithoutCertificatesInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1436,6 +1553,9 @@ export type ResumeCreateWithoutSkillsInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1465,6 +1585,9 @@ export type ResumeUncheckedCreateWithoutSkillsInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1508,6 +1631,9 @@ export type ResumeUpdateWithoutSkillsInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1537,6 +1663,9 @@ export type ResumeUncheckedUpdateWithoutSkillsInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1564,6 +1693,9 @@ export type ResumeCreateWithoutProfessionalRolesInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1593,6 +1725,9 @@ export type ResumeUncheckedCreateWithoutProfessionalRolesInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1636,6 +1771,9 @@ export type ResumeUpdateWithoutProfessionalRolesInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1665,6 +1803,9 @@ export type ResumeUncheckedUpdateWithoutProfessionalRolesInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1692,6 +1833,9 @@ export type ResumeCreateManyUserInput = {
   title: string
   about?: string | null
   city?: string | null
+  source?: string
+  hhResumeId?: string | null
+  hhResumeUrl?: string | null
   status?: $Enums.ResumeStatus
   visibility?: $Enums.ResumeVisibility
   searchStatus?: $Enums.SearchStatus
@@ -1715,6 +1859,9 @@ export type ResumeUpdateWithoutUserInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1743,6 +1890,9 @@ export type ResumeUncheckedUpdateWithoutUserInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1771,6 +1921,9 @@ export type ResumeUncheckedUpdateManyWithoutUserInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hhResumeUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumResumeStatusFieldUpdateOperationsInput | $Enums.ResumeStatus
   visibility?: Prisma.EnumResumeVisibilityFieldUpdateOperationsInput | $Enums.ResumeVisibility
   searchStatus?: Prisma.EnumSearchStatusFieldUpdateOperationsInput | $Enums.SearchStatus
@@ -1862,6 +2015,9 @@ export type ResumeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   title?: boolean
   about?: boolean
   city?: boolean
+  source?: boolean
+  hhResumeId?: boolean
+  hhResumeUrl?: boolean
   status?: boolean
   visibility?: boolean
   searchStatus?: boolean
@@ -1893,6 +2049,9 @@ export type ResumeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   title?: boolean
   about?: boolean
   city?: boolean
+  source?: boolean
+  hhResumeId?: boolean
+  hhResumeUrl?: boolean
   status?: boolean
   visibility?: boolean
   searchStatus?: boolean
@@ -1918,6 +2077,9 @@ export type ResumeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   title?: boolean
   about?: boolean
   city?: boolean
+  source?: boolean
+  hhResumeId?: boolean
+  hhResumeUrl?: boolean
   status?: boolean
   visibility?: boolean
   searchStatus?: boolean
@@ -1943,6 +2105,9 @@ export type ResumeSelectScalar = {
   title?: boolean
   about?: boolean
   city?: boolean
+  source?: boolean
+  hhResumeId?: boolean
+  hhResumeUrl?: boolean
   status?: boolean
   visibility?: boolean
   searchStatus?: boolean
@@ -1961,7 +2126,7 @@ export type ResumeSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ResumeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "title" | "about" | "city" | "status" | "visibility" | "searchStatus" | "businessTripReadiness" | "salaryAmount" | "salaryCurrency" | "totalExperienceMonths" | "employmentTypes" | "workSchedules" | "workFormats" | "viewsCount" | "impressionsCount" | "invitationsCount" | "publishedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["resume"]>
+export type ResumeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "title" | "about" | "city" | "source" | "hhResumeId" | "hhResumeUrl" | "status" | "visibility" | "searchStatus" | "businessTripReadiness" | "salaryAmount" | "salaryCurrency" | "totalExperienceMonths" | "employmentTypes" | "workSchedules" | "workFormats" | "viewsCount" | "impressionsCount" | "invitationsCount" | "publishedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["resume"]>
 export type ResumeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   educations?: boolean | Prisma.Resume$educationsArgs<ExtArgs>
@@ -1994,6 +2159,9 @@ export type $ResumePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     title: string
     about: string | null
     city: string | null
+    source: string
+    hhResumeId: string | null
+    hhResumeUrl: string | null
     status: $Enums.ResumeStatus
     visibility: $Enums.ResumeVisibility
     searchStatus: $Enums.SearchStatus
@@ -2444,6 +2612,9 @@ export interface ResumeFieldRefs {
   readonly title: Prisma.FieldRef<"Resume", 'String'>
   readonly about: Prisma.FieldRef<"Resume", 'String'>
   readonly city: Prisma.FieldRef<"Resume", 'String'>
+  readonly source: Prisma.FieldRef<"Resume", 'String'>
+  readonly hhResumeId: Prisma.FieldRef<"Resume", 'String'>
+  readonly hhResumeUrl: Prisma.FieldRef<"Resume", 'String'>
   readonly status: Prisma.FieldRef<"Resume", 'ResumeStatus'>
   readonly visibility: Prisma.FieldRef<"Resume", 'ResumeVisibility'>
   readonly searchStatus: Prisma.FieldRef<"Resume", 'SearchStatus'>

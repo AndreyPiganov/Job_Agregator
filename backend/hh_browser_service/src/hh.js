@@ -2,8 +2,8 @@ import { chromium } from 'playwright';
 
 export const hhOrigin = 'https://hh.ru';
 export const resumeIdPattern = /^[a-z0-9_-]{8,100}$/i;
-const hhDomain = /^(?:[a-z0-9-]+\.)?hh\.ru$/i;
-const resumesPath = '/applicant/resumes';
+export const hhDomain = /^(?:[a-z0-9-]+\.)?hh\.ru$/i;
+export const resumesPath = '/applicant/resumes';
 const resumeLinks = 'a[href^="/resume/"], a[href^="https://hh.ru/resume/"]';
 
 export function sanitizeStorage(value) {

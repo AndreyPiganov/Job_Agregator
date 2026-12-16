@@ -33,9 +33,9 @@ function clearTokens(res: NextResponse) {
   res.cookies.set(refresh, '', { ...cookieOptions(), maxAge: 0 });
 }
 
-function gateway(path: string, method: string, body?: string, token?: string, enrollmentToken?: string) {
+function gateway(path: string, method: string, body?: string, token?: string, enrollmentToken?: string, timeout = 10_000) {
   return fetch(new URL(`/api/v1/${path}`, process.env.GATEWAY_URL ?? 'http://localhost:3000'), {
-    method, body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000),
+    method, body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeout),
     headers: {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(enrollmentToken ? { 'x-enrollment-token': enrollmentToken } : {}),
@@ -72,6 +72,7 @@ function target(path: string, method: string) {
   if (/^applications\/(settings|notifications|resume)$/.test(path) && method === 'PUT') return 'users/me/' + path;
   if (path === 'applications/vacancies' && method === 'POST') return 'users/me/' + path;
   if (/^applications\/connections\/(hh|telegram)$/.test(path) && ['POST', 'DELETE'].includes(method)) return 'users/me/' + path;
+  if (/^applications\/hh\/connect\/(start|verify)$/.test(path) && method === 'POST') return 'users/me/' + path;
   if (/^applications\/vacancies\/[a-f0-9-]{36}\/(draft|submit)$/.test(path) && method === 'POST') return 'users/me/' + path;
   if (/^applications\/vacancies\/[a-f0-9-]{36}\/letter$/.test(path) && method === 'PUT') return 'users/me/' + path;
 }
@@ -119,15 +120,16 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
 
     const upstreamPath = target(path, method);
     if (!upstreamPath) return json({ message: 'Маршрут не найден' }, 404);
+    const timeout = path.startsWith('applications/hh/connect/') ? 100_000 : 10_000;
     const token = req.cookies.get(access)?.value;
     let tokens: Tokens | undefined;
-    let upstream = token ? await gateway(upstreamPath, method, data, token) : undefined;
+    let upstream = token ? await gateway(upstreamPath, method, data, token, undefined, timeout) : undefined;
     if ((!upstream || upstream.status === 401) && refreshToken) {
       const rotated = await gateway('auth/refresh', 'POST', JSON.stringify({ refresh_token: refreshToken }));
       if (rotated.ok) {
         const session = await rotated.json() as { tokens: Tokens };
         tokens = session.tokens;
-        upstream = await gateway(upstreamPath, method, data, tokens.access_token);
+        upstream = await gateway(upstreamPath, method, data, tokens.access_token, undefined, timeout);
       } else if (rotated.status >= 500) {
         return json({ message: 'Сервис авторизации временно недоступен' }, 502);
       }

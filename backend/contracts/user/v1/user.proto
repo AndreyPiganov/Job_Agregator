@@ -30,7 +30,7 @@ service ResumeService {
   rpc GetResume(GetResumeRequest) returns (GetResumeResponse);
   rpc ListResumes(ListResumesRequest) returns (ListResumesResponse);
   rpc UpdateResume(UpdateResumeRequest) returns (UpdateResumeResponse);
-  rpc UpdateResumeText(UpdateResumeTextRequest) returns (UpdateResumeResponse);
+  rpc UpdateResumeText(UpdateResumeTextRequest) returns (UpdateResumeTextResponse);
   rpc SetResumeStatus(SetResumeStatusRequest) returns (SetResumeStatusResponse);
   rpc DeleteResume(DeleteResumeRequest) returns (DeleteResumeResponse);
 }
@@ -453,6 +453,10 @@ message GetResumeResponse {
 }
 
 message UpdateResumeResponse {
+  Resume resume = 1;
+}
+
+message UpdateResumeTextResponse {
   Resume resume = 1;
 }
 

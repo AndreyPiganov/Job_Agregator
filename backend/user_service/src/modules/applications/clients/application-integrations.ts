@@ -8,6 +8,16 @@ type BrowserResult = {
   pause?: boolean;
 };
 
+/** Карточка резюме, распарсенная hh_browser_service со страницы профиля HH. */
+type HhResume = {
+  id: string;
+  title: string | null;
+  description: string | null;
+  views: number | null;
+  invitations: number | null;
+  url: string | null;
+};
+
 @Injectable()
 export class ApplicationIntegrations {
   get browserConfigured() {
@@ -69,12 +79,52 @@ export class ApplicationIntegrations {
     return draft as Draft;
   }
 
+  async resumes(storageState: string): Promise<HhResume[]> {
+    const response = await this.browser('resumes', { storage_state: storageState }, 90_000);
+    if (!response.ok) return [];
+    const data = (await response.json()) as { resumes?: unknown };
+    if (!Array.isArray(data.resumes)) return [];
+    return data.resumes.filter((item): item is HhResume => {
+      return Boolean(
+        item &&
+          typeof item === 'object' &&
+          typeof (item as HhResume).id === 'string' &&
+          /^[a-z0-9_-]{8,100}$/i.test((item as HhResume).id),
+      );
+    });
+  }
+
   async verifyHh(storageState: string) {
     const response = await this.browser('verify', { storage_state: storageState }, 24_000);
     if (!response.ok) return [];
     const data = (await response.json()) as { resume_ids?: unknown };
     if (!Array.isArray(data.resume_ids)) return [];
     return data.resume_ids.filter((id): id is string => typeof id === 'string' && /^[a-z0-9_-]{8,100}$/i.test(id));
+  }
+
+  // Привязка может пройти CAPTCHA через vision-модель, а распознавание картинки
+  // занимает заметно больше, чем обычный navigation-поток.
+  async startHhConnection(userId: string, identifier: string): Promise<string> {
+    const response = await this.browser('connect/start', { user_id: userId, identifier }, 240_000);
+    if (!response.ok) throw new Error(`hh_browser_service вернул HTTP ${response.status} при старте привязки.`);
+    const data = (await response.json()) as { connect_id?: string };
+    if (!data.connect_id) throw new Error('hh_browser_service не вернул connect_id.');
+    return data.connect_id;
+  }
+
+  async finishHhConnection(connectId: string, code: string, userId: string): Promise<{ storage_state: string; resume_ids: string[] }> {
+    const response = await this.browser(
+      'connect/verify',
+      { connect_id: connectId, code, user_id: userId },
+      240_000,
+    );
+    if (!response.ok) throw new Error(`hh_browser_service вернул HTTP ${response.status} при верификации привязки.`);
+    const data = (await response.json()) as { storage_state?: string; resume_ids?: string[]; verified?: boolean };
+    if (data.verified !== true || typeof data.storage_state !== 'string' || !data.storage_state ||
+        !Array.isArray(data.resume_ids) || !data.resume_ids.every(id => typeof id === 'string' && /^[a-z0-9_-]{8,100}$/i.test(id))) {
+      throw new Error('Вход в HH не подтверждён.');
+    }
+    return { storage_state: data.storage_state, resume_ids: data.resume_ids };
   }
 
   async deliver(vacancy: ApplicationVacancy, resume: string, storageState: string): Promise<BrowserResult> {
@@ -101,7 +151,11 @@ export class ApplicationIntegrations {
     return { state: 'unknown', reason: 'Исход отправки не подтверждён. Проверь отклик на HH вручную.' };
   }
 
-  private browser(action: 'verify' | 'apply', payload: object, timeout: number) {
+  private browser(
+    action: 'verify' | 'resumes' | 'apply' | 'connect/start' | 'connect/verify',
+    payload: object,
+    timeout: number,
+  ) {
     return fetch(new URL(action, process.env.HH_BROWSER_URL), {
       method: 'POST',
       headers: { authorization: `Bearer ${process.env.HH_BROWSER_TOKEN}`, 'content-type': 'application/json' },

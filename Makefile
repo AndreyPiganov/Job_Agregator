@@ -324,15 +324,16 @@ check: vacancy-check parser-check gateway-check auth-check user-check
 proto-tools:
 	$(MAKE) -C $(VACANCY_DIR) proto-tools
 
+proto-generate: export PATH := $(CURDIR)/.tools/bin:$(PATH)
 proto-generate:
 	buf lint
-	buf generate
+	buf generate backend/contracts
 	buf build --path backend/contracts/vacancy/v1/vacancy.proto --path backend/contracts/auth/v1/auth.proto --path backend/contracts/user/v1/user.proto --path backend/contracts/user/v1/applications.proto -o $(GATEWAY_DIR)/src/generated/contracts.binpb
 	buf build --path backend/contracts/auth/v1/auth.proto --path backend/contracts/user/v1/user.proto -o $(AUTH_DIR)/src/generated/contracts.binpb
 	buf build --path backend/contracts/user/v1/user.proto --path backend/contracts/user/v1/applications.proto -o $(USER_DIR)/src/generated/contracts.binpb
-	cd $(GATEWAY_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"
-	cd $(AUTH_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"
-	cd $(USER_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts"
+	cd $(GATEWAY_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts" "!src/generated/prisma/**"
+	cd $(AUTH_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts" "!src/generated/prisma/**"
+	cd $(USER_DIR) && ./node_modules/.bin/prettier --write "src/generated/**/*.ts" "!src/generated/prisma/**"
 
 sqlc-install:
 	$(MAKE) -C $(VACANCY_DIR) sqlc-install

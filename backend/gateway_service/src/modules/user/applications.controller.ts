@@ -10,6 +10,8 @@ import {
   ApplicationVacancyDto,
   FinishHhConnectionDto,
   TelegramPreferencesDto,
+  StartHhConnectionDto,
+  VerifyHhConnectionDto,
 } from './dto/application.dto';
 import { GatewayApplicationsService } from './services/applications.service';
 
@@ -103,6 +105,28 @@ export class ApplicationsController {
   @ApiOperation({ summary: 'Disconnect the selected integration' })
   async disconnect(@Req() req: Request, @Param() { provider }: ApplicationProviderDto) {
     return (await this.applications.rpc.disconnect({ user_id: req.user.user_id, provider })).connections;
+  }
+
+  @Post('hh/connect/start')
+  @ApiOperation({ summary: 'Start HH account connection: save credentials and open login page' })
+  async startHhConnection(@Req() req: Request, @Body() dto: StartHhConnectionDto) {
+    return this.applications.pairing.startHhConnection({ user_id: req.user.user_id, identifier: dto.identifier });
+  }
+
+  @Post('hh/connect/verify')
+  @ApiOperation({ summary: 'Verify HH connection: enter code and receive storage state' })
+  async verifyHhConnection(@Req() req: Request, @Body() dto: VerifyHhConnectionDto) {
+    return this.applications.pairing.verifyHhConnection({
+      connect_id: dto.connect_id,
+      code: dto.code,
+      user_id: req.user.user_id,
+    });
+  }
+
+  @Post('resync-hh')
+  @ApiOperation({ summary: 'Refetch resumes from hh.ru using the stored browser session' })
+  async resyncHh(@Req() req: Request) {
+    return this.applications.pairing.resyncHh({ user_id: req.user.user_id });
   }
 }
 

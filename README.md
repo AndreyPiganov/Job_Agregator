@@ -394,6 +394,25 @@ GET /api/v1/vacancies?q=Go&search_field=title&city=Moscow&min_salary=100000&sort
 | `PATCH` | `/api/v1/users/me/resumes/:resumeId/status` | изменить статус публикации |
 | `DELETE` | `/api/v1/users/me/resumes/:resumeId` | удалить резюме |
 
+### Applications-маршруты
+
+Все маршруты требуют `Authorization: Bearer <access_token>`.
+
+| Метод | Маршрут | Назначение |
+| --- | --- | --- |
+| `GET` | `/api/v1/users/me/applications` | настройки, вакансии и статус подключений |
+| `PUT` | `/api/v1/users/me/applications/settings` | настройки фильтров и режима |
+| `PUT` | `/api/v1/users/me/applications/notifications` | настройки Telegram-уведомлений |
+| `PUT` | `/api/v1/users/me/applications/resume` | выбрать резюме для анализа |
+| `POST` | `/api/v1/users/me/applications/vacancies` | сохранить вакансию по ссылке HH |
+| `POST` | `/api/v1/users/me/applications/vacancies/:id/draft` | анализ и черновик письма |
+| `PUT` | `/api/v1/users/me/applications/vacancies/:id/letter` | сохранить письмо |
+| `POST` | `/api/v1/users/me/applications/vacancies/:id/submit` | подтвердить отправку |
+| `POST` | `/api/v1/users/me/applications/connections/:provider` | сгенерировать код привязки |
+| `DELETE` | `/api/v1/users/me/applications/connections/:provider` | отключить интеграцию |
+| `POST` | `/api/v1/users/me/applications/hh/connect/start` | начать привязку HH (email/телефон) |
+| `POST` | `/api/v1/users/me/applications/hh/connect/verify` | подтверждение кода из HH |
+
 HTTP DTO используют `snake_case`. Конкретные значения protobuf enum удобнее
 смотреть в Swagger или в `backend/contracts/user/v1/user.proto`.
 
@@ -609,6 +628,49 @@ Worker работает в `user_service`, отдельный n8n для это�
    Неоднозначная форма, CAPTCHA и запрос дополнительной информации переводят
    отклик на проверку. Неизвестный результат после клика блокирует повторную
    отправку. Сопоставьте такую запись с откликами в личном кабинете HH.
+
+#### Автоматическая привязка HH (без CLI)
+
+В панели Next.js привязка HH реализована через два HTTP-маршрута:
+
+```
+POST /api/v1/users/me/applications/hh/connect/start   { identifier: "email или телефон" }
+POST /api/v1/users/me/applications/hh/connect/verify    { connect_id: "...", code: "код из HH" }
+```
+
+1. Пользователь нажимает «Подключить» в разделе «Площадки» → «HeadHunter».
+2. Вводит email или телефон, на который hh.ru пришлёт код подтверждения.
+3. Незавершённая привязка принадлежит пользователю из JWT и живёт в памяти
+   браузерного сервиса до 10 минут. После перезапуска начните привязку заново.
+   Новые записи в credentials.json не создаются. Старые данные в Docker volume
+   и журналах требуют отдельной очистки по правилам хранения данных.
+4. Пользователь вводит код в поле «Код из HH».
+5. Панель вызывает `connect/verify` — `hh_browser_service` открывает страницу
+   входа hh.ru через Playwright, вводит `identifier`, жмёт «Продолжить»,
+   вводит код подтверждения. Если вход успешен — возвращает `storage_state` и
+   `resume_ids`. `user_service` шифрует `storage_state` через `HH_SESSION_KEY`
+   и сохраняет в `ApplicationSettings`.
+6. Панель обновляет workspace — HH показывается как «Подключено», список
+   резюме в «Площадках» → «Правила откликов» обновляется.
+
+Без резюме привязка разрешена только при независимом подтверждении входа.
+До выбора резюме доступен только режим черновиков. Обновляйте user_service и
+hh_browser_service вместе, так как проверка теперь требует владельца и признака verified.
+
+Браузерный процесс скрыт — `headless` Chromium работает внутри контейнера.
+
+CLI-версия (`npm run connect`) остаётся для отладки и ручного восстановления.
+
+#### Селекторы hh.ru в `login.js`
+
+Файл `backend/hh_browser_service/src/login.js` использует следующие CSS-селекторы
+страницы входа hh.ru (проверены на `hh.ru/account/login`):
+
+- `input[data-qa="magritte-phone-input-national-number-input"]` — поле ввода email/телефон;
+- `button[data-qa="submit-button"]` — кнопка «Продолжить»/«Войти»;
+- `input[data-qa="magritte-pincode-input-field"]` — поле ввода кода подтверждения.
+
+Если hh.ru изменит разметку, обновите эти селекторы в `login.js`.
 
 ### Почта и Telegram
 

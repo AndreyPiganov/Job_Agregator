@@ -12,6 +12,10 @@ service ApplicationService {
   rpc CreateConnectionCode (CreateConnectionCodeRequest) returns (CreateConnectionCodeResponse);
   rpc FinishHhConnection (FinishHhConnectionRequest) returns (FinishHhConnectionResponse);
   rpc Disconnect (DisconnectRequest) returns (DisconnectResponse);
+  rpc StartHhConnection (StartHhConnectionRequest) returns (StartHhConnectionResponse);
+  rpc VerifyHhConnection (VerifyHhConnectionRequest) returns (VerifyHhConnectionResponse);
+  // Переподтянуть резюме с hh.ru по уже сохранённой сессии.
+  rpc ResyncHh (ResyncHhRequest) returns (ResyncHhResponse);
 }
 
 message GetWorkspaceRequest {
@@ -95,11 +99,23 @@ message ApplicationConnectionStatus {
   repeated string hh_resume_ids = 4;
 }
 
+// Резюме, подтянутое с hh.ru после привязки аккаунта.
+message HhResume {
+  string id = 1; // хэш/ID резюме на hh.ru
+  string title = 2;
+  string description = 3;
+  uint32 views = 4;
+  uint32 invitations = 5;
+  string url = 6;
+  string source = 7; // "hh" — источник, "manual" — создано в платформе
+}
+
 message ApplicationWorkspace {
   ApplicationSettings settings = 1;
   repeated ApplicationVacancy vacancies = 2;
   ApplicationConnectionStatus connections = 3;
   TelegramNotificationPreferences telegram_preferences = 4;
+  repeated HhResume resumes = 5;
 }
 
 message CreateConnectionCodeRequest {
@@ -121,6 +137,33 @@ message FinishHhConnectionRequest {
 message DisconnectRequest {
   string user_id = 1;
   string provider = 2;
+}
+
+message StartHhConnectionRequest {
+  string user_id = 1;
+  string identifier = 2; // email или телефон для входа на hh.ru
+}
+
+message StartHhConnectionResponse {
+  string connect_id = 1;
+}
+
+message VerifyHhConnectionRequest {
+  string connect_id = 1;
+  string code = 2; // код из email/SMS hh.ru
+  string user_id = 3; // пользователь из JWT в gateway
+}
+
+message VerifyHhConnectionResponse {
+  ApplicationConnectionStatus connections = 1;
+}
+
+message ResyncHhRequest {
+  string user_id = 1;
+}
+
+message ResyncHhResponse {
+  ApplicationConnectionStatus connections = 1;
 }
 
 message GetWorkspaceResponse { ApplicationWorkspace workspace = 1; }

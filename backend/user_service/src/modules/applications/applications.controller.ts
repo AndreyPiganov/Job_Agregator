@@ -10,6 +10,9 @@ import {
   type UpdateSettingsRequest,
   type QueueVacancyRequest,
   type DisconnectRequest,
+  type StartHhConnectionRequest,
+  type VerifyHhConnectionRequest,
+  type ResyncHhRequest,
 } from '../../generated/user/v1/applications';
 import { ApplicationService } from './services/application.service';
 
@@ -44,5 +47,14 @@ export class ApplicationsController {
   }
   async disconnect(data: DisconnectRequest) {
     return { connections: await this.applications.disconnect(data.user_id, data.provider) };
+  }
+  async startHhConnection(data: StartHhConnectionRequest) {
+    return { connect_id: await this.applications.startHhConnection(data.user_id, data.identifier) };
+  }
+  async verifyHhConnection(data: VerifyHhConnectionRequest) {
+    return { connections: await this.applications.verifyHhConnection(data.connect_id, data.code, data.user_id) };
+  }
+  async resyncHh(data: ResyncHhRequest) {
+    return { connections: await this.applications.resyncHh(data.user_id) };
   }
 }

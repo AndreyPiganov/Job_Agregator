@@ -78,6 +78,62 @@ export class ApplicationRepository {
     });
   }
 
+  /**
+   * Сохраняет распарсенное резюме с hh.ru в таблицу resumes.
+   * Ключ — (userId, hhResumeId), чтобы повторный парсинг не дублировал резюме.
+   */
+  async saveHhResume(
+    userId: string,
+    resume: { id: string; title: string | null; description: string | null; views: number | null; invitations: number | null; url: string | null },
+  ) {
+    const row = await this.db.resume.upsert({
+      where: { userId_hhResumeId: { userId, hhResumeId: resume.id } },
+      create: {
+        userId,
+        title: resume.title?.slice(0, 200) || `Резюме HH №${resume.id}`,
+        about: resume.description?.slice(0, 10_000) ?? null,
+        source: 'hh',
+        hhResumeId: resume.id,
+        hhResumeUrl: resume.url,
+        viewsCount: resume.views ?? 0,
+        invitationsCount: resume.invitations ?? 0,
+      },
+      update: {
+        title: resume.title?.slice(0, 200) || `Резюме HH №${resume.id}`,
+        about: resume.description?.slice(0, 10_000) ?? null,
+        hhResumeUrl: resume.url,
+        viewsCount: resume.views ?? 0,
+        invitationsCount: resume.invitations ?? 0,
+      },
+    });
+    return row;
+  }
+
+  /** Список резюме, подтянутых с hh.ru (source = 'hh'). */
+  listHhResumes(userId: string) {
+    return this.db.resume.findMany({
+      where: { userId, source: 'hh' },
+      orderBy: { updatedAt: 'desc' },
+      take: 20,
+      select: { id: true, title: true, about: true, viewsCount: true, invitationsCount: true, hhResumeId: true, hhResumeUrl: true, updatedAt: true },
+    });
+  }
+
+  /**
+   * Синхронизирует hh_resume_ids после парсинга резюме. Сохраняет текущий
+   * выбор резюме для отправки, если оно всё ещё есть в списке; иначе сбрасывает
+   * его, когда выбранное резюме исчезло на hh.ru.
+   */
+  async syncHhResumeIds(userId: string, resumeIds: string[]) {
+    return this.db.applicationSettings.updateMany({
+      where: { userId },
+      data: {
+        hhResumeIds: resumeIds,
+        hhResumeId: resumeIds.length === 1 ? resumeIds[0] : null,
+      },
+    });
+  }
+
   pending(states: string[], take: number) {
     return this.db.applicationVacancy.findMany({
       where: { state: { in: states } },

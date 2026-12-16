@@ -371,6 +371,10 @@ export interface UpdateResumeResponse {
   resume?: Resume | undefined;
 }
 
+export interface UpdateResumeTextResponse {
+  resume?: Resume | undefined;
+}
+
 export interface SetResumeStatusResponse {
   resume?: Resume | undefined;
 }
@@ -531,7 +535,7 @@ export interface ResumeServiceClient {
 
   updateResume(request: UpdateResumeRequest): Observable<UpdateResumeResponse>;
 
-  updateResumeText(request: UpdateResumeTextRequest): Observable<UpdateResumeResponse>;
+  updateResumeText(request: UpdateResumeTextRequest): Observable<UpdateResumeTextResponse>;
 
   setResumeStatus(request: SetResumeStatusRequest): Observable<SetResumeStatusResponse>;
 
@@ -557,7 +561,7 @@ export interface ResumeServiceController {
 
   updateResumeText(
     request: UpdateResumeTextRequest,
-  ): Promise<UpdateResumeResponse> | Observable<UpdateResumeResponse> | UpdateResumeResponse;
+  ): Promise<UpdateResumeTextResponse> | Observable<UpdateResumeTextResponse> | UpdateResumeTextResponse;
 
   setResumeStatus(
     request: SetResumeStatusRequest,

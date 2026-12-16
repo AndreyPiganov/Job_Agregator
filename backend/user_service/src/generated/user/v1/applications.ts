@@ -14,6 +14,10 @@ export interface GetWorkspaceRequest {
   user_id: string;
 }
 
+export interface ResyncHhRequest {
+  user_id: string;
+}
+
 export interface ApplicationSettings {
   tracks: string[];
   minimum_salary_rub: number;
@@ -91,11 +95,25 @@ export interface ApplicationConnectionStatus {
   hh_resume_ids: string[];
 }
 
+/** Резюме, подтянутое с hh.ru после привязки аккаунта. */
+export interface HhResume {
+  /** хэш/ID резюме на hh.ru */
+  id: string;
+  title: string;
+  description: string;
+  views: number;
+  invitations: number;
+  url: string;
+  /** "hh" — источник, "manual" — создано в платформе */
+  source: string;
+}
+
 export interface ApplicationWorkspace {
   settings?: ApplicationSettings | undefined;
   vacancies: ApplicationVacancy[];
   connections?: ApplicationConnectionStatus | undefined;
   telegram_preferences?: TelegramNotificationPreferences | undefined;
+  resumes: HhResume[];
 }
 
 export interface CreateConnectionCodeRequest {
@@ -117,6 +135,32 @@ export interface FinishHhConnectionRequest {
 export interface DisconnectRequest {
   user_id: string;
   provider: string;
+}
+
+export interface StartHhConnectionRequest {
+  user_id: string;
+  /** email или телефон для входа на hh.ru */
+  identifier: string;
+}
+
+export interface StartHhConnectionResponse {
+  connect_id: string;
+}
+
+export interface VerifyHhConnectionRequest {
+  connect_id: string;
+  /** код из email/SMS hh.ru */
+  code: string;
+  /** пользователь из JWT в gateway */
+  user_id: string;
+}
+
+export interface VerifyHhConnectionResponse {
+  connections?: ApplicationConnectionStatus | undefined;
+}
+
+export interface ResyncHhResponse {
+  connections?: ApplicationConnectionStatus | undefined;
 }
 
 export interface GetWorkspaceResponse {
@@ -175,6 +219,12 @@ export interface ApplicationServiceClient {
   finishHhConnection(request: FinishHhConnectionRequest): Observable<FinishHhConnectionResponse>;
 
   disconnect(request: DisconnectRequest): Observable<DisconnectResponse>;
+
+  startHhConnection(request: StartHhConnectionRequest): Observable<StartHhConnectionResponse>;
+
+  verifyHhConnection(request: VerifyHhConnectionRequest): Observable<VerifyHhConnectionResponse>;
+
+  resyncHh(request: ResyncHhRequest): Observable<ResyncHhResponse>;
 }
 
 export interface ApplicationServiceController {
@@ -213,6 +263,16 @@ export interface ApplicationServiceController {
   disconnect(
     request: DisconnectRequest,
   ): Promise<DisconnectResponse> | Observable<DisconnectResponse> | DisconnectResponse;
+
+  startHhConnection(
+    request: StartHhConnectionRequest,
+  ): Promise<StartHhConnectionResponse> | Observable<StartHhConnectionResponse> | StartHhConnectionResponse;
+
+  verifyHhConnection(
+    request: VerifyHhConnectionRequest,
+  ): Promise<VerifyHhConnectionResponse> | Observable<VerifyHhConnectionResponse> | VerifyHhConnectionResponse;
+
+  resyncHh(request: ResyncHhRequest): Promise<ResyncHhResponse> | Observable<ResyncHhResponse> | ResyncHhResponse;
 }
 
 export function ApplicationServiceControllerMethods() {
@@ -227,6 +287,9 @@ export function ApplicationServiceControllerMethods() {
       "createConnectionCode",
       "finishHhConnection",
       "disconnect",
+      "startHhConnection",
+      "verifyHhConnection",
+      "resyncHh",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

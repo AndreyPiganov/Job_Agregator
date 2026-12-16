@@ -177,6 +177,11 @@ model Resume {
   title                 String                 @db.VarChar(200)
   about                 String?                @db.Text
   city                  String?                @db.VarChar(120)
+  // Источник резюме: "manual" (создано в платформе) или "hh" (подтянуто с hh.ru).
+  source                String                 @default("manual")
+  // Хэш/ID резюме на hh.ru для резюме, распарсенных с hh.ru.
+  hhResumeId            String?                @map("hh_resume_id")
+  hhResumeUrl           String?                @map("hh_resume_url") @db.VarChar(512)
   status                ResumeStatus           @default(DRAFT)
   visibility            ResumeVisibility       @default(REGISTERED_EMPLOYERS)
   searchStatus          SearchStatus           @default(ACTIVE_SEARCH) @map("search_status")
@@ -202,9 +207,11 @@ model Resume {
   professionalRoles ResumeProfessionalRole[]
 
   @@index([userId, updatedAt(sort: Desc)])
+  @@index([userId, hhResumeId])
   @@index([status, searchStatus])
   @@index([city])
   @@index([salaryAmount])
+  @@unique([userId, hhResumeId])
   @@map("resumes")
   @@schema("user")
 }

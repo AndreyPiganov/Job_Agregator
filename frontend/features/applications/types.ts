@@ -24,11 +24,22 @@ export type Vacancy = {
   updated_at: string;
 };
 
+export type HhResume = {
+  id: string;
+  title: string;
+  description: string;
+  views: number;
+  invitations: number;
+  url: string;
+  source: string;
+};
+
 export type Workspace = {
   settings: Settings;
   vacancies: Vacancy[];
   connections: { hh_connected: boolean; telegram_connected: boolean; live_enabled: boolean; hh_resume_ids: string[] };
   telegram_preferences?: { disabled_events: string[] };
+  resumes?: HhResume[];
 };
 
 export type WorkspacePanelProps = {
