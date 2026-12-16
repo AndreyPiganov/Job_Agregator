@@ -13,7 +13,7 @@ export class ResumeRepository {
   }
 
   async ownedResumeExists(userId: string, resumeId: string): Promise<boolean> {
-    return (await this.prisma.resume.count({ where: { id: resumeId, userId } })) > 0;
+    return (await this.prisma.resume.count({ where: { id: resumeId, userId, source: 'manual' } })) > 0;
   }
 
   async profileExists(userId: string): Promise<boolean> {
@@ -35,12 +35,12 @@ export class ResumeRepository {
   }
 
   findOwned(userId: string, resumeId: string) {
-    return this.prisma.resume.findFirst({ where: { id: resumeId, userId }, include: resumeInclude });
+    return this.prisma.resume.findFirst({ where: { id: resumeId, userId, source: 'manual' }, include: resumeInclude });
   }
 
   listOwned(userId: string) {
     return this.prisma.resume.findMany({
-      where: { userId },
+      where: { userId, source: 'manual' },
       include: resumeInclude,
       orderBy: { updatedAt: 'desc' },
     });
@@ -73,7 +73,7 @@ export class ResumeRepository {
 
   update(userId: string, resumeId: string, data: ResumeWriteData, totalExperienceMonths: number) {
     return this.prisma.resume.update({
-      where: { id: resumeId, userId },
+      where: { id: resumeId, userId, source: 'manual' },
       data: {
         ...scalarData(data, totalExperienceMonths),
         educations: {
@@ -104,7 +104,7 @@ export class ResumeRepository {
 
   updateText(userId: string, resumeId: string, title: string, about: string | null) {
     return this.prisma.resume.update({
-      where: { id: resumeId, userId },
+      where: { id: resumeId, userId, source: 'manual' },
       data: { title, about },
       include: resumeInclude,
     });
@@ -112,7 +112,7 @@ export class ResumeRepository {
 
   setStatus(userId: string, resumeId: string, status: ResumeStatus) {
     return this.prisma.resume.update({
-      where: { id: resumeId, userId },
+      where: { id: resumeId, userId, source: 'manual' },
       data: {
         status,
         ...(status === 'PUBLISHED' ? { publishedAt: new Date() } : {}),
@@ -122,7 +122,7 @@ export class ResumeRepository {
   }
 
   async delete(userId: string, resumeId: string): Promise<boolean> {
-    const result = await this.prisma.resume.deleteMany({ where: { id: resumeId, userId } });
+    const result = await this.prisma.resume.deleteMany({ where: { id: resumeId, userId, source: 'manual' } });
     return result.count > 0;
   }
 }

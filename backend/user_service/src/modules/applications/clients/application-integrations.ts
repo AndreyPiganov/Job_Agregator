@@ -9,13 +9,14 @@ type BrowserResult = {
 };
 
 /** Карточка резюме, распарсенная hh_browser_service со страницы профиля HH. */
-type HhResume = {
+export type HhResume = {
+  hasDetails: boolean;
   id: string;
   title: string | null;
   description: string | null;
   views: number | null;
   invitations: number | null;
-  url: string | null;
+  url: string;
 };
 
 @Injectable()
@@ -80,18 +81,32 @@ export class ApplicationIntegrations {
   }
 
   async resumes(storageState: string): Promise<HhResume[]> {
-    const response = await this.browser('resumes', { storage_state: storageState }, 90_000);
-    if (!response.ok) return [];
-    const data = (await response.json()) as { resumes?: unknown };
-    if (!Array.isArray(data.resumes)) return [];
-    return data.resumes.filter((item): item is HhResume => {
-      return Boolean(
-        item &&
-          typeof item === 'object' &&
-          typeof (item as HhResume).id === 'string' &&
-          /^[a-z0-9_-]{8,100}$/i.test((item as HhResume).id),
-      );
-    });
+    const response = await this.browser('resumes', { storage_state: storageState }, 45_000);
+    if (!response.ok) throw new Error('HH resume list unavailable');
+    const data = (await response.json()) as { complete?: boolean; resumes?: unknown };
+    if (data.complete !== true || !Array.isArray(data.resumes)) throw new Error('Incomplete HH resume list');
+
+    const unique = new Map<string, HhResume>();
+    const validCount = (value: unknown) =>
+      value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 2_147_483_647);
+    for (const row of data.resumes) {
+      if (!row || typeof row.id !== 'string' || !/^[a-z0-9_-]{8,100}$/i.test(row.id) ||
+          (row.title !== null && typeof row.title !== 'string') ||
+          (row.description !== null && typeof row.description !== 'string') ||
+          !validCount(row.views) || !validCount(row.invitations)) {
+        throw new Error('Invalid HH resume');
+      }
+      unique.set(row.id, {
+        id: row.id,
+        url: 'https://hh.ru/resume/' + row.id,
+        title: row.title?.trim().slice(0, 200) || null,
+        description: row.description?.trim().slice(0, 10_000) || null,
+        hasDetails: row.hasDetails === true,
+        views: row.views,
+        invitations: row.invitations,
+      });
+    }
+    return [...unique.values()];
   }
 
   async verifyHh(storageState: string) {

@@ -14,7 +14,6 @@ import {
   editable,
   hashCode,
   hasResumeExperience,
-  hhResumeUrl,
   hhVacancyUrl,
   modes,
   openSession,
@@ -33,11 +32,10 @@ export class ApplicationService {
   ) {}
 
   async workspace(userId: string) {
-    const [settings, vacancies, hhResumes] = await Promise.all([
-      this.repo.settings(userId),
-      this.repo.list(userId),
-      this.repo.listHhResumes(userId),
-    ]);
+    const [settings, vacancies] = await Promise.all([this.repo.settings(userId), this.repo.list(userId)]);
+    const hhResumes = settings.hhSession && settings.hhResumeIds.length
+      ? await this.repo.listHhResumes(userId, settings.hhResumeIds)
+      : [];
     return {
       settings: toSettings(settings),
       vacancies: vacancies.map(toVacancy),
@@ -260,30 +258,30 @@ export class ApplicationService {
     return this.connections(await this.repo.settings(userId));
   }
 
-  /**
-   * Подтягивает резюме с hh.ru и сохраняет в платформу.
-   * При привязке список уже приходит из finishHhConnection, поэтому
-   * повторный парсинг не требуется; resyncHh использует storage_state сессии.
-   */
-  private async syncHhResumes(userId: string, storageState: string) {
-    const resumes = await this.integrations.resumes(storageState).catch(() => []);
-    const ids: string[] = [];
-    for (const resume of resumes) {
-      const hh = hhResumeUrl(resume.url ?? '');
-      await this.repo.saveHhResume(userId, { ...resume, id: hh?.id ?? resume.id });
-      ids.push(hh?.id ?? resume.id);
+  // Import after linking is best effort. A manual refresh must report failures.
+  private async syncHhResumes(userId: string, storageState: string, expectedSession?: string) {
+    try {
+      const session = expectedSession ?? (await this.repo.settings(userId)).hhSession;
+      if (!session || (!expectedSession && openSession(userId, session) !== storageState)) return false;
+      const resumes = await this.integrations.resumes(storageState);
+      return await this.repo.syncHhResumes(userId, session, resumes);
+    } catch {
+      return false;
     }
-    await this.repo.syncHhResumeIds(userId, ids);
   }
 
-  /** Переподтягивает резюме с hh.ru по уже сохранённой сессии (без повторной привязки). */
   async resyncHh(userId: string): Promise<ApplicationConnectionStatus> {
-    const settings = await this.repo.settings(userId);
-    if (!settings.hhSession) {
-      throw AppError.failedPrecondition('Подключи аккаунт hh.ru, чтобы подтянуть резюме.');
+    const { hhSession } = await this.repo.settings(userId);
+    if (!hhSession) throw AppError.failedPrecondition('Сначала подключи аккаунт hh.ru.');
+    let storageState: string;
+    try {
+      storageState = openSession(userId, hhSession);
+    } catch {
+      throw AppError.failedPrecondition('Не удалось открыть сессию HH. Переподключи аккаунт.');
     }
-    const storageState = openSession(userId, settings.hhSession);
-    await this.syncHhResumes(userId, storageState);
+    if (!(await this.syncHhResumes(userId, storageState, hhSession))) {
+      throw AppError.failedPrecondition('Не удалось обновить резюме HH. Предыдущий список сохранён. Проверь вход на HH и повтори.');
+    }
     return this.connections(await this.repo.settings(userId));
   }
 
@@ -319,8 +317,6 @@ function toHhResume(resume: {
   viewsCount: number;
   invitationsCount: number;
   hhResumeId: string | null;
-  hhResumeUrl: string | null;
-  updatedAt: Date;
 }) {
   return {
     id: resume.hhResumeId ?? resume.id,
@@ -328,7 +324,7 @@ function toHhResume(resume: {
     description: resume.about ?? '',
     views: resume.viewsCount,
     invitations: resume.invitationsCount,
-    url: resume.hhResumeUrl ?? '',
+    url: resume.hhResumeId ? 'https://hh.ru/resume/' + resume.hhResumeId : '',
     source: 'hh',
   };
 }

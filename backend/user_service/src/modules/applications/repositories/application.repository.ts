@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { isPrismaKnownRequestError } from '../../../common/database/prisma-error';
 import { PrismaService } from '../../../common/database/prisma.service';
 import type { ApplicationSettings, ApplicationVacancy, Prisma } from '../../../generated/prisma/client';
+import type { HhResume } from '../clients/application-integrations';
 import { dispatchFingerprint, editable, filterReason, moscowDayStart } from '../utils/application-policy';
 
 @Injectable()
@@ -66,7 +67,7 @@ export class ApplicationRepository {
 
   resume(userId: string, id: string, db: Pick<Prisma.TransactionClient, 'resume'> = this.db) {
     return db.resume.findFirst({
-      where: { id, userId },
+      where: { id, userId, source: 'manual' },
       select: {
         id: true,
         title: true,
@@ -78,59 +79,66 @@ export class ApplicationRepository {
     });
   }
 
-  /**
-   * Сохраняет распарсенное резюме с hh.ru в таблицу resumes.
-   * Ключ — (userId, hhResumeId), чтобы повторный парсинг не дублировал резюме.
-   */
-  async saveHhResume(
-    userId: string,
-    resume: { id: string; title: string | null; description: string | null; views: number | null; invitations: number | null; url: string | null },
-  ) {
-    const row = await this.db.resume.upsert({
-      where: { userId_hhResumeId: { userId, hhResumeId: resume.id } },
-      create: {
-        userId,
-        title: resume.title?.slice(0, 200) || `Резюме HH №${resume.id}`,
-        about: resume.description?.slice(0, 10_000) ?? null,
-        source: 'hh',
-        hhResumeId: resume.id,
-        hhResumeUrl: resume.url,
-        viewsCount: resume.views ?? 0,
-        invitationsCount: resume.invitations ?? 0,
-      },
-      update: {
-        title: resume.title?.slice(0, 200) || `Резюме HH №${resume.id}`,
-        about: resume.description?.slice(0, 10_000) ?? null,
-        hhResumeUrl: resume.url,
-        viewsCount: resume.views ?? 0,
-        invitationsCount: resume.invitations ?? 0,
-      },
-    });
-    return row;
-  }
-
-  /** Список резюме, подтянутых с hh.ru (source = 'hh'). */
-  listHhResumes(userId: string) {
+  listHhResumes(userId: string, ids: string[]) {
     return this.db.resume.findMany({
-      where: { userId, source: 'hh' },
-      orderBy: { updatedAt: 'desc' },
-      take: 20,
-      select: { id: true, title: true, about: true, viewsCount: true, invitationsCount: true, hhResumeId: true, hhResumeUrl: true, updatedAt: true },
+      where: { userId, source: 'hh', hhResumeId: { in: ids } },
+      orderBy: [{ title: 'asc' }, { id: 'asc' }],
+      select: { id: true, title: true, about: true, viewsCount: true, invitationsCount: true, hhResumeId: true },
     });
   }
 
-  /**
-   * Синхронизирует hh_resume_ids после парсинга резюме. Сохраняет текущий
-   * выбор резюме для отправки, если оно всё ещё есть в списке; иначе сбрасывает
-   * его, когда выбранное резюме исчезло на hh.ru.
-   */
-  async syncHhResumeIds(userId: string, resumeIds: string[]) {
-    return this.db.applicationSettings.updateMany({
-      where: { userId },
-      data: {
-        hhResumeIds: resumeIds,
-        hhResumeId: resumeIds.length === 1 ? resumeIds[0] : null,
-      },
+  async syncHhResumes(userId: string, session: string, resumes: HhResume[]) {
+    // Network I/O is finished. Lock only for the short atomic DB update.
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT user_id FROM "user".application_settings WHERE user_id = ${userId}::uuid FOR UPDATE`;
+      const current = await tx.applicationSettings.findUnique({ where: { userId } });
+      if (!current || current.hhSession !== session) return false;
+
+      const ids = resumes.map((resume) => resume.id);
+      const existing = await tx.resume.findMany({
+        where: { userId, source: 'hh', hhResumeId: { in: ids }, about: { startsWith: 'Опыт работы\n' } },
+        select: { hhResumeId: true },
+      });
+      const withExperience = new Set(existing.map((record) => record.hhResumeId));
+      for (const resume of resumes) {
+        // A partial response must not replace a previously imported employment history.
+        const replaceText = resume.hasDetails &&
+          (!withExperience.has(resume.id) || resume.description?.startsWith('Опыт работы\n'));
+        const fields = {
+          hhResumeUrl: resume.url,
+          visibility: 'PRIVATE' as const,
+          viewsCount: resume.views ?? undefined,
+          invitationsCount: resume.invitations ?? undefined,
+        };
+        await tx.resume.upsert({
+          where: { userId_hhResumeId: { userId, hhResumeId: resume.id } },
+          create: {
+            ...fields, userId, source: 'hh', hhResumeId: resume.id,
+            title: resume.title ?? 'Резюме HH ' + resume.id,
+            about: resume.description,
+          },
+          update: {
+            ...fields,
+            title: resume.title ?? undefined,
+            about: replaceText ? resume.description ?? undefined : undefined,
+          },
+        });
+      }
+      const removed = Boolean(current.hhResumeId && !ids.includes(current.hhResumeId));
+      await tx.applicationSettings.update({
+        where: { userId },
+        data: {
+          hhResumeIds: ids,
+          ...(removed ? { hhResumeId: null, mode: 'draft' } : {}),
+        },
+      });
+      if (removed) {
+        await tx.applicationVacancy.updateMany({
+          where: { userId, state: { in: ['approved', 'queued'] } },
+          data: { state: 'review', reason: 'Выбранное резюме HH больше недоступно. Проверь отклик.', notifiedAt: null },
+        });
+      }
+      return true;
     });
   }
 

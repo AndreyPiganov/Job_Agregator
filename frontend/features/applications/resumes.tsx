@@ -1,9 +1,10 @@
 'use client';
 
 import { type FormEvent, useEffect, useState } from 'react';
+import { Icon } from './visuals';
 import { api } from './api';
 import { readResume, resumeTextLimit } from './resume-import';
-import type { Resume, Workspace } from './types';
+import type { HhResume, Resume, Workspace } from './types';
 
 type Props = {
   workspace: Workspace;
@@ -14,11 +15,15 @@ type Props = {
 
 const privateVisibility = 3;
 
+function hasExperience(resume: HhResume) {
+  return /^Опыт работы\r?\n\S/.test(resume.description);
+}
+
 export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
   const [resumes, setResumes] = useState<Resume[]>();
   const [loadError, setLoadError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [editor, setEditor] = useState<{ resume?: Resume; importing?: boolean }>();
+  const [editor, setEditor] = useState<{ resume?: Resume; importing?: boolean; fromHh?: HhResume }>();
   const [notice, setNotice] = useState('');
   const { resume_id: activeId, hh_resume_id: hhId } = workspace.settings;
   const hhCount = workspace.connections.hh_resume_ids.length;
@@ -53,17 +58,17 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
 
   return <div className="narrow stack">
     <div className="actions">
-      <button type="button" disabled={busy} onClick={() => { setNotice(''); setEditor({ importing: true }); }}>Импорт из файла</button>
-      <button className="secondary" type="button" disabled={busy} onClick={() => { setNotice(''); setEditor({}); }}>Создать вручную</button>
+      <button type="button" disabled={busy} onClick={() => { setNotice(''); setEditor({ importing: true }); }}><Icon name="resumes" size={16}/>Импорт из файла</button>
+      <button className="secondary" type="button" disabled={busy} onClick={() => { setNotice(''); setEditor({}); }}><Icon name="plus" size={16}/>Создать вручную</button>
     </div>
     {notice && <p role="status">{notice}</p>}
-    {editor && <ResumeEditor key={editor.resume?.id ?? String(editor.importing)} {...editor}
+    {editor && <ResumeEditor key={editor.resume?.id ?? editor.fromHh?.id ?? String(editor.importing)} {...editor}
       busy={busy} save={save} cancel={() => setEditor(undefined)} />}
     <div className="stack" aria-label="Мои резюме">
       {loadError ? <div className="notice stack">
         <p role="alert">{loadError}</p><button className="secondary" onClick={() => setRefresh((value) => value + 1)}>Повторить</button>
       </div> : !resumes ? <p role="status">Загружаем резюме…</p>
-        : resumes.length === 0 ? <p className="card empty">Импортируй своё резюме или создай его вручную.</p>
+        : resumes.length === 0 ? <p className="card empty">Для анализа вакансий создай резюме вручную, импортируй файл или сохрани копию резюме HH.</p>
           : resumes.map((resume) => <article className="card editor stack resume-card" key={resume.id}>
             <div className="actions spread">
               <h2>{resume.title}</h2>
@@ -81,41 +86,60 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
           </article>)}
     </div>
     <section className="card editor stack">
-      <h2>Резюме на HeadHunter</h2>
-      <p>{workspace.connections.hh_connected
-        ? `В подключённом аккаунте найдено резюме: ${hhCount}. Импортировано на платформу: ${workspace.resumes?.length ?? 0}.`
-        : 'Подключи аккаунт hh.ru в разделе «Площадки», чтобы использовать резюме для отправки откликов.'}</p>
-      {hhId && <p>Для отправки выбрано резюме <code>{hhId}</code>.</p>}
-      <p>Чтобы использовать текст резюме HH для анализа, скачай его на hh.ru и импортируй файл здесь.</p>
-      {workspace.resumes && workspace.resumes.length > 0 && <div className="stack">
-        <p>Резюме, подтянутые с hh.ru:</p>
-        {workspace.resumes.map((resume) => <article className="card stack" key={resume.id}>
-          <div className="actions spread">
-            <h3>{resume.title}</h3>
-            <span className="pill">из hh.ru</span>
-          </div>
-          {resume.description && <p className="preserve">{resume.description}</p>}
-          <div className="actions">
-            {resume.views != null && <span>Просмотры: {resume.views}</span>}
-            {resume.invitations != null && <span>Приглашения: {resume.invitations}</span>}
-            {resume.url && <a href={resume.url} target="_blank" rel="noreferrer">Открыть на hh.ru</a>}
-          </div>
-        </article>)}
-      </div>}
+      <div className="actions spread">
+        <h2>Резюме на HeadHunter</h2>
+        {workspace.connections.hh_connected && <button className="secondary" type="button" disabled={busy}
+          onClick={() => void act(async () => {
+            setNotice('');
+            await api('applications/resync-hh', 'POST');
+            const next = await api<Workspace>('applications');
+            updateWorkspace(next);
+            const cards = next.resumes ?? [];
+            setNotice('Опыт работы сохранён в ' + cards.filter(hasExperience).length + ' из ' + cards.length + ' резюме HH.');
+          })}><Icon name="refresh" size={16}/>Обновить с HH</button>}
+      </div>
+      {!workspace.connections.hh_connected
+        ? <p>Подключи hh.ru в разделе «Площадки», чтобы увидеть свои резюме.</p>
+        : <>
+          {hhCount === 0 && <p>Резюме пока нет. После создания резюме на HH нажми «Обновить с HH».</p>}
+          {hhCount > (workspace.resumes?.length ?? 0) && <p className="notice">Не все карточки загрузились. Повтори обновление с HH.</p>}
+          {workspace.resumes?.map((resume) => <article className="card editor stack resume-card" key={resume.id}>
+            <div className="actions spread">
+              <h3 className="hh-title"><span className="hh-logo">hh</span>{resume.title}</h3>
+              <span className="pill">{resume.id === hhId ? 'Для откликов на HH' : 'hh.ru'}</span>
+            </div>
+            <p className={hasExperience(resume) ? "positive" : ""}>{hasExperience(resume) ? 'Опыт работы сохранён' : 'В сохранённом тексте нет раздела «Опыт работы».'}</p>
+            {resume.description && <details><summary>Посмотреть импортированный текст</summary>
+              <p className="preserve">{resume.description}</p></details>}
+            <div className="actions">
+              <span>Новые просмотры: {resume.views}</span>
+              <span>Приглашения: {resume.invitations}</span>
+            </div>
+            <div className="actions">
+              <button type="button" className="secondary" disabled={busy} onClick={() => {
+                setNotice('');
+                setEditor({ fromHh: resume });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}>Создать копию для анализа</button>
+              {resume.url && <a href={resume.url} target="_blank" rel="noreferrer">Открыть на hh.ru</a>}
+            </div>
+          </article>)}
+        </>}
       <div className="actions"><a href="#platforms">Площадки и правила откликов</a></div>
     </section>
   </div>;
 }
 
-function ResumeEditor({ resume, importing, busy, save, cancel }: {
+function ResumeEditor({ resume, importing, fromHh, busy, save, cancel }: {
   resume?: Resume;
   importing?: boolean;
+  fromHh?: HhResume;
   busy: boolean;
   save: (title: string, text: string, edited?: Resume) => void;
   cancel: () => void;
 }) {
-  const [title, setTitle] = useState(resume?.title ?? '');
-  const [text, setText] = useState(resume?.about ?? '');
+  const [title, setTitle] = useState(resume?.title ?? fromHh?.title ?? '');
+  const [text, setText] = useState(resume?.about ?? (fromHh?.description?.includes('\n') ? fromHh.description : ''));
   const [importedTitle, setImportedTitle] = useState('');
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
@@ -147,7 +171,8 @@ function ResumeEditor({ resume, importing, busy, save, cancel }: {
   }
 
   return <form className="card editor stack" onSubmit={submit}>
-    <h2>{importing ? 'Импорт резюме' : resume ? 'Редактировать резюме' : 'Новое резюме'}</h2>
+    {fromHh && <p className="notice">Проверь опыт и навыки. Если HH вернул только краткое описание, дополни его перед сохранением. Копия останется приватной и не изменится при обновлении с HH.</p>}
+    <h2>{fromHh ? 'Копия резюме с HH' : importing ? 'Импорт резюме' : resume ? 'Редактировать резюме' : 'Новое резюме'}</h2>
     {importing && <label>Файл резюме (PDF, DOCX или TXT, до 5 МБ)
       <input type="file" accept=".pdf,.docx,.txt" disabled={reading || busy}
         onChange={(event) => void importFile(event.target.files?.[0])} />

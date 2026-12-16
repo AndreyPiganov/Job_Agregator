@@ -30,11 +30,13 @@ async function handle(req, res) {
   if (!timingSafeEqual(digest(req.headers.authorization ?? ''), signature))
     return respond(401, { error: 'Unauthorized' });
 
+  // The resume request includes a JSON-encoded browser state inside the JSON body.
+  const maxBodyBytes = req.url === '/resumes' ? 2 * 1024 * 1024 : 320_000;
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 320_000) return respond(413, { error: 'Request too large' });
+    if (size > maxBodyBytes) return respond(413, { error: 'Request too large' });
     chunks.push(chunk);
   }
   let data;
@@ -89,17 +91,21 @@ async function handle(req, res) {
       return respond(200, { resume_ids: ids });
     }
     if (req.url === '/resumes') {
-      const resumes = await inHhBrowser(data.storage_state, (page) => scrapeResumesList(page));
-      return respond(200, { resumes });
+      const resumes = await inHhBrowser(data.storage_state, scrapeResumesList);
+      log('/resumes: imported cards', resumes.length);
+      return respond(200, { resumes, complete: true });
     }
-    // Резюме подтягиваются тем же браузерным проходом, что и вход: привязка
-    // не должна требовать отдельного запроса к /resumes после storage_state.
     if (!/^[1-9]\d{0,14}$/.test(data.vacancy_id) || !resumeIdPattern.test(data.resume_id) ||
       typeof data.cover_letter !== 'string' || !data.cover_letter.trim() || data.cover_letter.length > 3000) {
       return respond(400, { error: 'Invalid application' });
     }
     return respond(200, await inHhBrowser(data.storage_state, (page) => applyOnHh(page, data)));
-  } catch {
+  } catch (error) {
+    if (req.url === '/resumes') {
+      const known = ['HH resume page unavailable', 'HH resume list unavailable', 'Incomplete HH resume list'];
+      const reason = error?.name === 'TimeoutError' ? 'timeout' : known.find((msg) => msg === error?.message);
+      log('/resumes: failed', reason ?? 'browser error');
+    }
     return respond(502, { error: 'Browser operation failed' });
   } finally {
     active--;

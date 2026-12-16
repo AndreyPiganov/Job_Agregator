@@ -36,24 +36,6 @@ export function dispatchFingerprint(resume: AnalysisResume, hhResumeId: string |
   return hashCode(JSON.stringify([resume.id, hhResumeId, resumeFacts(resume)]));
 }
 
-/*
- * Нормализует ссылку на карточку резюме hh.ru в его публичный хэш-identifier.
- * hh отдаёт разные формы ссылок (`/resume/<id>`, `/resume/<id>/edit/...`,
- * `/applicant/resumes/<id>/edit/...`, `/resume/<id>/similar/...`), а карточка
- * на странице профиля может вести на редактор или на саму карточку.
- */
-export function hhResumeUrl(value: string) {
-  try {
-    const url = new URL(value);
-    if (!/^\/resume\/(?:[a-z0-9_-]{8,100})(?:\/.*)?$/i.test(url.pathname)) return undefined;
-    const id = /^\/resume\/([a-z0-9_-]{8,100})/.exec(url.pathname)?.[1];
-    if (!id) return undefined;
-    return { id, url: `https://hh.ru/resume/${id}` };
-  } catch {
-    return undefined;
-  }
-}
-
 export function hhVacancyUrl(value: string) {
   try {
     const url = new URL(value);

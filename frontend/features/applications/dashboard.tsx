@@ -1,6 +1,10 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Brand, Icon, ThemeSwitch } from './visuals';
+import { Landscape } from './landscape';
+import { Overview, Market, Calendar, useMeetings } from './overview';
+import { ExportApplications } from './account-settings';
 import { api, SessionExpired } from './api';
 import { VacancyCatalog, type CatalogVacancy } from './catalog';
 import { ResumesPanel } from './resumes';
@@ -9,11 +13,14 @@ import { AccountSettings } from './account-settings';
 import { ApplicationRules, ConnectionCard } from './settings';
 
 const views = {
+  today: 'Сегодня',
   vacancies: 'Вакансии',
   applications: 'Отклики',
   messages: 'Переписка',
+  interviews: 'Собеседования',
   resumes: 'Резюме',
   platforms: 'Площадки',
+  market: 'Рынок',
   settings: 'Настройки',
 };
 type View = keyof typeof views;
@@ -28,7 +35,10 @@ const applicationGroups: Record<Exclude<keyof typeof applicationTabs, 'all'>, st
 };
 const applicationStates = new Set(Object.values(applicationGroups).flat());
 const descriptions: Record<View, string> = {
-  vacancies: 'Найди вакансии в общей ленте или вернись к уже добавленным.',
+  today: '',
+  market: 'Зарплаты в свежих вакансиях каталога.',
+  interviews: 'Личный календарь встреч. Сохраняется в этом браузере.',
+  vacancies: 'Ищи предложения и сравнивай их с резюме.',
   applications: 'Следи за черновиками, отправкой и тем, что требует твоего внимания.',
   messages: 'Открывай диалоги с работодателями и подключай уведомления о приглашениях.',
   resumes: 'Импортируй опыт и навыки и выбери резюме для оценки вакансий.',
@@ -38,7 +48,7 @@ const descriptions: Record<View, string> = {
 
 export function Dashboard() {
   const [workspace, setWorkspace] = useState<Workspace | null | undefined>();
-  const [view, setView] = useState<View>('vacancies');
+  const [view, setView] = useState<View>('today');
   const [vacancyTab, setVacancyTab] = useState<keyof typeof vacancyTabs>('feed');
   const [applicationTab, setApplicationTab] = useState<keyof typeof applicationTabs>('all');
   const [platformTab, setPlatformTab] = useState<keyof typeof platformTabs>('sources');
@@ -50,6 +60,10 @@ export function Dashboard() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Vacancy>();
   const [catalogVacancy, setCatalogVacancy] = useState<CatalogVacancy>();
+  const [showPassword, setShowPassword] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const calendar = useMeetings(Boolean(workspace));
+  const [calendarDay, setCalendarDay] = useState('');
   const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -68,7 +82,13 @@ export function Dashboard() {
   useEffect(() => {
     function syncView() {
       const section = window.location.hash.slice(1);
-      setView(Object.hasOwn(views, section) ? section as View : 'vacancies');
+      setView(Object.hasOwn(views, section) ? section as View : 'today');
+      setMenu(false);
+      if (section !== 'interviews') setCalendarDay('');
+      if (section !== 'platforms') setPlatformTab('sources');
+      setSearch('');
+      setMinimumScore(0);
+      window.scrollTo(0, 0);
       setAdding(false);
       setEditing(undefined);
       setCatalogVacancy(undefined);
@@ -116,9 +136,18 @@ export function Dashboard() {
 
   if (!workspace) {
     return <main className="entry">
-      <div className="login card">
+      <section className="welcome">
+        <Landscape />
         <Brand />
-        <h1>{registering ? 'Создать аккаунт' : 'Панель откликов'}</h1>
+        <div><h1>Поиск работы<br/>в одном месте</h1>
+          <p>Подбирай вакансии, готовь отклики и планируй собеседования.</p>
+        </div>
+      </section>
+      <section className="login-side">
+        <div className="entry-tools"><ThemeSwitch /></div>
+        <div className="login">
+          <h2>{registering ? 'Создать аккаунт' : 'Вход в кабинет'}</h2>
+          <p>{registering ? 'Укажи данные для входа в JobAggregator.' : 'Используй почту или номер телефона.'}</p>
         {workspace === undefined
           ? <><p role="status">{message || 'Загрузка…'}</p><button className="secondary" onClick={reload}>Обновить</button></>
           : <form key={String(registering)} onSubmit={authenticate} className="stack">
@@ -128,12 +157,14 @@ export function Dashboard() {
             </div>}
             <label>Почта или телефон
               <input name="identifier" autoComplete="username" maxLength={320}
-                placeholder={registering ? 'name@example.com или +79991234567' : undefined} required />
+                placeholder="name@example.com" required />
             </label>
             <label>Пароль
-              <input name="password" type="password" autoComplete={registering ? 'new-password' : 'current-password'}
+              <span className="password"><input name="password" type={showPassword ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'}
                 minLength={registering ? 12 : undefined} maxLength={72}
-                placeholder={registering ? 'Минимум 12 символов' : undefined} required />
+                placeholder={registering ? 'Минимум 12 символов' : 'Введи пароль'} required />
+                <button className="icon-btn" type="button" aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+                  onClick={() => setShowPassword(!showPassword)}><Icon name={showPassword ? 'hide' : 'eye'} /></button></span>
             </label>
             {registering && <details>
               <summary>Есть код приглашения?</summary>
@@ -144,11 +175,12 @@ export function Dashboard() {
               ? (busy ? 'Создаём аккаунт…' : 'Зарегистрироваться')
               : (busy ? 'Вход…' : 'Войти')}</button>
             <button className="secondary" disabled={busy} type="button" onClick={() => {
-              setRegistering(!registering);
+              setShowPassword(false); setRegistering(!registering);
               setMessage('');
             }}>{registering ? 'Вернуться ко входу' : 'Создать аккаунт'}</button>
           </form>}
-      </div>
+        </div>
+      </section>
     </main>;
   }
 
@@ -192,6 +224,9 @@ export function Dashboard() {
     void act(async () => {
       await api('session/logout', 'POST');
       setWorkspace(null);
+      setShowPassword(false);
+      setMenu(false);
+      window.location.hash = 'today';
       closeForm();
     });
   }
@@ -211,35 +246,61 @@ export function Dashboard() {
   }
 
   return <div className="shell">
-    <aside className="sidebar">
+    <div className="mobile-bar"><button type="button" aria-expanded={menu} className="icon-btn"
+      aria-label="Меню" onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} /></button><Brand /><ThemeSwitch /></div>
+    {menu && <button className="veil" aria-label="Закрыть меню" onClick={() => setMenu(false)} />}
+    <aside className="sidebar" data-open={menu} onKeyDown={(e) => { if (e.key === 'Escape') setMenu(false); }}>
       <Brand />
       <nav aria-label="Разделы панели">
         {(Object.keys(views) as View[]).map((id) =>
-          <a key={id} href={'#' + id}
-            aria-current={view === id ? 'page' : undefined}
-            onClick={() => { setSearch(''); setMinimumScore(0); }}>
-            {views[id]}
-          </a>)}
+          <div key={id}>
+            {id === 'today' && <small>Главное</small>}
+            {id === 'resumes' && <small>Мой поиск</small>}
+            {id === 'settings' && <small>Аккаунт</small>}
+            <a href={'#' + id} aria-current={view === id ? 'page' : undefined}
+              onClick={() => {
+                setMenu(false);
+                setSearch(''); setMinimumScore(0);
+                if (id === 'vacancies') { setVacancyTab('feed'); closeForm(); }
+                if (id === 'applications') setApplicationTab('all');
+                if (id === 'platforms') setPlatformTab('sources');
+              }}>
+              <Icon name={id} size={20} />{views[id]}
+              {id === 'applications' && workspace.vacancies.some((row) => applicationGroups.review.includes(row.state)) &&
+                <b>{workspace.vacancies.filter((row) => applicationGroups.review.includes(row.state)).length}</b>}
+            </a>
+          </div>)}
       </nav>
       <div className="sidebar-footer">
-        <span className="status-dot" data-active={ready} />{ready ? 'Отправка включена' : 'Отправка выключена'}
-        <button className="plain" type="button" onClick={logout}>Выйти</button>
+        <a href="#settings" aria-label="Мой профиль"><Icon name="user" /></a>
+        <span>Мой профиль</span><ThemeSwitch />
+        <button className="icon-btn" type="button" title="Выйти" aria-label="Выйти" onClick={logout}><Icon name="logout" /></button>
       </div>
     </aside>
-    <main>
+    <main className={'page view-' + view}>
       <header className="page-header">
         <div><h1>{views[view]}</h1>
-          <p>{descriptions[view]}</p></div>
+          {view === 'today' ? <p className="date">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</p> : <p>{descriptions[view]}</p>}</div>
         <div className="actions">
-          {(view === 'vacancies' || view === 'applications') &&
+          {view === 'applications' && <ExportApplications workspace={workspace} />}
+          {(view === 'vacancies' || view === 'applications' || view === 'today') &&
             <button className="secondary" type="button" disabled={busy}
-              onClick={() => showCatalog ? setCatalogRefresh((value) => value + 1) : void act(reload)}>Обновить</button>}
+              onClick={() => showCatalog ? setCatalogRefresh((value) => value + 1) : void act(reload)}><Icon name="refresh" size={16}/>Обновить</button>}
           {view === 'vacancies' && <button type="button" onClick={() => adding ? closeForm() : startVacancy()}>
-            {adding ? 'Закрыть форму' : 'Добавить вакансию'}
+            <Icon name={adding ? 'close' : 'plus'} size={17}/>{adding ? 'Закрыть форму' : 'Добавить вакансию'}
           </button>}
         </div>
       </header>
       {message && <p className="notice" role="alert">{message}</p>}
+      {view === 'today' && <Overview workspace={workspace} ready={ready} meetings={calendar.meetings}
+        openDay={setCalendarDay} openGroup={(group) => {
+          if (group === 'saved') setVacancyTab(group);
+          else setApplicationTab(group);
+        }}
+        openRules={() => setPlatformTab('rules')} openVacancies={() => setVacancyTab('feed')}
+        openRow={(row) => { setSelected(row.id); setApplicationTab('all'); setVacancyTab('saved'); }} />}
+      {view === 'interviews' && <Calendar {...calendar} initialDay={calendarDay} />}
+      {view === 'market' && <Market />}
       {view === 'vacancies' && <SectionOptions options={vacancyTabs} active={vacancyTab} label="Виды вакансий"
         change={(tab) => { setVacancyTab(tab); closeForm(); }} />}
       {view === 'applications' && <SectionOptions options={applicationTabs} active={applicationTab} label="Статусы откликов"
@@ -250,20 +311,20 @@ export function Dashboard() {
           : <div className="narrow stack">
             <ConnectionCard {...panel} provider="hh" />
             <section className="card editor stack">
-              <div className="actions spread"><h2>Работа России</h2><span className="pill">Источник ленты</span></div>
-              <p>Если источник включён в парсере, его вакансии появятся в общей ленте. Отклик доступен на сайте площадки.</p>
+              <div className="actions spread"><h2 className="hh-title"><span className="tile"><Icon name="briefcase"/></span>Работа России</h2><span className="pill">Источник ленты</span></div>
+              <p>Вакансии «Работы России» доступны в общей ленте после импорта. Откликнуться можно на сайте площадки.</p>
             </section>
           </div>}
       </>}
       {view === 'messages' && <div className="narrow stack">
         <section className="card editor stack">
-          <h2>Диалоги на hh.ru</h2>
+          <h2 className="hh-title"><span className="hh-logo">hh</span> Диалоги на hh.ru</h2>
           <p>Сообщения и анкеты доступны в личном кабинете HeadHunter. Синхронизация диалогов пока не подключена.</p>
           <div className="actions"><a className="button-link" href="https://hh.ru/applicant/negotiations"
             target="_blank" rel="noreferrer">Открыть переписку на hh.ru</a></div>
         </section>
         <section className="card editor stack">
-          <h2>Приглашения</h2>
+          <h2 className="hh-title"><span className="tg-logo"><Icon name="applications"/></span>Приглашения</h2>
           <p>Приглашения из подключённой почты HH можно получать в Telegram.</p>
           <div className="actions"><a href="#settings">Уведомления в Telegram</a></div>
         </section>
@@ -286,7 +347,12 @@ export function Dashboard() {
             <option value="match">По совпадению</option>
           </select></label>
         </div>
-        <div className="workspace">
+        {!visible.length && !term && !minimumScore && !adding ? <section className="card zero">
+          <Icon name={view === 'applications' ? 'applications' : 'bookmark'} size={32}/>
+          <h2>{view === 'applications' ? 'В этой группе нет откликов' : vacancyTab === 'matched' ? 'Пока нет оценок' : 'Здесь будут твои вакансии'}</h2>
+          <p>{vacancyTab === 'matched' && view === 'vacancies' ? 'Открой сохранённую вакансию и нажми «Проанализировать».' : 'Выбери вакансию в ленте или добавь её по ссылке с HH.'}</p>
+          <a className="button-link" href="#vacancies" onClick={() => setVacancyTab('feed')}>Смотреть вакансии</a>
+        </section> : <div className="workspace">
           <div className="card list" aria-label={views[view]}>
             {visible.length === 0 && <p className="empty">{term || minimumScore
               ? 'Нет результатов с такими фильтрами.'
@@ -302,7 +368,7 @@ export function Dashboard() {
           </div>
           {vacancy && <VacancyDetails key={vacancy.id + vacancy.updated_at} row={vacancy} ready={ready}
             busy={busy} act={act} reload={reload} edit={() => { setCatalogVacancy(undefined); setEditing(vacancy); setAdding(true); }} />}
-        </div>
+        </div>}
       </>}
     </main>
   </div>;
@@ -315,10 +381,6 @@ function SectionOptions<Key extends string>({ options, active, label, change }: 
     {(Object.keys(options) as Key[]).map((key) =>
       <button key={key} type="button" aria-pressed={active === key} onClick={() => change(key)}>{options[key]}</button>)}
   </div>;
-}
-
-function Brand() {
-  return <div className="brand"><span aria-hidden="true">JA</span> Job Aggregator</div>;
 }
 
 function VacancyForm({ vacancy, catalogVacancy, busy, save }: {

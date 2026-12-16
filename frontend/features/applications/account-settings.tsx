@@ -1,6 +1,7 @@
 'use client';
 
 import { type FormEvent, useState } from 'react';
+import { Icon } from './visuals';
 import { api } from './api';
 import { ConnectionCard } from './settings';
 import { stages, type Workspace, type WorkspacePanelProps } from './types';
@@ -20,8 +21,6 @@ export function AccountSettings({ workspace, busy, act, reload, updateWorkspace,
   const [saved, setSaved] = useState(false);
   const [identity, setIdentity] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
-  const [exportStatus, setExportStatus] = useState('');
-  const rows = workspace.vacancies.filter(({ state }) => !['new', 'analyzing'].includes(state));
   const changed = notifications.some(({ id }) => disabled.includes(id) !== disabledEvents.includes(id));
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -45,19 +44,6 @@ export function AccountSettings({ workspace, busy, act, reload, updateWorkspace,
         setCopyStatus('Выдели ID и скопируй его вручную.');
       }
     });
-  }
-
-  function exportRows() {
-    const data = rows.map((row) => [row.title, row.url, stages[row.state] ?? row.state, row.score ?? '', row.updated_at]);
-    const header = ['Вакансия', 'Ссылка', 'Статус', 'Совпадение', 'Обновлено'];
-    const csv = [header, ...data].map((row) => row.map(csvField).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'job-aggregator-applications.csv';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setExportStatus('Файл подготовлен.');
   }
 
   return <div className="narrow stack">
@@ -84,11 +70,7 @@ export function AccountSettings({ workspace, busy, act, reload, updateWorkspace,
     <section className="card editor stack">
       <h2>Интеграции</h2>
       <p>В CSV попадут отклики из последних 100 карточек панели, включая черновики.</p>
-      <div className="actions">
-        <button type="button" className="secondary" onClick={exportRows} disabled={rows.length === 0}>Скачать текущий список</button>
-        {exportStatus && <span role="status">{exportStatus}</span>}
-        {rows.length === 0 && <span className="list-meta">Откликов пока нет</span>}
-      </div>
+      <ExportApplications workspace={workspace} />
     </section>
     <section className="card editor stack">
       <h2>Аккаунт Job Aggregator</h2>
@@ -107,4 +89,27 @@ function csvField(value: string | number) {
   const text = String(value).replace(/[\r\n]+/g, ' ');
   const safe = /^[=+\-@\t\r\n]/.test(text.trimStart()) ? "'" + text : text;
   return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+export function ExportApplications({ workspace }: { workspace: Workspace }) {
+  const [exportStatus, setExportStatus] = useState('');
+  const rows = workspace.vacancies.filter(({ state }) => !['new', 'analyzing'].includes(state));
+  function exportRows() {
+    const data = rows.map((row) => [row.title, row.url, stages[row.state] ?? row.state, row.score ?? '', row.updated_at]);
+    const header = ['Вакансия', 'Ссылка', 'Статус', 'Совпадение', 'Обновлено'];
+    const csv = [header, ...data].map((row) => row.map(csvField).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'job-aggregator-applications.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setExportStatus('Файл подготовлен.');
+  }
+
+  return <div className="actions">
+    <button type="button" className="secondary" onClick={exportRows} disabled={!rows.length} title="Все отклики из рабочего списка">
+      <Icon name="download" size={16}/>Выгрузить CSV</button>
+    {exportStatus && <span role="status">{exportStatus}</span>}
+  </div>;
 }

@@ -21,7 +21,7 @@ export function ApplicationRules({ workspace, busy, act, reload }: WorkspacePane
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [resumeLoadError, setResumeLoadError] = useState('');
   const [saved, setSaved] = useState(false);
-  const liveReady = connections.live_enabled && connections.hh_connected;
+  const liveReady = connections.live_enabled && connections.hh_connected && connections.hh_resume_ids.length > 0;
 
   useEffect(() => {
     let active = true;
@@ -64,7 +64,7 @@ export function ApplicationRules({ workspace, busy, act, reload }: WorkspacePane
       <label className="checkbox"><input type="checkbox" name="remote" defaultChecked={settings.remote_only} />Только удалённо</label>
       <div className="fields">
         <label>Откликов в день<input type="number" min={1} max={20} name="limit" defaultValue={settings.daily_limit} required /></label>
-        <label>Режим<select name="mode" defaultValue={settings.mode}>
+        <label>Режим<select name="mode" key={settings.mode} defaultValue={settings.mode}>
           <option value="draft">Черновики без отправки</option>
           <option value="manual" disabled={!liveReady}>Отправка по подтверждению</option>
           <option value="auto" disabled={!liveReady}>Автоотклики</option>
@@ -81,7 +81,7 @@ export function ApplicationRules({ workspace, busy, act, reload }: WorkspacePane
       <label>Резюме для отправки на HH<select name="hh-resume" key={settings.hh_resume_id + connections.hh_resume_ids.join(',')}
         defaultValue={settings.hh_resume_id}>
         <option value="">Не выбрано</option>
-        {connections.hh_resume_ids.map((id) => <option key={id} value={id}>{id}</option>)}
+        {connections.hh_resume_ids.map((id) => <option key={id} value={id}>{workspace.resumes?.find((item) => item.id === id)?.title || id}</option>)}
       </select></label>
       <div className="actions">
         <button disabled={busy}>Сохранить настройки</button>
@@ -190,13 +190,16 @@ export function ConnectionCard({ workspace, busy, act, reload, provider, childre
     {!telegram && connected && (
       <p>
         Резюме в подключённом аккаунте: {connections.hh_resume_ids.length}.
-        {(workspace.resumes?.length ?? 0) > 0 && <> Импортировано на платформу: {workspace.resumes.length}.</>}
+        {(workspace.resumes?.length ?? 0) > 0 && <> Сохранено карточек HH: {workspace.resumes?.length}.</>}
       </p>
     )}
     {!telegram && connected && <button className="secondary" type="button" disabled={busy} onClick={() => void act(async () => {
+      setConnectionMessage('');
       await api('applications/resync-hh', 'POST');
       await reload();
-    })}>Подтянуть резюме заново</button>}
+      setConnectionMessage('Список резюме HH обновлён.');
+    })}>Обновить резюме с HH</button>}
+    {!telegram && connected && connectionMessage && <p role="status">{connectionMessage}</p>}
     {!telegram && hhState.step === 'idle' && !connected && <button className="secondary" type="button" disabled={busy} onClick={() => setHhState({ step: 'form' })}>
       Подключить
     </button>}

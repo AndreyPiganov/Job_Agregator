@@ -70,6 +70,7 @@ function target(path: string, method: string) {
   if (/^resumes\/[a-f0-9-]{36}$/i.test(path) && ['GET', 'PUT'].includes(method)) return 'users/me/' + path;
   if (/^resumes\/[a-f0-9-]{36}\/text$/i.test(path) && method === 'PATCH') return 'users/me/' + path;
   if (/^applications\/(settings|notifications|resume)$/.test(path) && method === 'PUT') return 'users/me/' + path;
+  if (path === 'applications/resync-hh' && method === 'POST') return 'users/me/' + path;
   if (path === 'applications/vacancies' && method === 'POST') return 'users/me/' + path;
   if (/^applications\/connections\/(hh|telegram)$/.test(path) && ['POST', 'DELETE'].includes(method)) return 'users/me/' + path;
   if (/^applications\/hh\/connect\/(start|verify)$/.test(path) && method === 'POST') return 'users/me/' + path;
@@ -120,7 +121,8 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
 
     const upstreamPath = target(path, method);
     if (!upstreamPath) return json({ message: 'Маршрут не найден' }, 404);
-    const timeout = path.startsWith('applications/hh/connect/') ? 100_000 : 10_000;
+    const timeout = path === 'applications/resync-hh' ? 55_000 :
+      path.startsWith('applications/hh/connect/') ? 100_000 : 10_000;
     const token = req.cookies.get(access)?.value;
     let tokens: Tokens | undefined;
     let upstream = token ? await gateway(upstreamPath, method, data, token, undefined, timeout) : undefined;
@@ -155,10 +157,31 @@ async function listCatalog(input: URLSearchParams) {
   }
 
   const params = new URLSearchParams({ page: String(page), items_per_page: '24', sort: 'date_desc' });
+  const sort = input.get('sort') || 'date_desc';
+  const period = input.get('period');
+  const city = input.get('city')?.trim();
+  const fields = input.getAll('search_field');
+  const minimum = input.get('min_salary');
+  const maximum = input.get('max_salary');
+  const currency = input.get('currency') || 'RUB';
+  if (!['date_desc', 'date_asc', 'salary_desc', 'salary_asc'].includes(sort) ||
+    (period && !['day', '3_days', 'week'].includes(period)) ||
+    (city && (city.length > 200 || city.split(',').length > 20)) ||
+    fields.length > 3 || fields.some((field) => !['title', 'company_name', 'description'].includes(field)) ||
+    [minimum, maximum].some((value) => value && !/^[0-9]{1,9}$/.test(value)) ||
+    (minimum && maximum && Number(minimum) > Number(maximum)) ||
+    !['RUB', 'USD', 'EUR', 'KZT', 'BYN'].includes(currency)) {
+    return json({ message: 'Проверь параметры поиска и границы зарплаты.' }, 400);
+  }
+  params.set('sort', sort);
+  if (period) params.set('period', period);
+  if (city) params.set('city', city);
+  if (minimum) params.set('min_salary', minimum);
+  if (maximum) params.set('max_salary', maximum);
+  if (minimum || maximum || sort.startsWith('salary')) params.set('currency', currency);
   if (query) {
     params.set('q', query);
-    params.append('search_field', 'title');
-    params.append('search_field', 'company_name');
+    for (const field of fields.length ? new Set(fields) : ['title', 'company_name']) params.append('search_field', field);
   }
   const result = await gateway('vacancies?' + params, 'GET');
   return json(await result.json(), result.status);
