@@ -22,7 +22,7 @@ test('HH resume import (offline browser fixtures)', async (t) => {
     if (url === listUrl) return typeof list === 'string' ? html(list) : route.fulfill(list);
     if (url === first && details) return html(details);
     if (url.endsWith('/resume/missing-01')) return route.fulfill({ status: 404 });
-    if (url === first) return html('<div data-qa="resume-block-experience">Node.js developer</div>' +
+    if (url === first) return html('<div data-qa="resume-block-experience">Node.js developer<br><div>Развернуть</div></div>' +
       '<span data-qa="skills-element">SQL</span><div data-qa="resume-block-education">University</div>' +
       '<div data-qa="resume-contacts">Private phone</div>');
     if (url.endsWith('/resume/test-id-two')) return route.fulfill({ status: 403 });

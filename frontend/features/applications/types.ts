@@ -24,7 +24,15 @@ export type Vacancy = {
   updated_at: string;
 };
 
+export type ResumeDetails = {
+  companies: { name: string; roles: { position: string; start: string; end?: string; description: string }[] }[];
+  skills: string[];
+  education: string;
+};
+
 export type HhResume = {
+  details?: ResumeDetails;
+  total_experience_months?: number;
   id: string;
   title: string;
   description: string;
@@ -37,7 +45,7 @@ export type HhResume = {
 export type Workspace = {
   settings: Settings;
   vacancies: Vacancy[];
-  connections: { hh_connected: boolean; telegram_connected: boolean; live_enabled: boolean; hh_resume_ids: string[] };
+  connections: { hh_connected: boolean; telegram_connected: boolean; telegram_oidc_available?: boolean; telegram_bot_available?: boolean; live_enabled: boolean; hh_resume_ids: string[] };
   telegram_preferences?: { disabled_events: string[] };
   resumes?: HhResume[];
 };
@@ -48,6 +56,8 @@ export type WorkspacePanelProps = {
 };
 
 export type Resume = {
+  details?: ResumeDetails;
+  total_experience_months?: number;
   id: string;
   title: string;
   about?: string;

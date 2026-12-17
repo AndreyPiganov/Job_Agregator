@@ -33,7 +33,7 @@ describe('ResumeService', () => {
         resumeRecord({
           salaryAmount: 150_000,
           salaryCurrency: 'RUB',
-          totalExperienceMonths: 12,
+          totalExperienceMonths: 13,
         }),
       ),
       update: jest.fn().mockResolvedValue(resumeRecord()),
@@ -70,7 +70,7 @@ describe('ResumeService', () => {
       title: 'Backend developer',
       salary_amount: 150_000,
       salary_currency: 'RUB',
-      total_experience_months: 12,
+      total_experience_months: 13,
     });
     expect(resumes.create).toHaveBeenCalledWith(
       userId,
@@ -81,7 +81,7 @@ describe('ResumeService', () => {
         visibility: 'REGISTERED_EMPLOYERS',
         searchStatus: 'ACTIVE_SEARCH',
       }),
-      12,
+      13,
     );
   });
 
@@ -165,6 +165,10 @@ function resumeRecord(overrides: Partial<ResumeRecord> = {}): ResumeRecord {
     about: null,
     city: null,
     source: 'manual',
+    structured: false,
+    educationText: null,
+    companies: [],
+    tags: [],
     hhResumeId: null,
     hhResumeUrl: null,
     status: 'DRAFT',

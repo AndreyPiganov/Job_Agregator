@@ -148,3 +148,16 @@ export class VerifyHhConnectionDto {
   @Matches(/^\d{4,8}$/)
   code!: string;
 }
+
+export class TelegramLoginDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  code?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^[a-zA-Z0-9_-]{43}$/)
+  state?: string;
+}

@@ -295,6 +295,25 @@ export interface WorkExperience {
   updated_at?: Timestamp | undefined;
 }
 
+/** Private resume data. No IDs of shared profile entities are accepted. */
+export interface ResumePosition {
+  position: string;
+  start: string;
+  end?: string | undefined;
+  description: string;
+}
+
+export interface ResumeCompany {
+  name: string;
+  roles: ResumePosition[];
+}
+
+export interface ResumeDetails {
+  companies: ResumeCompany[];
+  skills: string[];
+  education: string;
+}
+
 export interface ResumeDraft {
   title: string;
   about?: string | undefined;
@@ -312,6 +331,7 @@ export interface ResumeDraft {
   skill_ids: number[];
   professional_role_ids: number[];
   certificates: CertificateInput[];
+  details?: ResumeDetails | undefined;
 }
 
 export interface CertificateInput {
@@ -346,6 +366,7 @@ export interface UpdateResumeTextRequest {
   resume_id: string;
   title: string;
   about: string;
+  details?: ResumeDetails | undefined;
 }
 
 export interface SetResumeStatusRequest {
@@ -410,6 +431,7 @@ export interface Resume {
   published_at?: Timestamp | undefined;
   created_at?: Timestamp | undefined;
   updated_at?: Timestamp | undefined;
+  details?: ResumeDetails | undefined;
 }
 
 export interface Certificate {

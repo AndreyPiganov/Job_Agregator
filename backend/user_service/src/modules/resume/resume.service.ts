@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { UserApplicationError } from '../../common/errors/user-application.error';
-import { CreateResumeRequest, Resume, SetResumeStatusRequest, UpdateResumeRequest, UpdateResumeTextRequest } from '../../generated/user/v1/user';
-import { calculateExperienceMonths } from './utils/resume-experience.calculator';
+import {
+  CreateResumeRequest,
+  Resume,
+  SetResumeStatusRequest,
+  UpdateResumeRequest,
+  UpdateResumeTextRequest,
+} from '../../generated/user/v1/user';
+import { experienceMonths, normalizeDetails } from './utils/resume-details';
 import { ResumeMapper } from './resume.mapper';
 import { ResumeRepository } from './resume.repository';
 import type { ResumeWriteData } from './interfaces/resume.interfaces';
@@ -44,8 +50,24 @@ export class ResumeService {
     return this.mapper.toGrpc(await this.resumes.update(userId, resumeId, data, totalExperienceMonths));
   }
 
-  async updateText({ user_id, resume_id, title, about }: UpdateResumeTextRequest): Promise<Resume> {
+  async updateText({ user_id, resume_id, title, about, details }: UpdateResumeTextRequest): Promise<Resume> {
     if (!title.trim()) throw UserApplicationError.invalidArgument('Добавь название резюме.');
+    const data = details ? normalizeDetails(details) : undefined;
+    if (data) {
+      const current = await this.resumes.findOwned(user_id, resume_id);
+      if (!current) throw UserApplicationError.notFound('resume');
+      const linked = current.workExperiences.map((entry) => entry.workExperience);
+      return this.mapper.toGrpc(
+        await this.resumes.updateText(
+          user_id,
+          resume_id,
+          title.trim(),
+          about.trim() || null,
+          data,
+          experienceMonths(data, linked),
+        ),
+      );
+    }
     return this.mapper.toGrpc(await this.resumes.updateText(user_id, resume_id, title.trim(), about.trim() || null));
   }
 
@@ -81,6 +103,6 @@ export class ResumeService {
         'education, work experience, skill, or professional role reference is invalid or not owned by the user',
       );
     }
-    return calculateExperienceMonths(references.workExperiences);
+    return experienceMonths(data.details, references.workExperiences);
   }
 }

@@ -13,7 +13,6 @@ type Config struct {
 	Sources            []string
 	Query              string
 	HHArea             string
-	TrudvsemRegion     string
 	HHAccessToken      string
 	HHHTMLDelay        time.Duration
 	HHHTMLCooldown     time.Duration
@@ -73,7 +72,7 @@ func Load() (Config, error) {
 	if err != nil || cfg.PageSize < 1 || cfg.PageSize > 100 {
 		return Config{}, fmt.Errorf("PARSER_PAGE_SIZE must be between 1 and 100")
 	}
-	cfg.Query, cfg.HHArea, cfg.TrudvsemRegion = value("PARSER_QUERY", ""), value("HH_AREA", ""), value("TRUDVSEM_REGION", "")
+	cfg.Query, cfg.HHArea = value("PARSER_QUERY", ""), value("HH_AREA", "")
 	cfg.HHAccessToken, cfg.HTTPUserAgent = value("HH_ACCESS_TOKEN", ""), value("PARSER_HTTP_USER_AGENT", "")
 	seen := map[string]bool{}
 	for _, name := range strings.Split(value("PARSER_SOURCES", ""), ",") {
@@ -81,7 +80,7 @@ func Load() (Config, error) {
 		if name == "" || seen[name] {
 			continue
 		}
-		if name != "hh" && name != "hh_html" && name != "trudvsem" {
+		if name != "hh" && name != "hh_html" {
 			return Config{}, fmt.Errorf("unsupported parser source %q", name)
 		}
 		seen[name] = true
@@ -96,10 +95,8 @@ func Load() (Config, error) {
 	if strings.ContainsAny(cfg.HTTPUserAgent+cfg.HHAccessToken, "\r\n") {
 		return Config{}, fmt.Errorf("invalid HTTP header configuration")
 	}
-	for _, field := range []struct{ name, value string }{{"HH_AREA", cfg.HHArea}, {"TRUDVSEM_REGION", cfg.TrudvsemRegion}} {
-		if field.value != "" && strings.IndexFunc(field.value, func(r rune) bool { return r < '0' || r > '9' }) >= 0 {
-			return Config{}, fmt.Errorf("%s must be a numeric region identifier", field.name)
-		}
+	if strings.IndexFunc(cfg.HHArea, func(r rune) bool { return r < '0' || r > '9' }) >= 0 {
+		return Config{}, fmt.Errorf("HH_AREA must be a numeric region identifier")
 	}
 	return cfg, nil
 }

@@ -11,7 +11,6 @@ import (
 	"parser_service/internal/source/hh"
 	"parser_service/internal/source/hhhtml"
 	"parser_service/internal/source/httpjson"
-	"parser_service/internal/source/trudvsem"
 	"parser_service/internal/usecase"
 	"parser_service/internal/usecase/importer"
 
@@ -37,8 +36,6 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 				MaxPages: cfg.MaxPages, MaxVacancies: cfg.HHHTMLMaxVacancies,
 				Timeout: cfg.HTTPTimeout, Delay: max(cfg.HHHTMLDelay, cfg.RequestDelay), Cooldown: cfg.HHHTMLCooldown,
 			}, logger))
-		case "trudvsem":
-			sources = append(sources, trudvsem.New(httpjson.New(cfg.HTTPTimeout, cfg.RequestDelay, cfg.HTTPUserAgent, ""), "https://opendata.trudvsem.ru/api/v1", cfg.Query, cfg.TrudvsemRegion, cfg.MaxPages, cfg.PageSize, logger))
 		}
 	}
 	worker, err := importer.New(sources, vacancy.New(connection, cfg.GRPCTimeout), cfg.BatchSize, cfg.SourceTimeout, logger)

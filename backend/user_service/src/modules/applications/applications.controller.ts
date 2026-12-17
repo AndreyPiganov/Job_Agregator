@@ -3,6 +3,7 @@ import {
   ApplicationServiceControllerMethods,
   type GetWorkspaceRequest,
   type DraftVacancyRequest,
+  type TelegramLoginRequest,
   type CreateConnectionCodeRequest,
   type FinishHhConnectionRequest,
   type ReviewVacancyRequest,
@@ -38,6 +39,9 @@ export class ApplicationsController {
   }
   async queueVacancy(data: QueueVacancyRequest) {
     return { vacancy: await this.applications.review(data.user_id, data.id, data.cover_letter, true) };
+  }
+  async telegramLogin(data: TelegramLoginRequest) {
+    return this.applications.telegramLogin(data.user_id,data.state,data.code);
   }
   async createConnectionCode(data: CreateConnectionCodeRequest) {
     return { code: await this.applications.code(data.user_id, data.provider) };

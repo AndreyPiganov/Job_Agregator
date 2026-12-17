@@ -1,11 +1,11 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { experienceSummary, importedHistory, localHistory, skillNames, splitResume, tenure, type History } from './experience';
+import { experienceSummary, importedHistory, localHistory, skillNames, splitResume, tenure, type History, type ResumePayload, structuredHistory, monthCountLabel } from './experience';
 import { Icon } from './visuals';
 import { api, SessionExpired } from './api';
 import { ResumeEditor, SkillTags } from './resume-editor';
-import type { HhResume, Resume, Workspace } from './types';
+import type { HhResume, Resume, ResumeDetails, Workspace } from './types';
 
 type Props = {
   workspace: Workspace;
@@ -20,6 +20,7 @@ type Panel = { mode: 'view' | 'edit'; entry: Entry } | { mode: 'new' | 'import';
 const privateVisibility = 3;
 
 function hasExperience(resume: HhResume) {
+  if (resume.details) return !!resume.details.companies?.length;
   return /^Опыт работы\r?\n\S/.test(resume.description);
 }
 
@@ -33,7 +34,7 @@ function updatedAt(value: Resume['updated_at']) {
 
 function ResumeCard({ entry, selected, open }: { entry: Entry; selected: boolean; open: () => void }) {
   const local = entry.kind === 'local';
-  const experience = local
+  const experience = entry.item.details ? monthCountLabel(entry.item.total_experience_months ?? 0) : local
     ? experienceSummary(entry.item.about ?? '', entry.item.work_experiences)
     : experienceSummary(entry.item.description ?? '');
   return <button className="card resume-card" type="button" onClick={open} aria-haspopup="dialog">
@@ -80,7 +81,17 @@ function Experience({ history }: { history: History }) {
   </>;
 }
 
-function ResumeText({ text, skills = [] }: { text: string; skills?: string[] }) {
+function ResumeText({ text, skills = [], details }: { text: string; skills?: string[]; details?: ResumeDetails }) {
+  if (details) {
+    const history = structuredHistory(details);
+    const names = [...new Set([...(details.skills ?? []), ...skills])];
+    return <>
+      {history && <Experience history={history}/>}
+      {!!names.length && <><h3>Навыки</h3><SkillTags names={names}/></>}
+      {text && <><h3>О себе</h3><p className="preserve">{text}</p></>}
+      {details.education && <><h3>Образование</h3><p className="preserve">{details.education}</p></>}
+    </>;
+  }
   const chunks = splitResume(text);
   const skillIndex = chunks.findIndex((chunk, i) => i % 2 && chunk === 'Навыки');
   const names = skillNames([...skills, ...chunks.filter((_, i) => i % 2 === 0 && chunks[i-1] === 'Навыки')].join('\n'));
@@ -90,7 +101,7 @@ function ResumeText({ text, skills = [] }: { text: string; skills?: string[] }) 
     if (index === 0) return <p className="preserve" key={index}>{chunk.trim()}</p>;
     if (index % 2 === 0) return null;
     if (chunk === 'Навыки') return index === skillIndex ? <Fragment key={index}>{tags}</Fragment> : null;
-    const body = chunks[index + 1]?.trim();
+    const body = chunks[index + 1]?.trimEnd();
     const history = chunk === 'Опыт работы' && body && importedHistory(body);
     if (history) return <Experience key={index} history={history}/>;
     return <Fragment key={index}>
@@ -105,7 +116,7 @@ function LocalDetails({ item }: { item: Resume }) {
   const meta = [item.city, item.salary_amount && [item.salary_amount.toLocaleString('ru-RU'), item.salary_currency].join(' ')].filter(Boolean);
   return <>
     {!!meta.length && <p>{meta.join(' · ')}</p>}
-    <ResumeText text={item.about ?? ''} skills={item.skills?.map((s) => s.name)}/>
+    <ResumeText details={item.details} text={item.about ?? ''} skills={item.skills?.map((s) => s.name)}/>
     {history ? <Experience history={history}/> : !!item.work_experiences?.length && <><h3>Опыт работы</h3>
       {item.work_experiences.map((job) => <div className="job-entry" key={job.id}>
         <strong>{job.position}</strong>
@@ -117,7 +128,7 @@ function LocalDetails({ item }: { item: Resume }) {
       {item.educations.map((edu) => <p key={edu.id}>{[edu.institution_name, edu.faculty, edu.specialization?.name].filter(Boolean).join(' · ')}</p>)}</>}
     {!!item.certificates?.length && <><h3>Сертификаты</h3>
       {item.certificates.map((cert) => <p key={cert.id}>{[cert.title, cert.issuer].filter(Boolean).join(' · ')}</p>)}</>}
-    {!item.about && !item.work_experiences?.length && <p>Добавь описание опыта для анализа вакансий.</p>}
+    {!item.about && !item.details?.companies?.length && !item.details?.skills?.length && !item.work_experiences?.length && <p>Добавь описание опыта для анализа вакансий.</p>}
   </>;
 }
 
@@ -128,6 +139,7 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
   const [panel, setPanel] = useState<Panel>();
   const [notice, setNotice] = useState('');
   const [dialogError, setDialogError] = useState('');
+  const backdrop = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const { resume_id: activeId, hh_resume_id: hhId } = workspace.settings;
   const hhCount = workspace.connections.hh_resume_ids.length;
@@ -169,12 +181,12 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
     });
   }
 
-  function save(title: string, about: string) {
+  function save(title: string, payload: ResumePayload) {
     run(async () => {
       // Only a local entry can supply the ID for a text update. HH always creates a new copy.
       const saved = local
-        ? await api<Resume>('resumes/' + local.id + '/text', 'PATCH', { title, about })
-        : await api<Resume>('resumes', 'POST', { title, about, visibility: privateVisibility });
+        ? await api<Resume>('resumes/' + local.id + '/text', 'PATCH', { title, ...payload })
+        : await api<Resume>('resumes', 'POST', { title, ...payload, visibility: privateVisibility });
       setResumes((items) => [saved, ...(items ?? []).filter((item) => item.id !== saved.id)]);
       setRefresh((value) => value + 1);
       open({ mode: 'view', entry: { kind: 'local', item: saved } });
@@ -230,6 +242,15 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
       <a className="text-link" href="#platforms">Площадки и правила откликов <Icon name="right" size={16}/></a>
     </section>
     <dialog ref={dialog} className="resume-dialog" aria-labelledby="resume-heading"
+      onPointerDown={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        backdrop.current = event.target === event.currentTarget && event.button === 0 &&
+          (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom);
+      }}
+      onClick={(event) => {
+        if (backdrop.current && event.target === event.currentTarget && !busy && panel?.mode === 'view') open();
+        backdrop.current = false;
+      }}
       onCancel={(event) => { event.preventDefault(); if (!busy) open(); }}>
       {panel && <>
         <header className="actions spread">
@@ -247,7 +268,7 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
                 <span><Icon name="messages" size={16}/>Приглашения · {hh.invitations}</span>
               </div>
               {!hasExperience(hh) && <p className="notice">В сохранённом тексте нет раздела «Опыт работы».</p>}
-              {hh.description && <ResumeText text={hh.description}/>}
+              <ResumeText details={hh.details} text={hh.description ?? ''} />
             </>}
             {local && <LocalDetails item={local}/>}
           </article>
@@ -257,7 +278,7 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
             <div className="actions spread">
               {hh?.url && <a className="text-link" href={hh.url} target="_blank" rel="noreferrer">Открыть на hh.ru <Icon name="open" size={16}/></a>}
               {local && (local.id === activeId ? <span className="pill">Выбрано для анализа</span> :
-                <button className="secondary" disabled={busy || (!local.about?.trim() && !local.work_experiences?.length)}
+                <button className="secondary" disabled={busy || (!local.about?.trim() && !local.details?.companies?.length && !local.details?.skills?.length && !local.work_experiences?.length)}
                   onClick={() => selectResume(local.id)}>Использовать для анализа</button>)}
               <button disabled={busy} onClick={() => open({ mode:'edit', entry: panel.entry })}>
                 {hh ? <><Icon name="plus" size={17}/>Создать копию для анализа</> : 'Редактировать'}

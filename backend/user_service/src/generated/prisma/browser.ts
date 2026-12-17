@@ -78,6 +78,21 @@ export type Education = Prisma.EducationModel
  */
 export type EducationSpecialization = Prisma.EducationSpecializationModel
 /**
+ * Model ResumeCompany
+ * 
+ */
+export type ResumeCompany = Prisma.ResumeCompanyModel
+/**
+ * Model ResumePosition
+ * 
+ */
+export type ResumePosition = Prisma.ResumePositionModel
+/**
+ * Model ResumeTag
+ * 
+ */
+export type ResumeTag = Prisma.ResumeTagModel
+/**
  * Model WorkExperience
  * 
  */

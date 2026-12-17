@@ -409,6 +409,9 @@ export const ModelName = {
   Resume: 'Resume',
   Education: 'Education',
   EducationSpecialization: 'EducationSpecialization',
+  ResumeCompany: 'ResumeCompany',
+  ResumePosition: 'ResumePosition',
+  ResumeTag: 'ResumeTag',
   WorkExperience: 'WorkExperience',
   ResumeEducation: 'ResumeEducation',
   ResumeWorkExperience: 'ResumeWorkExperience',
@@ -436,7 +439,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "applicationSettings" | "applicationVacancy" | "userContact" | "userProfile" | "userLanguage" | "userCitizenship" | "country" | "language" | "resume" | "education" | "educationSpecialization" | "workExperience" | "resumeEducation" | "resumeWorkExperience" | "certificate" | "skill" | "resumeSkill" | "professionalRole" | "resumeProfessionalRole" | "savedVacancySearch" | "savedSearchProfessionalRole" | "favoriteVacancy" | "hiddenVacancy"
+    modelProps: "user" | "applicationSettings" | "applicationVacancy" | "userContact" | "userProfile" | "userLanguage" | "userCitizenship" | "country" | "language" | "resume" | "education" | "educationSpecialization" | "resumeCompany" | "resumePosition" | "resumeTag" | "workExperience" | "resumeEducation" | "resumeWorkExperience" | "certificate" | "skill" | "resumeSkill" | "professionalRole" | "resumeProfessionalRole" | "savedVacancySearch" | "savedSearchProfessionalRole" | "favoriteVacancy" | "hiddenVacancy"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1325,6 +1328,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.EducationSpecializationCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.EducationSpecializationCountAggregateOutputType> | number
+        }
+      }
+    }
+    ResumeCompany: {
+      payload: Prisma.$ResumeCompanyPayload<ExtArgs>
+      fields: Prisma.ResumeCompanyFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ResumeCompanyFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ResumeCompanyFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>
+        }
+        findFirst: {
+          args: Prisma.ResumeCompanyFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ResumeCompanyFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>
+        }
+        findMany: {
+          args: Prisma.ResumeCompanyFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>[]
+        }
+        create: {
+          args: Prisma.ResumeCompanyCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>
+        }
+        createMany: {
+          args: Prisma.ResumeCompanyCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ResumeCompanyCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>[]
+        }
+        delete: {
+          args: Prisma.ResumeCompanyDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>
+        }
+        update: {
+          args: Prisma.ResumeCompanyUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>
+        }
+        deleteMany: {
+          args: Prisma.ResumeCompanyDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ResumeCompanyUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ResumeCompanyUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>[]
+        }
+        upsert: {
+          args: Prisma.ResumeCompanyUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeCompanyPayload>
+        }
+        aggregate: {
+          args: Prisma.ResumeCompanyAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateResumeCompany>
+        }
+        groupBy: {
+          args: Prisma.ResumeCompanyGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResumeCompanyGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ResumeCompanyCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResumeCompanyCountAggregateOutputType> | number
+        }
+      }
+    }
+    ResumePosition: {
+      payload: Prisma.$ResumePositionPayload<ExtArgs>
+      fields: Prisma.ResumePositionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ResumePositionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ResumePositionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>
+        }
+        findFirst: {
+          args: Prisma.ResumePositionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ResumePositionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>
+        }
+        findMany: {
+          args: Prisma.ResumePositionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>[]
+        }
+        create: {
+          args: Prisma.ResumePositionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>
+        }
+        createMany: {
+          args: Prisma.ResumePositionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ResumePositionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>[]
+        }
+        delete: {
+          args: Prisma.ResumePositionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>
+        }
+        update: {
+          args: Prisma.ResumePositionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>
+        }
+        deleteMany: {
+          args: Prisma.ResumePositionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ResumePositionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ResumePositionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>[]
+        }
+        upsert: {
+          args: Prisma.ResumePositionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumePositionPayload>
+        }
+        aggregate: {
+          args: Prisma.ResumePositionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateResumePosition>
+        }
+        groupBy: {
+          args: Prisma.ResumePositionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResumePositionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ResumePositionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResumePositionCountAggregateOutputType> | number
+        }
+      }
+    }
+    ResumeTag: {
+      payload: Prisma.$ResumeTagPayload<ExtArgs>
+      fields: Prisma.ResumeTagFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ResumeTagFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ResumeTagFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>
+        }
+        findFirst: {
+          args: Prisma.ResumeTagFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ResumeTagFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>
+        }
+        findMany: {
+          args: Prisma.ResumeTagFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>[]
+        }
+        create: {
+          args: Prisma.ResumeTagCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>
+        }
+        createMany: {
+          args: Prisma.ResumeTagCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ResumeTagCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>[]
+        }
+        delete: {
+          args: Prisma.ResumeTagDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>
+        }
+        update: {
+          args: Prisma.ResumeTagUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>
+        }
+        deleteMany: {
+          args: Prisma.ResumeTagDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ResumeTagUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ResumeTagUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>[]
+        }
+        upsert: {
+          args: Prisma.ResumeTagUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeTagPayload>
+        }
+        aggregate: {
+          args: Prisma.ResumeTagAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateResumeTag>
+        }
+        groupBy: {
+          args: Prisma.ResumeTagGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResumeTagGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ResumeTagCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResumeTagCountAggregateOutputType> | number
         }
       }
     }
@@ -2378,6 +2603,8 @@ export type LanguageScalarFieldEnum = (typeof LanguageScalarFieldEnum)[keyof typ
 
 
 export const ResumeScalarFieldEnum = {
+  structured: 'structured',
+  educationText: 'educationText',
   id: 'id',
   userId: 'userId',
   title: 'title',
@@ -2430,6 +2657,37 @@ export const EducationSpecializationScalarFieldEnum = {
 } as const
 
 export type EducationSpecializationScalarFieldEnum = (typeof EducationSpecializationScalarFieldEnum)[keyof typeof EducationSpecializationScalarFieldEnum]
+
+
+export const ResumeCompanyScalarFieldEnum = {
+  resumeId: 'resumeId',
+  ordinal: 'ordinal',
+  name: 'name'
+} as const
+
+export type ResumeCompanyScalarFieldEnum = (typeof ResumeCompanyScalarFieldEnum)[keyof typeof ResumeCompanyScalarFieldEnum]
+
+
+export const ResumePositionScalarFieldEnum = {
+  resumeId: 'resumeId',
+  companyIndex: 'companyIndex',
+  ordinal: 'ordinal',
+  position: 'position',
+  startedAt: 'startedAt',
+  endedAt: 'endedAt',
+  description: 'description'
+} as const
+
+export type ResumePositionScalarFieldEnum = (typeof ResumePositionScalarFieldEnum)[keyof typeof ResumePositionScalarFieldEnum]
+
+
+export const ResumeTagScalarFieldEnum = {
+  resumeId: 'resumeId',
+  ordinal: 'ordinal',
+  name: 'name'
+} as const
+
+export type ResumeTagScalarFieldEnum = (typeof ResumeTagScalarFieldEnum)[keyof typeof ResumeTagScalarFieldEnum]
 
 
 export const WorkExperienceScalarFieldEnum = {
@@ -3045,6 +3303,9 @@ export type GlobalOmitConfig = {
   resume?: Prisma.ResumeOmit
   education?: Prisma.EducationOmit
   educationSpecialization?: Prisma.EducationSpecializationOmit
+  resumeCompany?: Prisma.ResumeCompanyOmit
+  resumePosition?: Prisma.ResumePositionOmit
+  resumeTag?: Prisma.ResumeTagOmit
   workExperience?: Prisma.WorkExperienceOmit
   resumeEducation?: Prisma.ResumeEducationOmit
   resumeWorkExperience?: Prisma.ResumeWorkExperienceOmit

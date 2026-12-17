@@ -10,6 +10,7 @@ import {
   ApplicationVacancyDto,
   FinishHhConnectionDto,
   TelegramPreferencesDto,
+  TelegramLoginDto,
   StartHhConnectionDto,
   VerifyHhConnectionDto,
 } from './dto/application.dto';
@@ -44,9 +45,8 @@ export class ApplicationsController {
   @Put('notifications')
   @ApiOperation({ summary: 'Set Telegram notification preferences for the current user' })
   async notifications(@Req() req: Request, @Body() dto: TelegramPreferencesDto) {
-    return (
-      await this.applications.rpc.updateSettings({ user_id: req.user.user_id, telegram_preferences: dto })
-    ).workspace;
+    return (await this.applications.rpc.updateSettings({ user_id: req.user.user_id, telegram_preferences: dto }))
+      .workspace;
   }
 
   @Put('resume')
@@ -93,6 +93,16 @@ export class ApplicationsController {
   async submit(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ApplicationLetterDto) {
     return (await this.applications.rpc.queueVacancy({ user_id: req.user.user_id, id, cover_letter: dto.cover_letter }))
       .vacancy;
+  }
+
+  @Post('telegram/login')
+  @ApiOperation({ summary: 'Start Telegram OIDC or complete it with the returned code and state' })
+  telegramLogin(@Req() req: Request, @Body() dto: TelegramLoginDto) {
+    return this.applications.pairing.telegramLogin({
+      user_id: req.user.user_id,
+      code: dto.code ?? '',
+      state: dto.state ?? '',
+    });
   }
 
   @Post('connections/:provider')

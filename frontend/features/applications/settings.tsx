@@ -181,7 +181,12 @@ export function ConnectionCard({ workspace, busy, act, reload, provider, childre
 
   return <section className="card editor stack">
     <div className="actions spread">
-      <h2>{telegram ? 'Уведомления в Telegram' : 'HeadHunter'}</h2>
+      <h2 className="platform-name">{telegram ? 'Уведомления в Telegram' : <>
+        <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="20" fill="#ff0032"/>
+          <path fill="#fff" d="M7 10h3.5v7.4c1-1.6 2.4-2.3 4.2-2.3 3.2 0 4.6 2 4.6 5.2V29h-3.5v-8c0-1.8-.7-2.9-2.3-2.9-1.9 0-3 1.4-3 3.4V29H7zm14 0h3.5v7.4c1-1.6 2.4-2.3 4.2-2.3 3.2 0 4.6 2 4.6 5.2V29h-3.5v-8c0-1.8-.7-2.9-2.3-2.9-1.9 0-3 1.4-3 3.4V29H21z"/>
+        </svg>HeadHunter
+      </>}</h2>
       <span className="pill">{connected ? 'Подключено' : 'Не подключено'}</span>
     </div>
     <p>{telegram

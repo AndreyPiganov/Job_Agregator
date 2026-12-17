@@ -9,6 +9,7 @@ import { VacancyCatalog, type CatalogVacancy } from './catalog';
 import { ResumesPanel } from './resumes';
 import { formats, stages, type Vacancy, type Workspace } from './types';
 import { AccountSettings } from './account-settings';
+import { OtherPlatforms, telegramCallback } from './platforms';
 import { ApplicationRules, ConnectionCard } from './settings';
 
 const views = {
@@ -93,7 +94,11 @@ export function Dashboard() {
       setCatalogVacancy(undefined);
       setMessage('');
     }
+    const callback = telegramCallback();
     syncView();
+    if (callback) {
+      void callback.then(reload).catch((error:Error) => setMessage(error.message));
+    }
     window.addEventListener('hashchange', syncView);
     return () => window.removeEventListener('hashchange', syncView);
   }, []);
@@ -302,10 +307,7 @@ export function Dashboard() {
         {platformTab === 'rules' ? <div className="narrow"><ApplicationRules {...panel} /></div>
           : <div className="narrow stack">
             <ConnectionCard {...panel} provider="hh" />
-            <section className="card editor stack">
-              <div className="actions spread"><h2 className="hh-title"><span className="tile"><Icon name="briefcase"/></span>Работа России</h2><span className="pill">Источник ленты</span></div>
-              <p>Вакансии «Работы России» доступны в общей ленте после импорта. Откликнуться можно на сайте площадки.</p>
-            </section>
+            <OtherPlatforms {...panel} />
           </div>}
       </>}
       {view === 'messages' && <div className="narrow stack">

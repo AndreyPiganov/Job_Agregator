@@ -30,6 +30,30 @@ async function account() {
 
 const first = await account();
 const second = await account();
+// Two independent editor copies with overlapping months and a private skill list.
+const resumes = '/api/v1/users/me/resumes';
+const role = {position:'Developer',start:'2024-01',end:'2024-09',description:'API'};
+const details = {companies:[{name:'Example', roles:[role,{...role,position:'QA',start:'2024-06',end:'2024-12'}]}],
+  skills:['SQL','REST API'],education:'School'};
+const draft = {title:'Example',about:'Bio',visibility:3,details};
+const copies = [];
+try {
+  for (let i=0;i<2;i++) copies.push(await request(resumes,'POST',201,draft,first));
+  const [copy,other] = copies;
+  assert.equal(copy.total_experience_months,12);
+  const path = resumes + '/' + copy.id + '/text';
+  const edit = {title:'Changed',about:'',details:{companies:[],skills:['Go','go'],education:''}};
+  await request(path,'PATCH',404,edit,second);
+  const changed = await request(path,'PATCH',200,edit,first);
+  assert.deepEqual(changed.details.skills,['Go']);
+  assert.equal(changed.total_experience_months,0);
+  assert.deepEqual(changed.details.companies,[]);
+  const original = await request(resumes + '/' + other.id,'GET',200,undefined,first);
+  assert.deepEqual(original.details,details);
+} finally {
+  for (const copy of copies) await request(resumes + '/' + copy.id,'DELETE',200,undefined,first);
+}
+
 await request(root, 'GET', 401);
 const empty = await request(root, 'GET', 200, undefined, first);
 assert.equal(empty.settings.mode, 'draft');

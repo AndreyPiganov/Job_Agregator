@@ -1,3 +1,4 @@
+import { normalizeDetails, readDetails, experienceMonths } from './utils/resume-details';
 import { Injectable } from '@nestjs/common';
 import { UserApplicationError } from '../../common/errors/user-application.error';
 import { UserEnumMapper } from '../../common/mappers/user-enum.mapper';
@@ -28,6 +29,7 @@ export class ResumeMapper {
 
     return {
       title: canonicalizeText(draft.title),
+      details: draft.details ? normalizeDetails(draft.details) : undefined,
       about: canonicalizeOptionalText(draft.about),
       city: canonicalizeOptionalText(draft.city),
       visibility:
@@ -79,7 +81,13 @@ export class ResumeMapper {
         : undefined,
       salary_amount: resume.salaryAmount ?? undefined,
       salary_currency: resume.salaryCurrency ?? undefined,
-      total_experience_months: resume.totalExperienceMonths,
+      details: readDetails(resume),
+      total_experience_months: resume.structured
+        ? experienceMonths(
+            resume,
+            resume.workExperiences.map((e) => e.workExperience),
+          )
+        : resume.totalExperienceMonths,
       employment_types: resume.employmentTypes.map((value) => this.enums.employmentTypeToGrpc(value)),
       work_schedules: resume.workSchedules.map((value) => this.enums.workScheduleToGrpc(value)),
       work_formats: resume.workFormats.map((value) => this.enums.workFormatToGrpc(value)),

@@ -10,7 +10,7 @@ func clearConfig(t *testing.T) {
 	for _, key := range []string{"HH_HTML_REQUEST_DELAY", "HH_HTML_COOLDOWN", "HH_HTML_MAX_VACANCIES"} {
 		t.Setenv(key, "")
 	}
-	for _, key := range []string{"VACANCY_GRPC_URL", "PARSER_GRPC_TIMEOUT", "PARSER_INTERVAL", "PARSER_SOURCE_TIMEOUT", "PARSER_BATCH_SIZE", "LOG_LEVEL", "PARSER_SOURCES", "PARSER_HTTP_TIMEOUT", "PARSER_REQUEST_DELAY", "PARSER_HTTP_USER_AGENT", "HH_ACCESS_TOKEN", "HH_AREA", "TRUDVSEM_REGION", "PARSER_QUERY", "PARSER_MAX_PAGES", "PARSER_PAGE_SIZE"} {
+	for _, key := range []string{"VACANCY_GRPC_URL", "PARSER_GRPC_TIMEOUT", "PARSER_INTERVAL", "PARSER_SOURCE_TIMEOUT", "PARSER_BATCH_SIZE", "LOG_LEVEL", "PARSER_SOURCES", "PARSER_HTTP_TIMEOUT", "PARSER_REQUEST_DELAY", "PARSER_HTTP_USER_AGENT", "HH_ACCESS_TOKEN", "HH_AREA", "PARSER_QUERY", "PARSER_MAX_PAGES", "PARSER_PAGE_SIZE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -47,9 +47,9 @@ func TestInvalidConfig(t *testing.T) {
 func TestHTMLSourceConfig(t *testing.T) {
 	clearConfig(t)
 	t.Setenv("PARSER_HTTP_USER_AGENT", "JobAggregator/1.0 (contact@example.com)")
-	t.Setenv("PARSER_SOURCES", "hh_html,trudvsem")
+	t.Setenv("PARSER_SOURCES", "hh_html")
 	cfg, err := Load()
-	if err != nil || cfg.HHHTMLDelay != 5*time.Second || cfg.HHHTMLCooldown != time.Hour || cfg.HHHTMLMaxVacancies != 20 || len(cfg.Sources) != 2 {
+	if err != nil || cfg.HHHTMLDelay != 5*time.Second || cfg.HHHTMLCooldown != time.Hour || cfg.HHHTMLMaxVacancies != 20 || len(cfg.Sources) != 1 {
 		t.Fatalf("unexpected HTML config: %+v, %v", cfg, err)
 	}
 	t.Setenv("PARSER_SOURCES", "hh,hh_html")
@@ -60,10 +60,10 @@ func TestHTMLSourceConfig(t *testing.T) {
 
 func TestEnabledSources(t *testing.T) {
 	clearConfig(t)
-	t.Setenv("PARSER_SOURCES", "hh, trudvsem,hh")
+	t.Setenv("PARSER_SOURCES", "hh, hh")
 	t.Setenv("PARSER_HTTP_USER_AGENT", "JobAggregator/1.0 (contact@example.com)")
 	cfg, err := Load()
-	if err != nil || len(cfg.Sources) != 2 || cfg.Sources[1] != "trudvsem" {
+	if err != nil || len(cfg.Sources) != 1 || cfg.Sources[0] != "hh" {
 		t.Fatalf("got %+v, %v", cfg, err)
 	}
 }

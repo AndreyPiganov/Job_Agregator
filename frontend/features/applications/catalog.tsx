@@ -22,7 +22,7 @@ type CatalogPage = {
   page_info: { page: number; items_per_page: number };
 };
 
-const sourceNames: Record<string, string> = { 'hh.ru': 'HeadHunter', 'trudvsem.ru': 'Работа России' };
+const sourceNames: Record<string, string> = { 'hh.ru': 'HeadHunter', 'geekjob.ru': 'GeekJob', 'career.habr.com': 'Хабр Карьера', 't.me': 'Telegram' };
 
 function originalUrl(link: string) {
   try {

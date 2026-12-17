@@ -442,3 +442,14 @@ body:has(.resume-dialog[open]) { overflow:hidden }
   .skill-tags li { font-size:13px }
 }
 @media(max-height:520px) { .resume-edit footer { position:static } }
+
+.platform-name { display:flex; gap:12px; align-items:center }
+.platform-logo,.platform-name .tg-logo { width:38px; height:38px; flex:none; display:grid; place-items:center; border-radius:50%; font-size:17px; font-weight:800; letter-spacing:-.05em }
+.habr-mark { background:#56819b; color:#fff }
+.geek-mark { background:#c9f461; color:#1e2426 }
+.resume-dialog { scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--muted) 32%,transparent) transparent }
+.resume-dialog:hover { scrollbar-color:color-mix(in srgb,var(--muted) 55%,transparent) transparent }
+.resume-dialog::-webkit-scrollbar { width:6px }
+.resume-dialog::-webkit-scrollbar-track { background:transparent; margin-block:18px }
+.resume-dialog::-webkit-scrollbar-thumb { background:var(--line); border-radius:8px }
+.resume-dialog::-webkit-scrollbar-thumb:hover { background:var(--muted) }

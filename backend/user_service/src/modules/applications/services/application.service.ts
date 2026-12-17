@@ -1,3 +1,5 @@
+import { telegramConfig, telegramLogin } from './telegram-login';
+import { experienceMonths, readDetails, type StoredDetails } from '../../resume/utils/resume-details';
 import { Injectable } from '@nestjs/common';
 import { UserApplicationError as AppError } from '../../../common/errors/user-application.error';
 import type { ApplicationSettings as Settings, ApplicationVacancy as Vacancy } from '../../../generated/prisma/client';
@@ -33,9 +35,10 @@ export class ApplicationService {
 
   async workspace(userId: string) {
     const [settings, vacancies] = await Promise.all([this.repo.settings(userId), this.repo.list(userId)]);
-    const hhResumes = settings.hhSession && settings.hhResumeIds.length
-      ? await this.repo.listHhResumes(userId, settings.hhResumeIds)
-      : [];
+    const hhResumes =
+      settings.hhSession && settings.hhResumeIds.length
+        ? await this.repo.listHhResumes(userId, settings.hhResumeIds)
+        : [];
     return {
       settings: toSettings(settings),
       vacancies: vacancies.map(toVacancy),
@@ -156,6 +159,10 @@ export class ApplicationService {
       reason: '',
       notifiedAt: null,
     });
+  }
+
+  telegramLogin(userId:string,state:string,code:string) {
+    return telegramLogin(this.repo,userId,state,code);
   }
 
   async code(userId: string, provider: string) {
@@ -280,7 +287,9 @@ export class ApplicationService {
       throw AppError.failedPrecondition('Не удалось открыть сессию HH. Переподключи аккаунт.');
     }
     if (!(await this.syncHhResumes(userId, storageState, hhSession))) {
-      throw AppError.failedPrecondition('Не удалось обновить резюме HH. Предыдущий список сохранён. Проверь вход на HH и повтори.');
+      throw AppError.failedPrecondition(
+        'Не удалось обновить резюме HH. Предыдущий список сохранён. Проверь вход на HH и повтори.',
+      );
     }
     return this.connections(await this.repo.settings(userId));
   }
@@ -290,6 +299,8 @@ export class ApplicationService {
       hh_connected: Boolean(settings.hhSession),
       hh_resume_ids: settings.hhResumeIds,
       telegram_connected: Boolean(settings.telegramChatId),
+      telegram_oidc_available: Boolean(telegramConfig()),
+      telegram_bot_available: Boolean(process.env.APPLICATION_TELEGRAM_BOT && process.env.APPLICATION_TELEGRAM_TOKEN),
       live_enabled: this.integrations.liveEnabled,
     };
   }
@@ -310,18 +321,22 @@ export class ApplicationService {
   }
 }
 
-function toHhResume(resume: {
-  id: string;
-  title: string | null;
-  about: string | null;
-  viewsCount: number;
-  invitationsCount: number;
-  hhResumeId: string | null;
-}) {
+function toHhResume(
+  resume: StoredDetails & {
+    id: string;
+    title: string | null;
+    about: string | null;
+    viewsCount: number;
+    invitationsCount: number;
+    hhResumeId: string | null;
+  },
+) {
   return {
     id: resume.hhResumeId ?? resume.id,
     title: resume.title ?? '',
     description: resume.about ?? '',
+    details: readDetails(resume),
+    total_experience_months: experienceMonths(resume),
     views: resume.viewsCount,
     invitations: resume.invitationsCount,
     url: resume.hhResumeId ? 'https://hh.ru/resume/' + resume.hhResumeId : '',

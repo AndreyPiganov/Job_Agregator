@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  IsObject,
   ArrayUnique,
   IsArray,
   IsIn,
@@ -29,7 +31,77 @@ import {
 } from '../../../generated/user/v1/user';
 import { DATE_PATTERN } from '../constants/user.constants';
 
+class ResumePositionDto {
+  @ApiProperty({ maxLength: 200 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(200)
+  position!: string;
+
+  @ApiProperty({ example: '2024-01' })
+  @Matches(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
+  start!: string;
+
+  @ApiPropertyOptional({ example: '2025-05', description: 'Omit for an ongoing role' })
+  @IsOptional()
+  @Matches(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
+  end?: string;
+
+  @ApiProperty({ maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  description!: string;
+}
+
+class ResumeCompanyDto {
+  @ApiProperty({ maxLength: 250 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(250)
+  name!: string;
+
+  @ApiProperty({ type: [ResumePositionDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ResumePositionDto)
+  roles!: ResumePositionDto[];
+}
+
+class ResumeDetailsDto {
+  @ApiProperty({ type: [ResumeCompanyDto] })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ResumeCompanyDto)
+  companies!: ResumeCompanyDto[];
+
+  @ApiProperty({ type: [String], example: ['PostgreSQL', 'Go'] })
+  @IsArray()
+  @ArrayMaxSize(300)
+  @IsString({ each: true })
+  @Matches(/\S/, { each: true })
+  @MaxLength(250, { each: true })
+  skills!: string[];
+
+  @ApiProperty({ maxLength: 10000 })
+  @IsString()
+  @MaxLength(10000)
+  education!: string;
+}
+
 export class ResumeTextDto {
+  @ApiPropertyOptional({
+    type: ResumeDetailsDto,
+    description: 'Replace the private work history, skill tags and education of this resume only',
+  })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ResumeDetailsDto)
+  details?: ResumeDetailsDto;
+
   @ApiProperty({ maxLength: 200 })
   @IsString()
   @Matches(/\S/)
@@ -68,6 +140,16 @@ export class CertificateDto implements CertificateInput {
 }
 
 export class ResumeDto implements ResumeDraft {
+  @ApiPropertyOptional({
+    type: ResumeDetailsDto,
+    description: 'Replace the private work history, skill tags and education of this resume only',
+  })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ResumeDetailsDto)
+  details?: ResumeDetailsDto;
+
   @ApiProperty({ example: 'Backend-разработчик', maxLength: 200 })
   @IsString()
   @MinLength(1)

@@ -1,3 +1,4 @@
+import type { DetailsData } from '../utils/resume-details';
 import type { Prisma } from '../../../generated/prisma/client';
 import type {
   BusinessTripReadiness,
@@ -10,6 +11,7 @@ import type {
 import type { resumeInclude } from '../constants/resume.constants';
 
 export interface ResumeWriteData {
+  details?: DetailsData;
   title: string;
   about: string | null;
   city: string | null;

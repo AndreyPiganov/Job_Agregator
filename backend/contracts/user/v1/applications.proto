@@ -2,7 +2,10 @@ syntax = "proto3";
 
 package jobaggregator.user.v1;
 
+import "user/v1/user.proto";
+
 service ApplicationService {
+  rpc TelegramLogin (TelegramLoginRequest) returns (TelegramLoginResponse);
   rpc GetWorkspace (GetWorkspaceRequest) returns (GetWorkspaceResponse);
   rpc UpdateSettings (UpdateSettingsRequest) returns (UpdateSettingsResponse);
   rpc SaveVacancy (SaveVacancyRequest) returns (SaveVacancyResponse);
@@ -97,6 +100,8 @@ message ApplicationConnectionStatus {
   bool telegram_connected = 2;
   bool live_enabled = 3;
   repeated string hh_resume_ids = 4;
+  bool telegram_oidc_available = 5;
+  bool telegram_bot_available = 6;
 }
 
 // Резюме, подтянутое с hh.ru после привязки аккаунта.
@@ -108,6 +113,8 @@ message HhResume {
   uint32 invitations = 5;
   string url = 6;
   string source = 7; // "hh" — источник, "manual" — создано в платформе
+  ResumeDetails details = 8;
+  uint32 total_experience_months = 9;
 }
 
 message ApplicationWorkspace {
@@ -175,3 +182,14 @@ message QueueVacancyResponse { ApplicationVacancy vacancy = 1; }
 message CreateConnectionCodeResponse { ApplicationConnectionCode code = 1; }
 message FinishHhConnectionResponse { ApplicationConnectionStatus connections = 1; }
 message DisconnectResponse { ApplicationConnectionStatus connections = 1; }
+
+message TelegramLoginRequest {
+  string user_id = 1;
+  string state = 2;
+  string code = 3;
+}
+
+message TelegramLoginResponse {
+  string url = 1;
+  bool connected = 2;
+}

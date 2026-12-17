@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { experienceSummary, importedHistory, localHistory, tenure } from '../features/applications/experience.ts';
+import { experienceSummary, importedHistory, localHistory, readDraft, rolePeriod, skillNames, structuredHistory, tenure, writeDraft } from '../features/applications/experience.ts';
 
 const sample = [
   'Компания А', '8 месяцев',
@@ -42,3 +42,68 @@ test('one month, ongoing roles, partial overlaps and gaps', () => {
   assert.equal(data.companies[0].roles[0].period, 'Март 2026 — по настоящее время');
   assert.equal(tenure([{start:0,end:22}]), '1 год и 11 месяцев');
 });
+
+test('companies, overlapping roles, skills and education survive editing a copy', () => {
+  const input = 'Опыт работы\n' + sample + '\n\nНавыки\nСредний уровень\nSQL\nDocker\nО себе\nПрофиль\nОбразование\nУниверситет';
+  const draft = readDraft(input);
+  assert.equal(draft.companies.length, 2);
+  assert.equal(draft.companies[0].roles[1].start, '2025-12');
+  assert.equal(draft.companies[0].roles[1].end, '2026-07');
+  assert.deepEqual(draft.skills, ['SQL','Docker']);
+  assert.equal(draft.about, 'Профиль');
+  assert.equal(draft.education, 'Университет');
+  const updated = writeDraft(draft);
+  assert.equal(structuredHistory(updated.details).total, '2 года и 1 месяц');
+  assert.deepEqual(readDraft(updated.about,updated.details), draft);
+  draft.companies[0].roles.splice(1, 1);
+  draft.companies[0].roles[0].position = 'Инженер';
+  draft.companies[1].roles[0].current = true;
+  draft.companies[1].roles[0].end = '';
+  draft.skills.push('C++');
+  assert.deepEqual(roundTrip(draft), draft);
+});
+
+test('duties may contain dates, durations and section headings', () => {
+  const draft = readDraft('Опыт работы\n' + sample);
+  draft.companies[0].roles[0].description = 'План работ\nЯнварь 2020 — Февраль 2020\n\nНавыки\nGo\n2 месяца';
+  draft.companies[0].roles[1].description = '';
+  draft.companies[0].roles[2].description = 'Разработка\n\nРелиз';
+  draft.about = 'Текст\nОбразование\nФакультет';
+  assert.deepEqual(roundTrip(draft), draft);
+});
+
+test('skills keep multi-word names and punctuation, ignoring levels and duplicates', () => {
+  assert.deepEqual(skillNames('Базовый уровень\nSQL, sql; Use case\nСредний уровень\nC++ · C#\nПродвинутый уровень\nNode.js • REST API\nБез уровня'),
+    ['SQL', 'Use case', 'C++', 'C#', 'Node.js', 'REST API']);
+  assert.deepEqual(skillNames('   ,  ; \n'), []);
+  const onlySkills = readDraft('Навыки\nGit\nDocker');
+  assert.deepEqual(roundTrip(onlySkills), onlySkills);
+});
+
+test('free text and unrecognized work history stay editable after adding skills', () => {
+  for (const text of ['Просто текст', 'Опыт работы\nРаботал с 2019 года\n\nПоддерживал систему']) {
+    const draft = readDraft(text);
+    assert.equal(draft.about, text);
+    draft.skills = ['Git'];
+    assert.deepEqual(roundTrip(draft), draft);
+  }
+});
+
+test('reject incomplete, reversed, invalid and future periods before saving', () => {
+  const draft = readDraft('Опыт работы\n' + sample);
+  const job = draft.companies[0].roles[0];
+  for (const end of ['', '2025-11','2025-13','9999-12']) {
+    job.end = end;
+    assert.equal(rolePeriod(job), undefined);
+    assert.equal(writeDraft(draft), undefined);
+  }
+  job.end = job.start;
+  assert.equal(tenure([rolePeriod(job)]), '1 месяц');
+  job.position = ' ';
+  assert.equal(writeDraft(draft), undefined);
+});
+
+function roundTrip(draft) {
+  const payload = writeDraft(draft);
+  return readDraft(payload.about, JSON.parse(JSON.stringify(payload.details)));
+}

@@ -1,3 +1,4 @@
+import { writeDetails, type DetailsData } from './utils/resume-details';
 import { Injectable } from '@nestjs/common';
 import { ResumeStatus } from '../../generated/prisma/enums';
 import { PrismaService } from '../../common/database/prisma.service';
@@ -51,6 +52,7 @@ export class ResumeRepository {
       data: {
         userId,
         ...scalarData(data, totalExperienceMonths),
+        ...(data.details && writeDetails(data.details)),
         educations: {
           create: data.educationIds.map((educationId) => ({ education: { connect: { id: educationId } } })),
         },
@@ -76,6 +78,9 @@ export class ResumeRepository {
       where: { id: resumeId, userId, source: 'manual' },
       data: {
         ...scalarData(data, totalExperienceMonths),
+        ...(data.details
+          ? writeDetails(data.details, true)
+          : { structured: false, educationText: null, companies: { deleteMany: {} }, tags: { deleteMany: {} } }),
         educations: {
           deleteMany: {},
           create: data.educationIds.map((educationId) => ({ education: { connect: { id: educationId } } })),
@@ -102,10 +107,17 @@ export class ResumeRepository {
     });
   }
 
-  updateText(userId: string, resumeId: string, title: string, about: string | null) {
+  updateText(
+    userId: string,
+    resumeId: string,
+    title: string,
+    about: string | null,
+    details?: DetailsData,
+    totalExperienceMonths?: number,
+  ) {
     return this.prisma.resume.update({
       where: { id: resumeId, userId, source: 'manual' },
-      data: { title, about },
+      data: { title, about, ...(details && writeDetails(details, true)), totalExperienceMonths },
       include: resumeInclude,
     });
   }

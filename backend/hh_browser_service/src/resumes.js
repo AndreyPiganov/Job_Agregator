@@ -96,7 +96,7 @@ function professionalSections() {
   const result = {};
   for (const [title, pattern, keys] of sections) {
     const content = (s) => clean(s).split('\n').filter((line) =>
-      !pattern.test(line) && !/^(?:изменить|добавить|редактировать|показать ещё|свернуть|удалить|скрыть|добавить место работы)$/i.test(line)
+      !pattern.test(line) && !/^(?:изменить|добавить|редактировать|показать ещё|развернуть|свернуть|удалить|скрыть|добавить место работы)$/i.test(line)
     ).join('\n').trim();
     for (const key of keys) {
       const blocks = [...document.querySelectorAll('[data-qa="' + key + '"]')].filter((n) => !n.closest(exclude));

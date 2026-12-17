@@ -63,6 +63,9 @@ export const ModelName = {
   Resume: 'Resume',
   Education: 'Education',
   EducationSpecialization: 'EducationSpecialization',
+  ResumeCompany: 'ResumeCompany',
+  ResumePosition: 'ResumePosition',
+  ResumeTag: 'ResumeTag',
   WorkExperience: 'WorkExperience',
   ResumeEducation: 'ResumeEducation',
   ResumeWorkExperience: 'ResumeWorkExperience',
@@ -216,6 +219,8 @@ export type LanguageScalarFieldEnum = (typeof LanguageScalarFieldEnum)[keyof typ
 
 
 export const ResumeScalarFieldEnum = {
+  structured: 'structured',
+  educationText: 'educationText',
   id: 'id',
   userId: 'userId',
   title: 'title',
@@ -268,6 +273,37 @@ export const EducationSpecializationScalarFieldEnum = {
 } as const
 
 export type EducationSpecializationScalarFieldEnum = (typeof EducationSpecializationScalarFieldEnum)[keyof typeof EducationSpecializationScalarFieldEnum]
+
+
+export const ResumeCompanyScalarFieldEnum = {
+  resumeId: 'resumeId',
+  ordinal: 'ordinal',
+  name: 'name'
+} as const
+
+export type ResumeCompanyScalarFieldEnum = (typeof ResumeCompanyScalarFieldEnum)[keyof typeof ResumeCompanyScalarFieldEnum]
+
+
+export const ResumePositionScalarFieldEnum = {
+  resumeId: 'resumeId',
+  companyIndex: 'companyIndex',
+  ordinal: 'ordinal',
+  position: 'position',
+  startedAt: 'startedAt',
+  endedAt: 'endedAt',
+  description: 'description'
+} as const
+
+export type ResumePositionScalarFieldEnum = (typeof ResumePositionScalarFieldEnum)[keyof typeof ResumePositionScalarFieldEnum]
+
+
+export const ResumeTagScalarFieldEnum = {
+  resumeId: 'resumeId',
+  ordinal: 'ordinal',
+  name: 'name'
+} as const
+
+export type ResumeTagScalarFieldEnum = (typeof ResumeTagScalarFieldEnum)[keyof typeof ResumeTagScalarFieldEnum]
 
 
 export const WorkExperienceScalarFieldEnum = {

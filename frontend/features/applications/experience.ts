@@ -1,4 +1,4 @@
-import type { Resume } from './types';
+import type { Resume, ResumeDetails } from './types';
 
 const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
   'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -46,7 +46,7 @@ function history(companies: Company[]): History {
 // HH exports company / duration / role / period. A promotion may omit the first two lines.
 // If the boundaries are uncertain, let the caller show the complete original text.
 export function importedHistory(text: string, now = new Date()): History | undefined {
-  const lines = text.replace(/\r\n?/g, '\n').trim().split('\n');
+  const lines = text.replace(/\r\n?/g, '\n').replace(/^\n+/, '').trimEnd().split('\n');
   const companies: Company[] = [];
   let role: Role | undefined;
   let bodyStart = 0;
@@ -83,7 +83,7 @@ export function importedHistory(text: string, now = new Date()): History | undef
 }
 
 function description(lines: string[]) {
-  return lines.map((line) => line.replace(/^\t/, '')).join('\n').trim();
+  return lines.filter((line) => !/^развернуть$/i.test(line.trim())).map((line) => line.replace(/^\t/, '')).join('\n').trim();
 }
 
 function isoMonth(value: string) {
@@ -114,7 +114,8 @@ export function localHistory(jobs: Resume['work_experiences'], now = new Date())
 }
 
 export function splitResume(text: string) {
-  return text.replace(/\r\n/g, '\n').split(/^(Опыт работы|Навыки|О себе|Образование)\n/gm);
+  return text.replace(/\r\n/g, '\n').split(/^(Опыт работы|Навыки|О себе|Образование)\n/gm)
+    .map((part) => part.replace(/^\t(?=(?:Опыт работы|Навыки|О себе|Образование)$)/gm, ''));
 }
 
 export function experienceSummary(text: string, jobs?: Resume['work_experiences']) {
@@ -124,7 +125,6 @@ export function experienceSummary(text: string, jobs?: Resume['work_experiences'
   const typed = index < 0 ? undefined : importedHistory(parts[index+1]);
   return tenure([...(linked?.companies ?? []), ...(typed?.companies ?? [])].flatMap((c) => c.roles)) || undefined;
 }
-
 
 export type RoleDraft = { position: string; start: string; end: string; current: boolean; description: string };
 export type CompanyDraft = { name: string; roles: RoleDraft[] };
@@ -150,12 +150,23 @@ export function thisMonth() {
   return monthInput(currentMonth(new Date()));
 }
 
-export function readDraft(text: string): ResumeDraft {
+export function readDraft(text: string, details?: ResumeDetails): ResumeDraft {
+  if (details) return {
+    about: text,
+    education: details.education ?? '',
+    skills: [...(details.skills ?? [])],
+    companies: (details.companies ?? []).map((c) => ({
+      name: c.name, roles: c.roles.map((role) => ({
+        position: role.position, description: role.description ?? '',
+        start: role.start, end: role.end ?? '', current: !role.end,
+      })),
+    })),
+  };
   const parts = splitResume(text);
   const draft: ResumeDraft = { companies: [], skills: [], about: parts[0].trim(), education: '' };
   for (let i = 1; i < parts.length; i += 2) {
     const heading = parts[i];
-    const body = parts[i + 1].replace(/^\t(?=(?:Опыт работы|Навыки|О себе|Образование)$)/gm, '').trim();
+    const body = parts[i + 1].trimEnd();
     if (heading === 'Навыки') {
       draft.skills = skillNames([...draft.skills, body].join('\n'));
     } else if (heading === 'Образование') {
@@ -180,36 +191,47 @@ export function readDraft(text: string): ResumeDraft {
 }
 
 export function rolePeriod(role: RoleDraft) {
+  const month = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
+  if (!month.test(role.start) || (!role.current && !month.test(role.end))) return;
   const start = isoMonth(role.start);
-  const end = role.current ? currentMonth(new Date()) : isoMonth(role.end);
-  return start <= end ? { start, end } : undefined;
+  const now = currentMonth(new Date());
+  const end = role.current ? now : isoMonth(role.end);
+  return start <= end && end <= now ? { start, end } : undefined;
 }
 
-// Keep the resume readable to the existing text API and vacancy analysis.
-// Indentation distinguishes literal dates and headings in duties from new roles.
-function protectHeadings(value: string) {
-  return value.trim().replace(/^(Опыт работы|Навыки|О себе|Образование)$/gm, '\t$1');
-}
 
-export function writeDraft(draft: ResumeDraft) {
-  const sections: string[] = [];
-  const jobs: string[] = [];
+export type ResumePayload = {about: string; details: ResumeDetails};
+
+export function writeDraft(draft: ResumeDraft): ResumePayload | undefined {
+  const companies: ResumeDetails['companies'] = [];
   for (const company of draft.companies) {
-    const periods = company.roles.map(rolePeriod).filter((period) => period !== undefined);
-    if (!company.name.trim() || !company.roles.length || periods.length !== company.roles.length) return;
-    const roles: string[] = [];
-    for (const [i, role] of company.roles.entries()) {
-      if (!role.position.trim()) return;
-      const { start, end } = periods[i];
-      const period = label(start) + ' — ' + (role.current ? 'по настоящее время' : label(end));
-      const duties = role.description.trim().split('\n').map((line) => line && '\t' + line).join('\n');
-      roles.push([protectHeadings(role.position), period, duties].filter(Boolean).join('\n'));
+    if (!company.name.trim() || !company.roles.length) return;
+    const roles: ResumeDetails['companies'][number]['roles'] = [];
+    for (const role of company.roles) {
+      if (!role.position.trim() || !rolePeriod(role)) return;
+      roles.push({
+        position: role.position.trim(), start: role.start, end: role.current ? undefined : role.end,
+        description: role.description.trim(),
+      });
     }
-    jobs.push([protectHeadings(company.name), tenure(periods), roles.join('\n\n')].join('\n'));
+    companies.push({ name: company.name.trim(), roles });
   }
-  if (jobs.length) sections.push('Опыт работы\n' + jobs.join('\n\n'));
-  if (draft.skills.length) sections.push('Навыки\n' + draft.skills.map(protectHeadings).join('\n'));
-  if (draft.about.trim()) sections.push('О себе\n' + protectHeadings(draft.about));
-  if (draft.education.trim()) sections.push('Образование\n' + protectHeadings(draft.education));
-  return sections.join('\n\n');
+  return {about: draft.about.trim(), details: {companies, skills: draft.skills, education: draft.education.trim()}};
+}
+
+export function structuredHistory(details: ResumeDetails): History | undefined {
+  if (!details.companies?.length) return;
+  return history(details.companies.map((company) => ({
+    name: company.name,
+    roles: company.roles.map((role) => {
+      const start = isoMonth(role.start);
+      const end = role.end ? isoMonth(role.end) : currentMonth(new Date());
+      return {start, end, position: role.position, description: role.description,
+        period: label(start) + ' — ' + (role.end ? label(end) : 'по настоящее время')};
+    }),
+  })));
+}
+
+export function monthCountLabel(count: number) {
+  return count ? tenure([{ start: 0, end: count - 1 }]) : '';
 }

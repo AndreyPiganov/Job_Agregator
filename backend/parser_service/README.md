@@ -1,6 +1,6 @@
 # Parser service
 
-Go worker получения вакансий из API HH.ru и «Работа России» и передачи в
+Go worker получения вакансий из API HH.ru и передачи в
 `vacancy_service` по unary gRPC. Отдельный `hh_html` читает публичные страницы HH
 при наличии разрешения площадки на сбор. Habr/GetMatch не подключены. Источники выключены
 по умолчанию: без `PARSER_SOURCES` worker сообщает idle и ждёт SIGINT/SIGTERM.
@@ -17,7 +17,6 @@ internal/usecase/importer/ импорт страниц пакетами
 internal/client/vacancy/  gRPC adapter и mapping
 internal/source/hh/       поиск и детали HH API
 internal/source/hhhtml/   разрешённый HTML-сбор HH, защитные паузы и JobPosting
-internal/source/trudvsem/ открытый API «Работа России»
 internal/source/httpjson/ bounded HTTP, rate limiting и retries
 internal/source/mapping/  нормализация HTML и зарплаты
 internal/proto/           generated из backend/contracts/vacancy/v1/vacancy.proto
@@ -32,14 +31,13 @@ Worker не имеет собственной БД, входного HTTP/gRPC �
 Для Compose задайте в корневом `.env` (токены не коммитьте):
 
 ```dotenv
-PARSER_SOURCES=hh,trudvsem
+PARSER_SOURCES=hh
 PARSER_QUERY=Golang
 PARSER_HTTP_USER_AGENT=JobAggregator/1.0 (your-real-contact@example.com)
-# При необходимости: HH_ACCESS_TOKEN, HH_AREA, TRUDVSEM_REGION.
+# При необходимости: HH_ACCESS_TOKEN, HH_AREA.
 ```
 
-Замените контакт собственным. `PARSER_SOURCES=trudvsem` включает только «Работу
-России». Сначала разверните обновлённый Vacancy: при старте он применяет additive
+Замените контакт собственным. Сначала разверните обновлённый Vacancy: при старте он применяет additive
 SQL upgrade. Gateway тоже нужно пересобрать с обновлёнными protobuf.
 
 Из корня:
@@ -58,7 +56,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile parser
 Локальный Go-процесс сам `.env` не читает; передайте переменные через IDE/shell:
 
 ```bash
-PARSER_SOURCES=trudvsem PARSER_QUERY=Golang \
+PARSER_SOURCES=hh PARSER_QUERY=Golang \
 PARSER_HTTP_USER_AGENT='JobAggregator/1.0 (your-real-contact@example.com)' \
 make parser-run
 ```
@@ -77,7 +75,7 @@ read-only filesystem в Compose и stdout logs, без root entrypoint.
 | `PARSER_SOURCE_TIMEOUT` | `5m` | deadline всего обхода источника |
 | `PARSER_BATCH_SIZE` | `100` | 1–1000 вакансий на RPC |
 | `LOG_LEVEL` | `info` | debug/info/warn/error |
-| `PARSER_SOURCES` | пусто | `hh`, `hh_html`, `trudvsem`; только один HH-адаптер, пусто для idle |
+| `PARSER_SOURCES` | пусто | `hh`, `hh_html`; только один HH-адаптер, пусто для idle |
 | `PARSER_QUERY` | пусто | текст поиска, иначе общий каталог |
 | `PARSER_MAX_PAGES` | `3` | 1–20 страниц на источник за цикл |
 | `PARSER_PAGE_SIZE` | `20` | 1–100 записей на страницу API; для HTML фиксировано 20 |
@@ -89,7 +87,6 @@ read-only filesystem в Compose и stdout logs, без root entrypoint.
 | `HH_HTML_COOLDOWN` | `1h` | пауза после временных HTML-ошибок; минимум 15m, `Retry-After` может её продлить |
 | `HH_HTML_MAX_VACANCIES` | `20` | 1–100 уникальных ID для загрузки деталей за цикл, включая пропущенные/исчезнувшие |
 | `HH_AREA` | пусто | код территории HH |
-| `TRUDVSEM_REGION` | пусто | код региона API «Работа России» |
 
 ## Получение данных
 
@@ -99,10 +96,6 @@ read-only filesystem в Compose и stdout logs, без root entrypoint.
   HH: при 401/403 источник завершает цикл с ошибкой. Обход CAPTCHA/блокировок и
   автоматическое получение/обновление OAuth-токена отсутствуют.
   [Документация HH](https://api.hh.ru/openapi/redoc).
-- «Работа России»: `https://opendata.trudvsem.ru/api/v1/vacancies`, с optional
-  `/region/{code}`. `offset` — номер страницы с нуля, `limit` — её размер.
-  Проверяется HTTP status и поле `status` JSON. Контакты работодателя из ответа
-  не импортируются. [Описание API](https://trudvsem.ru/opendata/api).
 - Источники обрабатываются последовательно. Для API HTTP 429/5xx повторяются максимум
   дважды с backoff и `Retry-After`. При сроке ожидания больше 30 секунд запрос
   не повторяется в текущем цикле. Ответ ограничен 8 MiB, redirects отключены.
@@ -179,14 +172,12 @@ Vacancy по стабильной ссылке. Прямые gRPC-записи �
 ## Mapping
 
 Обязательны title, description, company_name и link. Отсутствующий город — пустая
-строка. HH передаёт название своей территории; Trudvsem — полный адрес, поэтому
-адаптер сохраняет его в описании, оставляя city пустым. Такие вакансии не попадут
-в фильтр конкретного города до появления отдельной модели географии.
+строка. HH передаёт название своей территории.
 
 Зарплата: `salary_from`, `salary_to`, `currency`, nullable `salary_gross`.
 Одна граница может отсутствовать; отсутствие обеих — зарплата не указана.
 RUR и `«руб.»` нормализуются в RUB без пересчёта сумм. HH gross переносится как
-есть, для Trudvsem налоговый признак неизвестен. Не-месячный `salary_range.mode`
+есть. Не-месячный `salary_range.mode`
 HH пропускается: почасовую сумму нельзя выдавать за месячную. Legacy `salary`
 — отдельная точная сумма, с диапазоном не смешивается.
 

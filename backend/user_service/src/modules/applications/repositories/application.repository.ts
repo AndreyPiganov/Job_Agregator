@@ -1,3 +1,5 @@
+import { detailInclude, experienceMonths, writeDetails } from '../../resume/utils/resume-details';
+import { importResume } from '../../resume/utils/import-resume';
 import { Injectable } from '@nestjs/common';
 import { isPrismaKnownRequestError } from '../../../common/database/prisma-error';
 import { PrismaService } from '../../../common/database/prisma.service';
@@ -73,7 +75,13 @@ export class ApplicationRepository {
         title: true,
         about: true,
         totalExperienceMonths: true,
-        workExperiences: { orderBy: { workExperienceId: 'asc' }, select: { workExperience: { select: { position: true, description: true } } } },
+        structured: true,
+        educationText: true,
+        ...detailInclude,
+        workExperiences: {
+          orderBy: { workExperienceId: 'asc' },
+          select: { workExperience: { select: { position: true, description: true, startedAt: true, endedAt: true } } },
+        },
         skills: { orderBy: { skillId: 'asc' }, select: { skill: { select: { name: true } } } },
       },
     });
@@ -83,7 +91,17 @@ export class ApplicationRepository {
     return this.db.resume.findMany({
       where: { userId, source: 'hh', hhResumeId: { in: ids } },
       orderBy: [{ title: 'asc' }, { id: 'asc' }],
-      select: { id: true, title: true, about: true, viewsCount: true, invitationsCount: true, hhResumeId: true },
+      select: {
+        ...detailInclude,
+        structured: true,
+        educationText: true,
+        id: true,
+        title: true,
+        about: true,
+        viewsCount: true,
+        invitationsCount: true,
+        hhResumeId: true,
+      },
     });
   }
 
@@ -96,14 +114,20 @@ export class ApplicationRepository {
 
       const ids = resumes.map((resume) => resume.id);
       const existing = await tx.resume.findMany({
-        where: { userId, source: 'hh', hhResumeId: { in: ids }, about: { startsWith: 'Опыт работы\n' } },
+        where: {
+          userId,
+          source: 'hh',
+          hhResumeId: { in: ids },
+          OR: [{ about: { startsWith: 'Опыт работы\n' } }, { companies: { some: {} } }],
+        },
         select: { hhResumeId: true },
       });
       const withExperience = new Set(existing.map((record) => record.hhResumeId));
       for (const resume of resumes) {
         // A partial response must not replace a previously imported employment history.
-        const replaceText = resume.hasDetails &&
-          (!withExperience.has(resume.id) || resume.description?.startsWith('Опыт работы\n'));
+        const { about, details } = importResume(resume.description);
+        const totalExperienceMonths = experienceMonths(details);
+        const replaceText = resume.hasDetails && (!withExperience.has(resume.id) || details.companies.length > 0);
         const fields = {
           hhResumeUrl: resume.url,
           visibility: 'PRIVATE' as const,
@@ -113,14 +137,19 @@ export class ApplicationRepository {
         await tx.resume.upsert({
           where: { userId_hhResumeId: { userId, hhResumeId: resume.id } },
           create: {
-            ...fields, userId, source: 'hh', hhResumeId: resume.id,
+            ...fields,
+            userId,
+            source: 'hh',
+            hhResumeId: resume.id,
             title: resume.title ?? 'Резюме HH ' + resume.id,
-            about: resume.description,
+            about,
+            totalExperienceMonths,
+            ...writeDetails(details),
           },
           update: {
             ...fields,
             title: resume.title ?? undefined,
-            about: replaceText ? resume.description ?? undefined : undefined,
+            ...(replaceText && { about, totalExperienceMonths, ...writeDetails(details, true) }),
           },
         });
       }
@@ -280,6 +309,9 @@ export class ApplicationRepository {
   }
 
   markNotified(id: string, updatedAt: Date) {
-    return this.db.applicationVacancy.updateMany({ where: { id, updatedAt }, data: { notifiedAt: new Date(), notifyAfter: null, updatedAt } });
+    return this.db.applicationVacancy.updateMany({
+      where: { id, updatedAt },
+      data: { notifiedAt: new Date(), notifyAfter: null, updatedAt },
+    });
   }
 }

@@ -5,10 +5,11 @@
 // source: user/v1/applications.proto
 
 /* eslint-disable */
-import { GrpcMethod, GrpcStreamMethod } from '@nestjs/microservices';
-import { Observable } from 'rxjs';
+import { GrpcMethod, GrpcStreamMethod } from "@nestjs/microservices";
+import { Observable } from "rxjs";
+import { ResumeDetails } from "./user";
 
-export const protobufPackage = 'jobaggregator.user.v1';
+export const protobufPackage = "jobaggregator.user.v1";
 
 export interface GetWorkspaceRequest {
   user_id: string;
@@ -89,6 +90,8 @@ export interface ApplicationConnectionStatus {
   telegram_connected: boolean;
   live_enabled: boolean;
   hh_resume_ids: string[];
+  telegram_oidc_available: boolean;
+  telegram_bot_available: boolean;
 }
 
 /** Резюме, подтянутое с hh.ru после привязки аккаунта. */
@@ -102,6 +105,8 @@ export interface HhResume {
   url: string;
   /** "hh" — источник, "manual" — создано в платформе */
   source: string;
+  details?: ResumeDetails | undefined;
+  total_experience_months: number;
 }
 
 export interface ApplicationWorkspace {
@@ -199,9 +204,22 @@ export interface DisconnectResponse {
   connections?: ApplicationConnectionStatus | undefined;
 }
 
-export const JOBAGGREGATOR_USER_V1_PACKAGE_NAME = 'jobaggregator.user.v1';
+export interface TelegramLoginRequest {
+  user_id: string;
+  state: string;
+  code: string;
+}
+
+export interface TelegramLoginResponse {
+  url: string;
+  connected: boolean;
+}
+
+export const JOBAGGREGATOR_USER_V1_PACKAGE_NAME = "jobaggregator.user.v1";
 
 export interface ApplicationServiceClient {
+  telegramLogin(request: TelegramLoginRequest): Observable<TelegramLoginResponse>;
+
   getWorkspace(request: GetWorkspaceRequest): Observable<GetWorkspaceResponse>;
 
   updateSettings(request: UpdateSettingsRequest): Observable<UpdateSettingsResponse>;
@@ -230,6 +248,10 @@ export interface ApplicationServiceClient {
 }
 
 export interface ApplicationServiceController {
+  telegramLogin(
+    request: TelegramLoginRequest,
+  ): Promise<TelegramLoginResponse> | Observable<TelegramLoginResponse> | TelegramLoginResponse;
+
   getWorkspace(
     request: GetWorkspaceRequest,
   ): Promise<GetWorkspaceResponse> | Observable<GetWorkspaceResponse> | GetWorkspaceResponse;
@@ -282,29 +304,30 @@ export interface ApplicationServiceController {
 export function ApplicationServiceControllerMethods() {
   return function (constructor: Function) {
     const grpcMethods: string[] = [
-      'getWorkspace',
-      'updateSettings',
-      'saveVacancy',
-      'draftVacancy',
-      'reviewVacancy',
-      'queueVacancy',
-      'createConnectionCode',
-      'finishHhConnection',
-      'disconnect',
-      'startHhConnection',
-      'verifyHhConnection',
-      'resyncHh',
+      "telegramLogin",
+      "getWorkspace",
+      "updateSettings",
+      "saveVacancy",
+      "draftVacancy",
+      "reviewVacancy",
+      "queueVacancy",
+      "createConnectionCode",
+      "finishHhConnection",
+      "disconnect",
+      "startHhConnection",
+      "verifyHhConnection",
+      "resyncHh",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
-      GrpcMethod('ApplicationService', method)(constructor.prototype[method], method, descriptor);
+      GrpcMethod("ApplicationService", method)(constructor.prototype[method], method, descriptor);
     }
     const grpcStreamMethods: string[] = [];
     for (const method of grpcStreamMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
-      GrpcStreamMethod('ApplicationService', method)(constructor.prototype[method], method, descriptor);
+      GrpcStreamMethod("ApplicationService", method)(constructor.prototype[method], method, descriptor);
     }
   };
 }
 
-export const APPLICATION_SERVICE_NAME = 'ApplicationService';
+export const APPLICATION_SERVICE_NAME = "ApplicationService";

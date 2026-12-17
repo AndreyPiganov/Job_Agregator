@@ -172,6 +172,10 @@ model Language {
 }
 
 model Resume {
+  structured Boolean @default(false)
+  educationText String? @map("education_text") @db.Text
+  companies ResumeCompany[]
+  tags ResumeTag[]
   id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId                String                 @map("user_id") @db.Uuid
   title                 String                 @db.VarChar(200)
@@ -246,6 +250,45 @@ model EducationSpecialization {
   educations Education[]
 
   @@map("education_specializations")
+  @@schema("user")
+}
+
+model ResumeCompany {
+  resumeId String @map("resume_id") @db.Uuid
+  ordinal Int
+  name String @db.VarChar(250)
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  roles ResumePosition[]
+
+  @@id([resumeId, ordinal])
+  @@map("resume_companies")
+  @@schema("user")
+}
+
+model ResumePosition {
+  resumeId String @map("resume_id") @db.Uuid
+  companyIndex Int @map("company_index")
+  ordinal Int
+  position String @db.VarChar(200)
+  startedAt DateTime @map("started_at") @db.Date
+  endedAt DateTime? @map("ended_at") @db.Date
+  description String @db.Text
+  company ResumeCompany @relation(fields: [resumeId, companyIndex], references: [resumeId, ordinal], onDelete: Cascade)
+
+  @@id([resumeId, companyIndex, ordinal])
+  @@map("resume_positions")
+  @@schema("user")
+}
+
+model ResumeTag {
+  resumeId String @map("resume_id") @db.Uuid
+  ordinal Int
+  name String @db.VarChar(250)
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@id([resumeId, ordinal])
+  @@unique([resumeId, name])
+  @@map("resume_tags")
   @@schema("user")
 }
 

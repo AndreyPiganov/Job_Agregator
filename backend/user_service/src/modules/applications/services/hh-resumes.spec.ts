@@ -71,7 +71,16 @@ describe('HH resume synchronization', () => {
     expect(tx.resume.upsert.mock.lastCall[0].update.about).toBeUndefined();
     const full = { ...partial, description: 'Опыт работы\nEngineer\n\nНавыки\nTypeScript' };
     await repo.syncHhResumes('owner', 'current', [full]);
-    expect(tx.resume.upsert.mock.lastCall[0].update.about).toEqual(full.description);
+    // An unrecognized role must not erase a previously complete history.
+    expect(tx.resume.upsert.mock.lastCall[0].update.companies).toBeUndefined();
+    await repo.syncHhResumes('owner', 'current', [{
+      ...full, description: 'Опыт работы\nExample\n1 месяц\nEngineer\nМарт 2024 — Март 2024\nAPI\nРазвернуть\n\nНавыки\nTypeScript',
+    }]);
+    expect(tx.resume.upsert.mock.lastCall[0].update).toMatchObject({
+      about: null, structured: true, totalExperienceMonths: 1,
+      companies: { deleteMany: {}, create: [{ name: 'Example', roles: { create: [{ position: 'Engineer', description: 'API' }] } }] },
+      tags: { deleteMany: {}, create: [{ name: 'TypeScript' }] },
+    });
     await repo.syncHhResumes('owner', 'current', []);
     expect(tx.applicationSettings.update).toHaveBeenLastCalledWith({
       where: { userId: 'owner' }, data: { hhResumeIds: [], hhResumeId: null, mode: 'draft' },

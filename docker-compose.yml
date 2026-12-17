@@ -91,7 +91,6 @@ services:
       HH_HTML_REQUEST_DELAY: ${HH_HTML_REQUEST_DELAY:-5s}
       HH_HTML_COOLDOWN: ${HH_HTML_COOLDOWN:-1h}
       HH_HTML_MAX_VACANCIES: ${HH_HTML_MAX_VACANCIES:-20}
-      TRUDVSEM_REGION: ${TRUDVSEM_REGION:-}
     depends_on:
       vacancy_service:
         condition: service_healthy

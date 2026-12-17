@@ -1,3 +1,4 @@
+import { experienceMonths, readDetails, type StoredDetails } from '../../resume/utils/resume-details';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 export const tracks = ['node', 'go', 'devops'];
@@ -6,29 +7,41 @@ export const modes = ['draft', 'manual', 'auto'];
 export const workFormats = ['unknown', 'remote', 'hybrid', 'office'];
 export const editable = ['new', 'draft', 'review', 'failed'];
 
-type AnalysisResume = {
+type AnalysisResume = Partial<StoredDetails> & {
   id: string;
   title: string;
   about: string | null;
   totalExperienceMonths: number;
-  workExperiences: { workExperience: { position: string; description: string | null } }[];
+  workExperiences: {
+    workExperience: { position: string; description: string | null; startedAt?: Date; endedAt?: Date | null };
+  }[];
   skills: { skill: { name: string } }[];
 };
 
-export function hasResumeExperience(resume: Pick<AnalysisResume, 'about' | 'workExperiences'>) {
-  return Boolean(resume.about?.trim() || resume.workExperiences.length);
+export function hasResumeExperience(resume: Pick<AnalysisResume, 'about' | 'workExperiences' | 'companies' | 'tags'>) {
+  return Boolean(
+    resume.about?.trim() || resume.workExperiences.length || resume.companies?.length || resume.tags?.length,
+  );
 }
 
 export function resumeFacts(resume: AnalysisResume) {
+  const details = resume.structured ? readDetails(resume as StoredDetails) : undefined;
+  const linked = resume.workExperiences.flatMap(({ workExperience: job }) =>
+    job.startedAt ? [{ startedAt: job.startedAt, endedAt: job.endedAt ?? null }] : [],
+  );
   return {
     title: resume.title,
     about: resume.about,
-    months: resume.totalExperienceMonths,
-    experience: resume.workExperiences.map(({ workExperience }) => ({
-      position: workExperience.position,
-      description: workExperience.description,
-    })),
-    skills: resume.skills.map(({ skill }) => skill.name),
+    months: details ? experienceMonths(resume as StoredDetails, linked) : resume.totalExperienceMonths,
+    education: details?.education || undefined,
+    experience: [
+      ...(details?.companies.flatMap((c) => c.roles.map((role) => ({ company: c.name, ...role }))) ?? []),
+      ...resume.workExperiences.map(({ workExperience }) => ({
+        position: workExperience.position,
+        description: workExperience.description,
+      })),
+    ],
+    skills: [...new Set([...(details?.skills ?? []), ...resume.skills.map(({ skill }) => skill.name)])],
   };
 }
 

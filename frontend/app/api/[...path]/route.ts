@@ -66,6 +66,7 @@ const registrationErrors: Record<number, string> = {
 function target(path: string, method: string) {
   if (path === 'session/me' && method === 'GET') return 'auth/me';
   if (path === 'applications' && method === 'GET') return 'users/me/applications';
+  if (path === 'applications/telegram/login' && method === 'POST') return 'users/me/' + path;
   if (path === 'resumes' && ['GET', 'POST'].includes(method)) return 'users/me/resumes';
   if (/^resumes\/[a-f0-9-]{36}$/i.test(path) && ['GET', 'PUT'].includes(method)) return 'users/me/' + path;
   if (/^resumes\/[a-f0-9-]{36}\/text$/i.test(path) && method === 'PATCH') return 'users/me/' + path;
@@ -121,7 +122,8 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
 
     const upstreamPath = target(path, method);
     if (!upstreamPath) return json({ message: 'Маршрут не найден' }, 404);
-    const timeout = path === 'applications/resync-hh' ? 55_000 :
+    const timeout = path === 'applications/telegram/login' ? 16_000 :
+      path === 'applications/resync-hh' ? 55_000 :
       path.startsWith('applications/hh/connect/') ? 100_000 : 10_000;
     const token = req.cookies.get(access)?.value;
     let tokens: Tokens | undefined;

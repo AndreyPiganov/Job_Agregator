@@ -46,7 +46,7 @@ export class ResumeController {
   }
 
   @Patch(':resumeId/text')
-  @ApiOperation({ summary: 'Edit the title and description of a current user resume' })
+  @ApiOperation({ summary: 'Edit local resume text and optionally replace its private details' })
   updateText(
     @Req() request: AuthenticatedRequest<AuthPrincipal>,
     @Param('resumeId', new ParseUUIDPipe({ version: '4' })) resumeId: string,

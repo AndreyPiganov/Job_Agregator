@@ -1,5 +1,5 @@
 import { type FormEvent, useRef, useState } from 'react';
-import { readDraft, rolePeriod, skillNames, tenure, thisMonth, writeDraft, type CompanyDraft, type RoleDraft } from './experience';
+import { readDraft, rolePeriod, skillNames, tenure, thisMonth, writeDraft, type CompanyDraft, type RoleDraft, type ResumePayload } from './experience';
 import { readResume, resumeTextLimit } from './resume-import';
 import type { HhResume, Resume } from './types';
 import { Icon } from './visuals';
@@ -47,7 +47,7 @@ function CompanyEditor({ company, index, change, remove }: {
         value={name} required onChange={(event) => change({ ...company, name: event.target.value })}/>
       <button type="button" className="icon-btn" aria-label="Удалить компанию" title="Удалить компанию"
         onClick={() => {
-          if (!name && !roles.some((r) => r.position || r.description || r.start || r.end) ||
+          if ((!name && !roles.some((r) => r.position || r.description || r.start || r.end)) ||
             window.confirm('Удалить компанию вместе со всеми должностями?')) remove();
         }}><Icon name="close" size={19}/></button>
     </div>
@@ -97,11 +97,11 @@ export function ResumeEditor({ resume, importing, fromHh, busy, save, saveError,
   fromHh?: HhResume;
   busy: boolean;
   saveError: string;
-  save: (title: string, text: string) => void;
+  save: (title: string, payload: ResumePayload) => void;
   cancel: () => void;
 }) {
   const [title, setTitle] = useState(resume?.title ?? fromHh?.title ?? '');
-  const [draft, setDraft] = useState(() => readDraft(resume?.about ?? fromHh?.description ?? ''));
+  const [draft, setDraft] = useState(() => readDraft(resume?.about ?? fromHh?.description ?? '', resume?.details ?? fromHh?.details));
   const [skill, setSkill] = useState('');
   const skillInput = useRef<HTMLInputElement>(null);
   const experience = useRef<HTMLElement>(null);
@@ -109,16 +109,23 @@ export function ResumeEditor({ resume, importing, fromHh, busy, save, saveError,
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const { companies, skills } = draft;
-  const names = skillNames([...skills, skill].join('\n'));
-  const text = writeDraft({ ...draft, skills: names });
-  const oversized = !!text && text.length > resumeTextLimit;
+  const linkedSkills = skillNames((resume?.skills ?? []).map((s) => s.name).join('\n'));
+  const linkedNames = new Set(linkedSkills.map((s) => s.toLowerCase()));
+  function withSkill(value: string) {
+    return skillNames([...skills, value].join('\n')).filter((s) => !linkedNames.has(s.toLowerCase()));
+  }
+  const names = withSkill(skill);
+  const payload = writeDraft({ ...draft, skills: names });
+  const oversized = draft.about.length > resumeTextLimit || draft.education.length > resumeTextLimit;
+  const tooMany = companies.length > 100 || companies.some(c => c.roles.length > 100) ||
+    names.length > 300 || names.some(name => name.length > 250);
+  const tooLong = companies.some(c => c.roles.some(r => r.description.length > 20000));
   const periods = companies.flatMap((company) => company.roles.map(rolePeriod)).filter((p) => p !== undefined);
-  const valid = !busy && !reading && !oversized && !!title.trim() && text !== undefined &&
-    (!!text || !!resume?.work_experiences?.length || !!resume?.skills?.length) &&
-    !companies.some((c) => c.roles.some((r) => r.start > thisMonth() || (!r.current && r.end > thisMonth())));
+  const valid = !busy && !reading && !oversized && !!title.trim() && !!payload && !tooMany && !tooLong &&
+    (!!payload.about || !!companies.length || !!names.length || !!payload.details.education || !!resume?.work_experiences?.length || !!resume?.skills?.length);
 
   function addSkill(value: string) {
-    setDraft({ ...draft, skills: skillNames([...skills, value].join('\n')) });
+    setDraft({ ...draft, skills: withSkill(value) });
     setSkill('');
     skillInput.current?.focus();
   }
@@ -147,7 +154,7 @@ export function ResumeEditor({ resume, importing, fromHh, busy, save, saveError,
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (valid && text !== undefined) save(title.trim(), text);
+    if (valid && payload) save(title.trim(), payload);
   }
 
   return <form className="editor stack resume-edit" onSubmit={submit}>
@@ -175,6 +182,7 @@ export function ResumeEditor({ resume, importing, fromHh, busy, save, saveError,
       <section className="edit-section">
         <h3>Навыки</h3>
         <div className="skill-edit">
+          {!!linkedSkills.length && <><small>Из профиля</small><SkillTags names={linkedSkills}/></>}
           <SkillTags names={skills} remove={(name) => setDraft({ ...draft, skills: skills.filter((s) => s !== name) })}/>
           <div className="edit-row">
             <input ref={skillInput} aria-label="Новый навык" placeholder="Например, SQL или Git" value={skill}
@@ -199,15 +207,17 @@ export function ResumeEditor({ resume, importing, fromHh, busy, save, saveError,
         <textarea value={draft.about} onChange={(event) => setDraft({ ...draft, about: event.target.value })}
           rows={4} placeholder="Расскажи о себе и своих проектах"/>
       </label>
-      {(!!draft.education || !!resume || !!fromHh || importing) && <label className="free-text">Образование
+      {(resume || fromHh || importing) && <label className="free-text">Образование
         <textarea rows={3} value={draft.education} onChange={(event) => setDraft({ ...draft, education: event.target.value })}/>
       </label>}
     </fieldset>
     <footer>
       {saveError && <p role="alert">{saveError}</p>}
-      {oversized && <p role="alert">Сократи текст до 10 000 символов.</p>}
+      {oversized && <p role="alert">Разделы «О себе» и «Образование» вмещают по 10 000 символов.</p>}
+      {tooLong && <p role="alert">Сократи описание каждой должности до 20 000 символов.</p>}
+      {tooMany && <p role="alert">Допустимо до 100 компаний, 100 должностей в каждой и 300 навыков по 250 символов.</p>}
       <div className="edit-row">
-        <small>{text === undefined ? 'Заполни данные о работе' : text.length + ' / ' + resumeTextLimit}</small>
+        <small>{!payload ? 'Проверь компанию, должность и даты' : 'Навыков · ' + names.length}</small>
         <button className="secondary" type="button" disabled={busy || reading} onClick={cancel}>Отмена</button>
         <button disabled={!valid}>Сохранить резюме</button>
       </div>
