@@ -51,7 +51,17 @@ export type Resume = {
   id: string;
   title: string;
   about?: string;
-  work_experiences?: { id: string }[];
+  city?: string;
+  salary_amount?: number;
+  salary_currency?: string;
+  updated_at?: string | { seconds: string | number };
+  work_experiences?: {
+    id: string; company_name: string; position: string; description?: string;
+    city?: string; started_at: string; ended_at?: string;
+  }[];
+  educations?: { id: string; institution_name: string; faculty?: string; specialization?: { name: string } }[];
+  skills?: { id: number; name: string }[];
+  certificates?: { id: string; title: string; issuer?: string }[];
 };
 
 export const stages: Record<string, string> = {

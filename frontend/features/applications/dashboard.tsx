@@ -2,7 +2,6 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Brand, Icon, ThemeSwitch } from './visuals';
-import { Landscape } from './landscape';
 import { Overview, Market, Calendar, useMeetings } from './overview';
 import { ExportApplications } from './account-settings';
 import { api, SessionExpired } from './api';
@@ -41,7 +40,7 @@ const descriptions: Record<View, string> = {
   vacancies: 'Ищи предложения и сравнивай их с резюме.',
   applications: 'Следи за черновиками, отправкой и тем, что требует твоего внимания.',
   messages: 'Открывай диалоги с работодателями и подключай уведомления о приглашениях.',
-  resumes: 'Импортируй опыт и навыки и выбери резюме для оценки вакансий.',
+  resumes: 'Выбери резюме для анализа вакансий или открой оригинал с HH.',
   platforms: 'Управляй подключениями и правилами отправки откликов.',
   settings: 'Управляй своим аккаунтом и уведомлениями.',
 };
@@ -136,49 +135,42 @@ export function Dashboard() {
 
   if (!workspace) {
     return <main className="entry">
-      <section className="welcome">
-        <Landscape />
-        <Brand />
-        <div><h1>Поиск работы<br/>в одном месте</h1>
-          <p>Подбирай вакансии, готовь отклики и планируй собеседования.</p>
-        </div>
-      </section>
+      <div className="entry-tools"><ThemeSwitch /></div>
       <section className="login-side">
-        <div className="entry-tools"><ThemeSwitch /></div>
-        <div className="login">
-          <h2>{registering ? 'Создать аккаунт' : 'Вход в кабинет'}</h2>
-          <p>{registering ? 'Укажи данные для входа в JobAggregator.' : 'Используй почту или номер телефона.'}</p>
-        {workspace === undefined
-          ? <><p role="status">{message || 'Загрузка…'}</p><button className="secondary" onClick={reload}>Обновить</button></>
-          : <form key={String(registering)} onSubmit={authenticate} className="stack">
-            {registering && <div className="fields">
-              <label>Имя<input name="first_name" autoComplete="given-name" maxLength={100} required /></label>
-              <label>Фамилия<input name="last_name" autoComplete="family-name" maxLength={100} required /></label>
-            </div>}
-            <label>Почта или телефон
-              <input name="identifier" autoComplete="username" maxLength={320}
-                placeholder="name@example.com" required />
-            </label>
-            <label>Пароль
-              <span className="password"><input name="password" type={showPassword ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'}
-                minLength={registering ? 12 : undefined} maxLength={72}
-                placeholder={registering ? 'Минимум 12 символов' : 'Введи пароль'} required />
-                <button className="icon-btn" type="button" aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
-                  onClick={() => setShowPassword(!showPassword)}><Icon name={showPassword ? 'hide' : 'eye'} /></button></span>
-            </label>
-            {registering && <details>
-              <summary>Есть код приглашения?</summary>
-              <label>Код приглашения<input name="enrollment_token" type="password" maxLength={512} autoComplete="off" /></label>
-            </details>}
-            {message && <p role="alert" className="notice">{message}</p>}
-            <button disabled={busy} type="submit">{registering
-              ? (busy ? 'Создаём аккаунт…' : 'Зарегистрироваться')
-              : (busy ? 'Вход…' : 'Войти')}</button>
-            <button className="secondary" disabled={busy} type="button" onClick={() => {
-              setShowPassword(false); setRegistering(!registering);
-              setMessage('');
-            }}>{registering ? 'Вернуться ко входу' : 'Создать аккаунт'}</button>
-          </form>}
+        <Brand />
+        <div className="login card">
+          <h1>{registering ? 'Создать аккаунт' : 'Вход в кабинет'}</h1>
+          {workspace === undefined
+            ? <><p role="status">{message || 'Загрузка…'}</p><button className="secondary" onClick={reload}>Обновить</button></>
+            : <form key={String(registering)} onSubmit={authenticate} className="stack">
+              {registering && <div className="fields">
+                <label>Имя<input name="first_name" autoComplete="given-name" maxLength={100} required /></label>
+                <label>Фамилия<input name="last_name" autoComplete="family-name" maxLength={100} required /></label>
+              </div>}
+              <label>Почта или телефон
+                <input name="identifier" autoComplete="username" maxLength={320}
+                  placeholder="name@example.com" required />
+              </label>
+              <label>Пароль
+                <span className="password"><input name="password" type={showPassword ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'}
+                  minLength={registering ? 12 : undefined} maxLength={72}
+                  placeholder={registering ? 'Минимум 12 символов' : 'Введи пароль'} required />
+                  <button className="icon-btn" type="button" aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+                    onClick={() => setShowPassword(!showPassword)}><Icon name={showPassword ? 'hide' : 'eye'} /></button></span>
+              </label>
+              {registering && <details>
+                <summary>Есть код приглашения?</summary>
+                <label>Код приглашения<input name="enrollment_token" type="password" maxLength={512} autoComplete="off" /></label>
+              </details>}
+              {message && <p role="alert" className="notice">{message}</p>}
+              <button disabled={busy} type="submit">{registering
+                ? (busy ? 'Создаём аккаунт…' : 'Зарегистрироваться')
+                : (busy ? 'Вход…' : 'Войти')}</button>
+              <button className="secondary" disabled={busy} type="button" onClick={() => {
+                setShowPassword(false); setRegistering(!registering);
+                setMessage('');
+              }}>{registering ? 'Вернуться ко входу' : 'Создать аккаунт'}</button>
+            </form>}
         </div>
       </section>
     </main>;

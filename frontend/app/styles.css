@@ -75,27 +75,30 @@ input[type=checkbox] { width:17px; height:17px; accent-color:var(--solid) }
 .notification-option input:checked::after { transform:translateX(16px) }
 .brand { font-size:21px; font-weight:800; letter-spacing:-.85px; color:var(--ink) }
 .brand span span { color:var(--accent) }
-.entry { display:grid; grid-template-columns:1.04fr 1fr; min-height:100svh; background:var(--panel) }
-.welcome { margin:18px; border-radius:26px; isolation:isolate; overflow:hidden; position:relative; background:linear-gradient(145deg,#27235f,#423791 46%,#7362e4); padding:clamp(30px,4vw,82px); color:white; display:flex; flex-direction:column; gap:clamp(65px,12vh,165px) }
+.entry {
+  position:relative; isolation:isolate; display:grid; place-items:center; min-height:100svh; padding:76px 20px;
+  background:radial-gradient(ellipse at 50% 32%,var(--tint),transparent 63%),var(--bg);
+}
+.entry::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:radial-gradient(circle,var(--accent) 1px, transparent 1.25px) center / 24px 24px;
+  mask-image:radial-gradient(ellipse 52% 70% at center,black 30%,transparent 100%); opacity:.12;
+}
 .landscape { display:block; position:absolute; inset:auto 0 0; width:100%; height:100%; z-index:-1; pointer-events:none }
-.welcome .landscape { height:auto; min-height:50%; max-height:72%; mask-image:linear-gradient(transparent,black 35%) }
-.welcome .brand,.welcome .brand span span { color:white }
-.welcome .brand svg { border:1px solid #ffffff45; border-radius:11px }
-.welcome h1 { font-size:clamp(42px,4.35vw,86px); line-height:1.08; letter-spacing:-.055em }
-.welcome p { color:#eeeaff; margin-top:22px; max-width:370px; font-size:clamp(16px,1.22vw,21px) }
-.login-side { display:grid; place-items:center; position:relative; padding:92px 28px }
-.entry-tools { position:absolute; top:32px; right:36px }
+.login-side { display:grid; gap:26px; width:min(100%,448px) }
+.login-side .brand { justify-self:center; font-size:24px; gap:11px }
+.login-side .brand svg { width:42px; height:42px; filter:drop-shadow(0 5px 9px #6152e52b) }
+.entry-tools { position:absolute; top:24px; right:28px }
+.entry-tools button { background:var(--panel); width:42px; height:42px; border:1px solid var(--line); border-radius:50% }
 .mobile-bar,.veil { display:none }
-.entry-tools button { background:var(--soft); width:42px; height:42px; border-radius:50% }
-.login { width:min(100%,395px); display:grid; gap:10px }
-.login h2 { font-size:34px; letter-spacing:-.05em }
-.login p { font-size:15px }
-.login form { margin-top:20px; gap:19px }
+.login { padding:clamp(22px,4vw,36px); border-radius:23px; box-shadow:0 12px 50px #1613470d,0 2px 6px #16134705 }
+.login h1 { font-size:28px; letter-spacing:-.04em; text-align:center; margin-bottom:26px }
+.login form { gap:18px }
 .login label { font-size:14px }
-.login input:not([type=checkbox]) { min-height:49px; padding-inline:15px; font-size:15px }
-.login form > button { min-height:48px; justify-self:stretch; font-size:15px }
-.login button[type=submit] { margin-top:7px }
-.login form > .secondary { margin-top:-9px }
+.login input:not([type=checkbox]) { min-height:48px; padding-inline:15px; font-size:15px }
+.login form > button { min-height:46px; justify-self:stretch; font-size:15px }
+.login button[type=submit] { margin-top:5px }
+.login form > .secondary { margin-top:-8px }
 .password { display:flex; align-items:center; position:relative }
 .password input:not([type=checkbox]) { padding-right:48px }
 .password button { position:absolute; right:7px }
@@ -245,16 +248,6 @@ select.compact { background:var(--bg); width:auto; padding:6px; border:none; fon
   .overview-grid,.workspace { grid-template-columns:minmax(0,1fr) }
   .list { max-height:280px }
   .metrics,.market-stats { grid-template-columns:1fr 1fr; gap:10px }
-  .entry { display:flex; flex-direction:column }
-  .welcome { margin:0; padding:25px; border-radius:0; min-height:210px; gap:36px }
-  .welcome .landscape { max-height:none; height:103%; width:min(59%,350px); left:auto; mask-image:linear-gradient(90deg,transparent,black 73%) }
-  .welcome p { display:none }
-  .welcome h1 { font-size:clamp(23px,6.6vw,30px) }
-  .welcome .brand { font-size:19px }
-  .login-side { padding:36px 22px 50px }
-  .entry-tools { top:-187px; right:22px }
-  .entry-tools button { background:#30257099; color:white }
-  .login h2 { font-size:28px }
   .hero { padding:25px }
   .hero .landscape { width:min(57%,380px) }
   section:has(> .catalog) { display:flex; flex-direction:column }
@@ -299,9 +292,153 @@ select.compact { background:var(--bg); width:auto; padding:6px; border:none; fon
   .login input:not([type=checkbox]),input:not([type=checkbox]),select,textarea { font-size:16px }
 }
 @media(max-height:700px) and (min-width:801px) {
-  .welcome { gap:45px }
-  .welcome h1 { font-size:42px }
-  .welcome .landscape { max-height:58% }
   .sidebar small { margin-top:15px }
   .sidebar nav a { padding-block:9px }
 }
+
+.resume-page { gap:36px }
+.resume-list { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.resume-list > .actions { margin-bottom:3px }
+.resume-list h2 small { margin-left:5px; font-size:15px; font-weight:600 }
+.resume-hint { padding:18px; border:1px dashed var(--line); border-radius:14px; text-align:center }
+.resume-list > .text-link { margin-top:6px; justify-self:start }
+.resume-card {
+  width:100%; padding:21px 24px; gap:18px; text-align:left; color:var(--ink);
+  justify-content:flex-start; font-weight:550; line-height:1.55;
+}
+.resume-card:hover,.resume-card:focus-visible { background:var(--panel); border-color:var(--accent); box-shadow:0 5px 18px #3732640c }
+.resume-card > svg { color:var(--muted); margin-left:auto }
+.resume-card:hover > svg,.resume-card:hover strong { color:var(--accent) }
+.resume-card .hh-logo { width:44px; height:44px; font-size:21px }
+.resume-card strong { font-size:19px; line-height:1.35; letter-spacing:-.025em; font-weight:780 }
+.resume-card .pill,.resume-meta span { display:inline-flex; gap:6px; align-items:center }
+.resume-meta { display:flex; flex-wrap:wrap; gap:6px 21px; margin-top:9px; font-size:13px; font-weight:550; color:var(--muted) }
+body:has(.resume-dialog[open]) { overflow:hidden }
+.resume-dialog {
+  width:min(760px,calc(100% - 32px)); max-width:none; max-height:88dvh; padding:0;
+  overscroll-behavior:contain; border:1px solid var(--line); border-radius:21px;
+  color:var(--ink); background:var(--panel); box-shadow:0 20px 70px #08051c29;
+  --pad:clamp(18px,4vw,34px);
+}
+.resume-dialog::backdrop { background:#08092180; backdrop-filter:blur(4px) }
+.resume-dialog > header,.resume-dialog > footer { position:sticky; background:var(--panel); z-index:1; padding:15px var(--pad) }
+.resume-dialog > header { top:0; border-bottom:1px solid var(--line); color:var(--muted); font-size:13px; font-weight:650 }
+.resume-dialog .hh-logo { width:28px; height:28px; font-size:14px }
+.resume-dialog > footer { bottom:0; border-top:1px solid var(--line) }
+.resume-dialog > footer p { margin-bottom:9px }
+.resume-dialog [role=alert] { color:var(--warn) }
+.resume-dialog .editor,.resume-paper { padding:var(--pad) }
+.resume-dialog h2 { font-size:clamp(22px,3vw,28px); outline:none }
+.resume-paper { font-size:15px; padding-block:24px }
+.resume-paper > * + * { margin-top:12px }
+.resume-paper h3 { font-size:18px; margin-top:19px; padding-top:15px; border-top:1px solid var(--line) }
+.resume-paper .preserve { line-height:1.65; color:var(--ink) }
+.resume-paper .job-entry .preserve { margin-top:8px }
+@media(max-width:600px) {
+  .entry { padding:80px 14px 36px }
+  .entry-tools { top:15px; right:15px }
+  .login h1 { font-size:24px; margin-bottom:21px }
+  .login-side .brand { font-size:22px }
+  .resume-card { gap:12px; padding:16px 13px; align-items:flex-start }
+  .resume-card strong { font-size:16px }
+  .resume-card .hh-logo,.resume-card .tile { height:33px; width:33px; font-size:16px }
+  .resume-card .tile svg,.resume-card > svg { width:18px }
+  .resume-card > svg { align-self:center }
+  .resume-meta { gap:4px 14px; font-size:12px }
+  .resume-card-body .resume-meta span:last-child { flex-basis:100% }
+  .resume-dialog { width:calc(100% - 16px); max-height:95dvh; border-radius:16px }
+  .resume-dialog > header { padding:10px 12px; font-size:12px; gap:4px }
+  .resume-dialog > footer { padding:10px 12px }
+  .resume-dialog > footer .actions { justify-content:center; gap:7px }
+  .resume-paper { padding-block:18px }
+  .resume-paper h3 { margin-top:15px; padding-top:12px }
+  .resume-dialog > footer button { width:100% }
+  .resume-dialog .editor .actions { flex-direction:column; align-items:stretch }
+  .resume-list > .actions button { font-size:12px; padding:8px }
+  .resume-list > .actions .actions { gap:6px }
+}
+@media(max-height:500px) { .resume-dialog > footer { position:static } }
+
+.resume-dialog:has(.employer) { width:min(850px,calc(100% - 32px)) }
+.career-summary { color:var(--accent); font-weight:750 }
+.experience-title { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
+.experience-title span { color:var(--accent); font-size:16px; letter-spacing:-.015em }
+.employer { border:1px solid var(--line); border-radius:16px; padding:21px 23px }
+.employer header { display:flex; align-items:center; gap:14px }
+.employer .tile { width:38px; height:38px; border-radius:50%; background:var(--soft); color:var(--muted) }
+.employer h4,.career-step h5 { margin:0; font-size:17px; line-height:1.4; font-weight:790; letter-spacing:-.02em; overflow-wrap:anywhere }
+.employer header div > span { color:var(--muted); font-size:13px; font-weight:650 }
+.career-step { position:relative; padding:22px 0 0 52px }
+.career-step::before,.career-step::after { content:""; position:absolute; background:var(--line); left:18px; width:2px; top:46px; bottom:-21px }
+.career-step:last-child::before { bottom:4px }
+.career-step::after { left:15px; top:30px; height:8px; width:8px; border-radius:50%; background:var(--accent) }
+.career-step h5 { font-size:16px }
+.career-period { display:flex; gap:4px 12px; flex-wrap:wrap; align-items:baseline; margin:4px 0 0; font-size:14px; font-variant-numeric:tabular-nums; color:var(--accent); font-weight:700 }
+.career-period span + span { font-weight:550; color:var(--muted); font-size:13px }
+.career-step .preserve { font-size:14px; margin-top:11px; font-weight:500 }
+@media(max-width:600px) {
+  .resume-dialog:has(.employer) { width:calc(100% - 16px) }
+  .employer { padding:15px 12px }
+  .employer .tile { width:30px; height:30px }
+  .employer header { gap:9px }
+  .career-step { padding:17px 0 0 20px }
+  .career-step::before { left:4px; top:38px; bottom:-16px }
+  .career-step::after { left:1px; top:25px }
+  .career-period { font-size:13px }
+  .experience-title span { font-size:15px }
+}
+
+/* Resume editor and skill tags */
+.resume-dialog { scroll-padding-block:80px 100px }
+.resume-dialog:has(.resume-edit) { width:min(810px,calc(100% - 32px)) }
+.resume-dialog .resume-edit { padding-bottom:0 }
+.resume-fields,.edit-section,.company-edit,.role-edit,.skill-edit { display:grid; grid-template-columns:minmax(0,1fr); gap:13px }
+.resume-fields { padding:0; border:none; gap:23px }
+.edit-section { border-top:1px solid var(--line); padding-top:18px }
+.edit-row { display:flex; align-items:center; gap:10px }
+.edit-row.spread { flex-wrap:wrap; justify-content:space-between }
+.resume-edit h3,.free-text { font-size:17px; font-weight:800; letter-spacing:-.025em }
+.resume-edit .plain { font-size:13px; justify-self:start }
+.company-edit,.skill-edit,.resume-paper .skill-tags { border:1px solid var(--line); border-radius:16px; padding:19px }
+.company-edit .tile { flex:none; width:38px; height:38px; border-radius:12px }
+.company-edit > .edit-row input { font-size:16px; font-weight:750 }
+.company-edit .icon-btn:hover,.skill-tags .icon-btn:hover { background:var(--soft); color:var(--warn) }
+.role-edit { margin:3px 0 0 18px; padding-left:28px; border-left:1px solid var(--line); position:relative }
+.role-edit::before { position:absolute; content:""; top:5px; left:-5px; width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px var(--panel) }
+.role-edit + .role-edit { margin-top:14px }
+.role-edit > .edit-row:first-child { align-items:flex-end }
+.role-edit > .edit-row:first-child label { flex:1 }
+.role-edit .icon-btn { margin-bottom:4px }
+.role-edit .checkbox { padding:0; cursor:pointer }
+.role-period { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.role-period input:disabled { opacity:.45 }
+.role-edit small { color:var(--accent); font-weight:700; font-size:13px }
+.company-edit .plain { margin-left:38px }
+.skill-tags { display:flex; flex-wrap:wrap; list-style:none; gap:8px; padding:0; margin:0 }
+.resume-paper .skill-tags { margin-top:12px }
+.skill-tags li { display:flex; align-items:center; border-radius:7px; color:var(--ink); background:var(--soft); font-size:14px; font-weight:620; padding:4px 10px }
+.skill-tags span { overflow-wrap:anywhere }
+.skill-tags .icon-btn { width:28px; min-height:28px; height:28px; margin:-3px -7px -3px 3px }
+.skill-edit small { margin-top:-7px; font-size:12px }
+.skill-edit .secondary { flex:none; min-height:45px }
+.resume-edit footer { position:sticky; bottom:0; border-top:1px solid var(--line); margin-inline:calc(-1 * var(--pad)); padding:15px var(--pad); background:var(--panel); z-index:1 }
+.resume-edit footer .edit-row { flex-wrap:wrap; justify-content:flex-end }
+.resume-edit footer small { margin-right:auto; font-size:13px }
+.resume-edit footer p { margin-bottom:8px }
+@media(max-width:600px) {
+  .resume-dialog:has(.resume-edit) { width:calc(100% - 16px); --pad:14px }
+  .resume-fields { gap:16px }
+  .role-edit { margin-left:0; border-left:none; padding-left:0 }
+  .role-edit::before,.company-edit .tile,.skill-edit button span { display:none }
+  .role-edit + .role-edit { border-top:1px solid var(--line); padding-top:14px; margin-top:4px }
+  .company-edit,.skill-edit,.resume-paper .skill-tags { padding:12px }
+  .company-edit .plain { margin:0 }
+  .role-period { grid-template-columns:minmax(0,1fr) }
+  .resume-edit footer { padding-block:9px }
+  .resume-edit footer small { flex-basis:100%; font-size:11px }
+  .resume-edit footer .edit-row { gap:5px }
+  .resume-edit footer button { font-size:13px; padding:8px; flex:auto }
+  .skill-edit .secondary { padding:9px 12px }
+  .skill-tags li { font-size:13px }
+}
+@media(max-height:520px) { .resume-edit footer { position:static } }
