@@ -94,3 +94,5 @@ backend/vacancy_service/bin/
 .tools/
 .vscode
 /scripts
+
+/.openclaw/

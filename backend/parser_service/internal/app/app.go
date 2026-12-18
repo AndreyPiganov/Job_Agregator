@@ -31,6 +31,8 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		switch name {
 		case "hh":
 			sources = append(sources, hh.New(httpjson.New(cfg.HTTPTimeout, cfg.RequestDelay, cfg.HTTPUserAgent, cfg.HHAccessToken), "https://api.hh.ru", cfg.Query, cfg.HHArea, cfg.MaxPages, cfg.PageSize, logger))
+		case "hh_browser":
+			return runBrowser(ctx, cfg, vacancy.New(connection, cfg.GRPCTimeout), logger)
 		case "hh_html":
 			sources = append(sources, hhhtml.New(hhhtml.Options{
 				UserAgent: cfg.HTTPUserAgent, Query: cfg.Query, Area: cfg.HHArea,
@@ -45,6 +47,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+
 	if len(sources) == 0 {
 		logger.Warn("no source adapters registered; parser is idle, no data will be fetched")
 		<-ctx.Done()

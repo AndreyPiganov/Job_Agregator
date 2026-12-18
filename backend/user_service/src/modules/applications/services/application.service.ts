@@ -45,6 +45,18 @@ export class ApplicationService {
     };
   }
 
+  /**
+   * Returns the stored browser session state for HH.ru parsing.
+   * Used by gateway to trigger vacancy parsing via hh_browser_service.
+   */
+  async getHhSession(userId: string): Promise<{ storage_state: string; connected: boolean }> {
+    const settings = await this.repo.settings(userId);
+    return {
+      storage_state: settings.hhSession ?? '',
+      connected: Boolean(settings.hhSession),
+    };
+  }
+
   async settings({ user_id: userId, settings, telegram_preferences, analysis_resume_id }: UpdateSettingsRequest) {
     if ([settings, telegram_preferences, analysis_resume_id].filter((value) => value != null).length !== 1) {
       throw AppError.invalidArgument('Выбери один набор настроек.');

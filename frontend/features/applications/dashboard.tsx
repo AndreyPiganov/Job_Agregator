@@ -66,6 +66,7 @@ export function Dashboard() {
   const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [parsing, setParsing] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -75,6 +76,42 @@ export function Dashboard() {
       else setMessage((error as Error).message);
     }
   }, []);
+
+  const parseVacancies = useCallback(async () => {
+    setParsing(true);
+    setMessage('');
+    try {
+      // Start async parsing
+      const startResult = await api<{ taskId: string; status: string }>('vacancies/parse', 'POST', {});
+      setMessage('Парсинг запущен...');
+      
+      while (true) {
+        const task = await api<{
+          status: string;
+          pages?: number;
+          createdVacancies?: number;
+          skippedVacancies?: number;
+          error?: string;
+        }>(`vacancies/parse/${startResult.taskId}`, 'GET');
+        
+        if (task.status === 'completed') {
+          setMessage(`Парсинг завершён: сохранено ${task.createdVacancies ?? 0}, пропущено: ${task.skippedVacancies ?? 0}`);
+          await reload();
+          break;
+        } else if (task.status === 'failed') {
+          setMessage(`Ошибка парсинга: ${task.error ?? 'неизвестная ошибка'}`);
+          break;
+        }
+        setMessage(`Обработано страниц: ${task.pages ?? 0} · Сохранено вакансий: ${task.createdVacancies ?? 0}`);
+        await new Promise(resolve => setTimeout(resolve, 5000));
+      }
+    } catch (error) {
+      if (error instanceof SessionExpired) setWorkspace(null);
+      else setMessage((error as Error).message);
+    } finally {
+      setParsing(false);
+    }
+  }, [reload]);
 
   useEffect(() => { void reload(); }, [reload]);
 
@@ -278,9 +315,14 @@ export function Dashboard() {
           {(view === 'vacancies' || view === 'applications' || view === 'today') &&
             <button className="secondary" type="button" disabled={busy}
               onClick={() => showCatalog ? setCatalogRefresh((value) => value + 1) : void act(reload)}><Icon name="refresh" size={16}/>Обновить</button>}
-          {view === 'vacancies' && <button type="button" onClick={() => adding ? closeForm() : startVacancy()}>
-            <Icon name={adding ? 'close' : 'plus'} size={17}/>{adding ? 'Закрыть форму' : 'Добавить вакансию'}
-          </button>}
+          {view === 'vacancies' && <>
+            <button type="button" disabled={parsing} onClick={() => void parseVacancies()}>
+              <Icon name="refresh" size={16}/>{parsing ? 'Парсинг...' : 'Запустить парсинг'}
+            </button>
+            <button type="button" onClick={() => adding ? closeForm() : startVacancy()}>
+              <Icon name={adding ? 'close' : 'plus'} size={17}/>{adding ? 'Закрыть форму' : 'Добавить вакансию'}
+            </button>
+          </>}
         </div>
       </header>
       {message && <p className="notice" role="alert">{message}</p>}

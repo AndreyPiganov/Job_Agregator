@@ -10,25 +10,29 @@ import (
 )
 
 type Config struct {
-	Sources            []string
-	Query              string
-	HHArea             string
-	TrudvsemRegion     string
-	HHAccessToken      string
-	HHHTMLDelay        time.Duration
-	HHHTMLCooldown     time.Duration
-	HHHTMLMaxVacancies int
-	HTTPUserAgent      string
-	HTTPTimeout        time.Duration
-	RequestDelay       time.Duration
-	MaxPages           int
-	PageSize           int
-	VacancyGRPCURL     string
-	GRPCTimeout        time.Duration
-	Interval           time.Duration
-	SourceTimeout      time.Duration
-	BatchSize          int
-	LogLevel           slog.Level
+	QueueAddr, QueuePassword string
+	Hourly                   bool
+	Sources                  []string
+	Query                    string
+	HHArea                   string
+	TrudvsemRegion           string
+	HHAccessToken            string
+	HHBrowserURL             string
+	HHBrowserToken           string
+	HHHTMLDelay              time.Duration
+	HHHTMLCooldown           time.Duration
+	HHHTMLMaxVacancies       int
+	HTTPUserAgent            string
+	HTTPTimeout              time.Duration
+	RequestDelay             time.Duration
+	MaxPages                 int
+	PageSize                 int
+	VacancyGRPCURL           string
+	GRPCTimeout              time.Duration
+	Interval                 time.Duration
+	SourceTimeout            time.Duration
+	BatchSize                int
+	LogLevel                 slog.Level
 }
 
 func Load() (Config, error) {
@@ -75,13 +79,14 @@ func Load() (Config, error) {
 	}
 	cfg.Query, cfg.HHArea, cfg.TrudvsemRegion = value("PARSER_QUERY", ""), value("HH_AREA", ""), value("TRUDVSEM_REGION", "")
 	cfg.HHAccessToken, cfg.HTTPUserAgent = value("HH_ACCESS_TOKEN", ""), value("PARSER_HTTP_USER_AGENT", "")
+	cfg.HHBrowserURL, cfg.HHBrowserToken = value("HH_BROWSER_URL", ""), value("HH_BROWSER_TOKEN", "")
 	seen := map[string]bool{}
 	for _, name := range strings.Split(value("PARSER_SOURCES", ""), ",") {
 		name = strings.TrimSpace(name)
 		if name == "" || seen[name] {
 			continue
 		}
-		if name != "hh" && name != "hh_html" && name != "trudvsem" {
+		if name != "hh" && name != "hh_html" && name != "hh_browser" && name != "trudvsem" {
 			return Config{}, fmt.Errorf("unsupported parser source %q", name)
 		}
 		seen[name] = true
@@ -90,7 +95,18 @@ func Load() (Config, error) {
 	if seen["hh"] && seen["hh_html"] {
 		return Config{}, fmt.Errorf("enable only one HH adapter: hh or hh_html")
 	}
-	if len(cfg.Sources) > 0 && cfg.HTTPUserAgent == "" {
+	if seen["hh_browser"] && (cfg.HHBrowserURL == "" || cfg.HHBrowserToken == "") {
+		return Config{}, fmt.Errorf("HH_BROWSER_URL and HH_BROWSER_TOKEN are required when hh_browser source is enabled")
+	}
+	if seen["hh_browser"] {
+		if len(cfg.Sources) != 1 {
+			return Config{}, fmt.Errorf("hh_browser requires a dedicated worker")
+		}
+		cfg.QueueAddr = value("PARSER_REDIS_ADDR", "localhost:6379")
+		cfg.QueuePassword = os.Getenv("REDIS_PASSWORD")
+		cfg.Hourly = value("HH_PARSING_HOURLY", "true") == "true"
+	}
+	if !seen["hh_browser"] && len(cfg.Sources) > 0 && cfg.HTTPUserAgent == "" {
 		return Config{}, fmt.Errorf("PARSER_HTTP_USER_AGENT is required when sources are enabled; include application name and contact")
 	}
 	if strings.ContainsAny(cfg.HTTPUserAgent+cfg.HHAccessToken, "\r\n") {

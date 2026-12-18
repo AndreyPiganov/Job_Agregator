@@ -26,7 +26,13 @@ func New(sources []usecase.Source, writer usecase.VacancyWriter, batchSize int, 
 	if sourceTimeout <= 0 {
 		return nil, fmt.Errorf("source timeout must be positive")
 	}
-	return &UseCase{sources: append([]usecase.Source(nil), sources...), writer: writer, batchSize: batchSize, sourceTimeout: sourceTimeout, logger: logger}, nil
+	return &UseCase{
+		sources:       append([]usecase.Source(nil), sources...),
+		writer:        writer,
+		batchSize:     batchSize,
+		sourceTimeout: sourceTimeout,
+		logger:        logger,
+	}, nil
 }
 
 // RunOnce processes sources independently. A failed source does not block others.

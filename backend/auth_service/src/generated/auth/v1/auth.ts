@@ -5,10 +5,10 @@
 // source: auth/v1/auth.proto
 
 /* eslint-disable */
-import { GrpcMethod, GrpcStreamMethod } from '@nestjs/microservices';
-import { Observable } from 'rxjs';
+import { GrpcMethod, GrpcStreamMethod } from "@nestjs/microservices";
+import { Observable } from "rxjs";
 
-export const protobufPackage = 'jobaggregator.auth.v1';
+export const protobufPackage = "jobaggregator.auth.v1";
 
 export interface RegisterRequest {
   email?: string | undefined;
@@ -74,7 +74,7 @@ export interface LogoutResponse {
   revoked: boolean;
 }
 
-export const JOBAGGREGATOR_AUTH_V1_PACKAGE_NAME = 'jobaggregator.auth.v1';
+export const JOBAGGREGATOR_AUTH_V1_PACKAGE_NAME = "jobaggregator.auth.v1";
 
 /**
  * AuthService owns user authentication and session lifecycle. Authorization
@@ -116,17 +116,17 @@ export interface AuthServiceController {
 
 export function AuthServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ['register', 'login', 'refreshToken', 'validateAccessToken', 'logout'];
+    const grpcMethods: string[] = ["register", "login", "refreshToken", "validateAccessToken", "logout"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
-      GrpcMethod('AuthService', method)(constructor.prototype[method], method, descriptor);
+      GrpcMethod("AuthService", method)(constructor.prototype[method], method, descriptor);
     }
     const grpcStreamMethods: string[] = [];
     for (const method of grpcStreamMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
-      GrpcStreamMethod('AuthService', method)(constructor.prototype[method], method, descriptor);
+      GrpcStreamMethod("AuthService", method)(constructor.prototype[method], method, descriptor);
     }
   };
 }
 
-export const AUTH_SERVICE_NAME = 'AuthService';
+export const AUTH_SERVICE_NAME = "AuthService";
