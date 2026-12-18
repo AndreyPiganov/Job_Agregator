@@ -1,54 +1,37 @@
 services:
   postgres:
-    image: postgres:16-alpine
-    container_name: postgres
-    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      POSTGRES_DB: ${POSTGRES_DB:-job}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    volumes:
-      - postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 10s
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
-    networks:
-      - job-network
+
+  redis:
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    read_only: true
+    tmpfs:
+      - /data
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-file: "5"
 
   vacancy_service:
-    container_name: vacancy_service
-    restart: unless-stopped
-    init: true
     build:
-      context: ./vacancy_service
-      dockerfile: Dockerfile_prod
-    ports:
-      - "127.0.0.1:${VACANCY_PORT:-5003}:5003"
-    volumes:
-      - ./var/log/vacancy_service:/var/log/vacancy-service
+      target: production
+    expose:
+      - "50051"
     environment:
-      PORT: "5003"
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      LOG_DIR: /var/log/vacancy-service
-    depends_on:
-      postgres:
-        condition: service_healthy
-        restart: true
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5003/health"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
       start_period: 10s
     read_only: true
     tmpfs:
@@ -56,16 +39,100 @@ services:
     security_opt:
       - no-new-privileges:true
     logging:
-      driver: json-file
       options:
-        max-size: "10m"
         max-file: "5"
-    networks:
-      - job-network
 
-networks:
-  job-network:
-    driver: bridge
+  parser_service:
+    # Source selection and HH HTML limits are inherited from docker-compose.yml.
+    build:
+      target: production
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-file: "5"
 
-volumes:
-  postgres:
+  auth_service:
+    build:
+      target: production
+    expose:
+      - "5005"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${AUTH_DATABASE_URL:?AUTH_DATABASE_URL is required}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      JWT_ACCESS_PRIVATE_KEY_BASE64: ${JWT_ACCESS_PRIVATE_KEY_BASE64:?JWT_ACCESS_PRIVATE_KEY_BASE64 is required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-file: "5"
+
+  user_service:
+    build:
+      target: production
+    expose:
+      - "5000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${USER_DATABASE_URL:?USER_DATABASE_URL is required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-file: "5"
+
+  gateway_service:
+    build:
+      target: production
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      JWT_ACCESS_PUBLIC_KEY_BASE64: ${JWT_ACCESS_PUBLIC_KEY_BASE64:?JWT_ACCESS_PUBLIC_KEY_BASE64 is required}
+    healthcheck:
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-file: "5"
+
+  web_app:
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      APP_PUBLIC_ORIGIN: ${APP_PUBLIC_ORIGIN:?Set the public HTTPS origin of the dashboard}
+
+  nginx:
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-file: "5"

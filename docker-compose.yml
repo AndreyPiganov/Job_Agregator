@@ -4,12 +4,8 @@ services:
     container_name: postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-root}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-example}
       POSTGRES_DB: ${POSTGRES_DB:-job}
       PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5425}:5432"
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
@@ -21,40 +17,291 @@ services:
     networks:
       - job-network
 
+  redis:
+    container_name: redis
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./inf/redis
+      dockerfile: Dockerfile
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+    networks:
+      - job-network
+
   vacancy_service:
     container_name: vacancy_service
     restart: unless-stopped
     init: true
     build:
-      context: ./vacancy_service
-      dockerfile: Dockerfile_dev
-    ports:
-      - "127.0.0.1:${VACANCY_PORT:-5003}:5003"
+      context: ./backend/vacancy_service
+      dockerfile: Dockerfile
     volumes:
-      - ./vacancy_service:/app
       - ./var/log/vacancy_service:/var/log/vacancy-service
-      - go-mod-cache:/go/pkg/mod
-      - go-build-cache:/root/.cache/go-build
     environment:
-      PORT: "5003"
-      DATABASE_URL: postgresql://${POSTGRES_USER:-root}:${POSTGRES_PASSWORD:-example}@postgres:5432/${POSTGRES_DB:-job}?schema=public
-      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      GRPC_PORT: "50051"
       LOG_DIR: /var/log/vacancy-service
     depends_on:
       postgres:
         condition: service_healthy
         restart: true
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5003/health"]
+      test: ["CMD", "/usr/local/bin/vacancy-healthcheck"]
       interval: 10s
       timeout: 3s
       retries: 5
-      start_period: 20s
     logging:
       driver: json-file
       options:
         max-size: "10m"
-        max-file: "3"
+    networks:
+      - job-network
+
+  parser_service:
+    profiles: ["parser"]
+    container_name: parser_service
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./backend/parser_service
+      dockerfile: Dockerfile
+    environment:
+      VACANCY_GRPC_URL: vacancy_service:50051
+      PARSER_GRPC_TIMEOUT: ${PARSER_GRPC_TIMEOUT:-10s}
+      PARSER_INTERVAL: ${PARSER_INTERVAL:-30m}
+      PARSER_SOURCE_TIMEOUT: ${PARSER_SOURCE_TIMEOUT:-5m}
+      PARSER_BATCH_SIZE: ${PARSER_BATCH_SIZE:-100}
+      PARSER_SOURCES: ${PARSER_SOURCES:-}
+      PARSER_QUERY: ${PARSER_QUERY:-}
+      PARSER_MAX_PAGES: ${PARSER_MAX_PAGES:-3}
+      PARSER_PAGE_SIZE: ${PARSER_PAGE_SIZE:-20}
+      PARSER_HTTP_TIMEOUT: ${PARSER_HTTP_TIMEOUT:-15s}
+      PARSER_REQUEST_DELAY: ${PARSER_REQUEST_DELAY:-1s}
+      PARSER_HTTP_USER_AGENT: ${PARSER_HTTP_USER_AGENT:-}
+      HH_AREA: ${HH_AREA:-}
+      HH_ACCESS_TOKEN: ${HH_ACCESS_TOKEN:-}
+      HH_HTML_REQUEST_DELAY: ${HH_HTML_REQUEST_DELAY:-5s}
+      HH_HTML_COOLDOWN: ${HH_HTML_COOLDOWN:-1h}
+      HH_HTML_MAX_VACANCIES: ${HH_HTML_MAX_VACANCIES:-20}
+      TRUDVSEM_REGION: ${TRUDVSEM_REGION:-}
+    depends_on:
+      vacancy_service:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+    networks:
+      - job-network
+
+  auth_service:
+    container_name: auth_service
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./backend/auth_service
+      dockerfile: Dockerfile
+    volumes:
+      - ./var/log/auth_service:/var/log/auth-service
+    environment:
+      GRPC_HOST: 0.0.0.0
+      GRPC_PORT: "5005"
+      USER_GRPC_URL: user_service:5000
+      USER_GRPC_TIMEOUT_MS: ${USER_GRPC_TIMEOUT_MS:-3000}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "1"
+      REDIS_CONNECT_TIMEOUT_MS: ${REDIS_CONNECT_TIMEOUT_MS:-500}
+      AUTH_SESSION_NAMESPACE: ${AUTH_SESSION_NAMESPACE:-job-aggregator:auth}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-600}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-2592000}
+      JWT_ISSUER: ${JWT_ISSUER:-job-aggregator-auth}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-job-aggregator-services}
+      LOG_DIR: /var/log/auth-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+        restart: true
+      redis:
+        condition: service_healthy
+        restart: true
+      user_service:
+        condition: service_started
+        restart: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+    networks:
+      - job-network
+
+  user_service:
+    container_name: user_service
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./backend/user_service
+      dockerfile: Dockerfile
+    volumes:
+      - ./var/log/user_service:/var/log/user-service
+    environment:
+      GRPC_HOST: 0.0.0.0
+      GRPC_PORT: "5000"
+      LOG_DIR: /var/log/user-service
+      APPLICATION_WORKER_ENABLED: ${APPLICATION_WORKER_ENABLED:-true}
+      APPLICATION_AI_URL: ${APPLICATION_AI_URL:-https://api.openai.com/v1/chat/completions}
+      APPLICATION_AI_KEY: ${APPLICATION_AI_KEY:-}
+      APPLICATION_AI_MODEL: ${APPLICATION_AI_MODEL:-}
+      APPLICATION_TELEGRAM_BOT: ${APPLICATION_TELEGRAM_BOT:-}
+      APPLICATION_TELEGRAM_TOKEN: ${APPLICATION_TELEGRAM_TOKEN:-}
+      APPLICATION_IMAP_HOST: ${APPLICATION_IMAP_HOST:-}
+      APPLICATION_IMAP_USER: ${APPLICATION_IMAP_USER:-}
+      APPLICATION_IMAP_PASSWORD: ${APPLICATION_IMAP_PASSWORD:-}
+      APPLICATION_IMAP_FOLDER: ${APPLICATION_IMAP_FOLDER:-}
+      APPLICATION_IMAP_OWNER: ${APPLICATION_IMAP_OWNER:-}
+      HH_BROWSER_URL: http://hh_browser_service:3080/
+      HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
+      HH_SESSION_KEY: ${HH_SESSION_KEY:-}
+      HH_LIVE_SUBMISSIONS: ${HH_LIVE_SUBMISSIONS:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+        restart: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+    networks:
+      - job-network
+
+  gateway_service:
+    container_name: gateway_service
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./backend/gateway_service
+      dockerfile: Dockerfile
+    volumes:
+      - ./var/log/gateway_service:/var/log/gateway-service
+    environment:
+      LOG_DIR: /var/log/gateway-service
+      HH_PARSING_HOURLY: ${HH_PARSING_HOURLY:-true}
+      HH_BROWSER_URL: http://hh_browser_service:3080
+      HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
+      APP_ENROLLMENT_TOKEN: ${APP_ENROLLMENT_TOKEN:-}
+      PORT: "3000"
+      AUTH_GRPC_URL: auth_service:5005
+      AUTH_GRPC_TIMEOUT_MS: ${AUTH_GRPC_TIMEOUT_MS:-3000}
+      USER_GRPC_URL: user_service:5000
+      USER_GRPC_TIMEOUT_MS: ${USER_GRPC_TIMEOUT_MS:-3000}
+      VACANCY_GRPC_URL: vacancy_service:50051
+      VACANCY_GRPC_TIMEOUT_MS: ${VACANCY_GRPC_TIMEOUT_MS:-3000}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      REDIS_CONNECT_TIMEOUT_MS: ${REDIS_CONNECT_TIMEOUT_MS:-500}
+      CACHE_TTL_MS: ${CACHE_TTL_MS:-15000}
+      CACHE_NAMESPACE: ${CACHE_NAMESPACE:-job-aggregator:gateway}
+      CACHE_FAILURE_COOLDOWN_MS: ${CACHE_FAILURE_COOLDOWN_MS:-5000}
+      JWT_ISSUER: ${JWT_ISSUER:-job-aggregator-auth}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-job-aggregator-services}
+    depends_on:
+      vacancy_service:
+        condition: service_healthy
+        restart: true
+      auth_service:
+        condition: service_started
+        restart: true
+      user_service:
+        condition: service_started
+        restart: true
+      redis:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+    networks:
+      - job-network
+
+  web_app:
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./frontend
+      target: production
+    environment:
+      GATEWAY_URL: http://gateway_service:3000
+      APP_PUBLIC_ORIGIN: ${APP_PUBLIC_ORIGIN:-http://localhost}
+    depends_on:
+      gateway_service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3100/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - job-network
+
+  hh_browser_service:
+    profiles: ["hh-browser"]
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./backend/hh_browser_service
+      target: production
+    environment:
+      HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
+      HH_LIVE_SUBMISSIONS: ${HH_LIVE_SUBMISSIONS:-false}
+      CAPTCHA_AI_URL: ${CAPTCHA_AI_URL:-https://api.openai.com/v1/chat/completions}
+      CAPTCHA_AI_KEY: ${CAPTCHA_AI_KEY:-}
+      CAPTCHA_AI_MODEL: ${CAPTCHA_AI_MODEL:-gpt-4o}
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=${HH_BROWSER_SECCOMP_PROFILE:-./backend/hh_browser_service/chromium-seccomp.json}
+    shm_size: 256mb
+    networks:
+      - job-network
+
+  nginx:
+    container_name: nginx
+    restart: unless-stopped
+    init: true
+    build:
+      context: ./inf/nginx
+      dockerfile: Dockerfile
+    depends_on:
+      gateway_service:
+        condition: service_healthy
+        restart: true
+      web_app:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/nginx-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
     networks:
       - job-network
 
@@ -64,5 +311,3 @@ networks:
 
 volumes:
   postgres:
-  go-mod-cache:
-  go-build-cache:

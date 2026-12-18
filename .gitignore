@@ -69,6 +69,9 @@ lerna-debug.log*
 .env.test.local
 .env.production.local
 .env.local
+.env.hh-*
+**/.hh-token-*
+backend/parser_service/bin/
 
 # temp directory
 .temp
@@ -85,3 +88,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 s
 
 db-volumes
+
+
+backend/vacancy_service/bin/
+.tools/
+.vscode
+/scripts
+
+/.openclaw/

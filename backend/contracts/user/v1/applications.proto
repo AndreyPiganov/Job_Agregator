@@ -1,0 +1,212 @@
+syntax = "proto3";
+
+package jobaggregator.user.v1;
+
+import "buf/validate/validate.proto";
+
+service ApplicationService {
+  rpc GetWorkspace (GetWorkspaceRequest) returns (GetWorkspaceResponse);
+  rpc UpdateSettings (UpdateSettingsRequest) returns (UpdateSettingsResponse);
+  rpc SaveVacancy (SaveVacancyRequest) returns (SaveVacancyResponse);
+  rpc DraftVacancy (DraftVacancyRequest) returns (DraftVacancyResponse);
+  rpc ReviewVacancy (ReviewVacancyRequest) returns (ReviewVacancyResponse);
+  rpc QueueVacancy (QueueVacancyRequest) returns (QueueVacancyResponse);
+  rpc CreateConnectionCode (CreateConnectionCodeRequest) returns (CreateConnectionCodeResponse);
+  rpc FinishHhConnection (FinishHhConnectionRequest) returns (FinishHhConnectionResponse);
+  rpc Disconnect (DisconnectRequest) returns (DisconnectResponse);
+  rpc StartHhConnection (StartHhConnectionRequest) returns (StartHhConnectionResponse);
+  rpc VerifyHhConnection (VerifyHhConnectionRequest) returns (VerifyHhConnectionResponse);
+  // Переподтянуть резюме с hh.ru по уже сохранённой сессии.
+  rpc ResyncHh (ResyncHhRequest) returns (ResyncHhResponse);
+  
+  // GetHhSession returns the stored browser session state for HH.ru parsing.
+  // This is used by gateway to trigger vacancy parsing via hh_browser_service.
+  rpc GetHhSession (GetHhSessionRequest) returns (GetHhSessionResponse);
+  
+  // ListHhConnectedUsers returns IDs of all users with active HH.ru connections.
+  // Used by scheduler to run automatic parsing for connected users.
+  rpc ListHhConnectedUsers (ListHhConnectedUsersRequest) returns (ListHhConnectedUsersResponse);
+}
+
+message GetWorkspaceRequest {
+  string user_id = 1;
+}
+
+message ApplicationSettings {
+  repeated string tracks = 1;
+  uint32 minimum_salary_rub = 2;
+  bool remote_only = 3;
+  uint32 minimum_match = 4;
+  uint32 daily_limit = 5;
+  string mode = 6;
+  string resume_id = 7;
+  string hh_resume_id = 8;
+  // storage_state is the browser session state for HH.ru (internal use only).
+  optional string storage_state = 9;
+}
+
+message UpdateSettingsRequest {
+  string user_id = 1;
+  ApplicationSettings settings = 2;
+  TelegramNotificationPreferences telegram_preferences = 3;
+  optional string analysis_resume_id = 4;
+}
+
+message TelegramNotificationPreferences {
+  repeated string disabled_events = 1;
+}
+
+message ApplicationVacancy {
+  string id = 1;
+  string hh_id = 2;
+  string url = 3;
+  string title = 4;
+  string description = 5;
+  uint32 salary_max_rub = 6;
+  string work_format = 7;
+  string state = 8;
+  optional uint32 score = 9;
+  repeated string gaps = 10;
+  string cover_letter = 11;
+  string reason = 12;
+  string created_at = 13;
+  string updated_at = 14;
+  string source = 15;
+}
+
+message ApplicationVacancyInput {
+  string url = 1;
+  string title = 2;
+  string description = 3;
+  uint32 salary_max_rub = 4;
+  string work_format = 5;
+}
+
+message SaveVacancyRequest {
+  string user_id = 1;
+  ApplicationVacancyInput vacancy = 2;
+}
+
+message DraftVacancyRequest {
+  string user_id = 1;
+  string id = 2;
+}
+
+message ReviewVacancyRequest {
+  string user_id = 1;
+  string id = 2;
+  string cover_letter = 3;
+}
+
+message QueueVacancyRequest {
+  string user_id = 1;
+  string id = 2;
+  string cover_letter = 3;
+}
+
+message ApplicationConnectionStatus {
+  bool hh_connected = 1;
+  bool telegram_connected = 2;
+  bool live_enabled = 3;
+  repeated string hh_resume_ids = 4;
+}
+
+// Резюме, подтянутое с hh.ru после привязки аккаунта.
+message HhResume {
+  string id = 1; // хэш/ID резюме на hh.ru
+  string title = 2;
+  string description = 3;
+  uint32 views = 4;
+  uint32 invitations = 5;
+  string url = 6;
+  string source = 7; // "hh" — источник, "manual" — создано в платформе
+}
+
+message ApplicationWorkspace {
+  ApplicationSettings settings = 1;
+  repeated ApplicationVacancy vacancies = 2;
+  ApplicationConnectionStatus connections = 3;
+  TelegramNotificationPreferences telegram_preferences = 4;
+  repeated HhResume resumes = 5;
+}
+
+message CreateConnectionCodeRequest {
+  string user_id = 1;
+  string provider = 2;
+}
+
+message ApplicationConnectionCode {
+  string code = 1;
+  string url = 2;
+  uint32 expires_in = 3;
+}
+
+message FinishHhConnectionRequest {
+  string code = 1;
+  string storage_state = 2;
+}
+
+message DisconnectRequest {
+  string user_id = 1;
+  string provider = 2;
+}
+
+message StartHhConnectionRequest {
+  string user_id = 1;
+  string identifier = 2; // email или телефон для входа на hh.ru
+}
+
+message StartHhConnectionResponse {
+  string connect_id = 1;
+}
+
+message VerifyHhConnectionRequest {
+  string connect_id = 1;
+  string code = 2; // код из email/SMS hh.ru
+  string user_id = 3; // пользователь из JWT в gateway
+}
+
+message VerifyHhConnectionResponse {
+  ApplicationConnectionStatus connections = 1;
+}
+
+message ResyncHhRequest {
+  string user_id = 1;
+}
+
+message ResyncHhResponse {
+  ApplicationConnectionStatus connections = 1;
+}
+
+message GetWorkspaceResponse { ApplicationWorkspace workspace = 1; }
+message UpdateSettingsResponse { ApplicationWorkspace workspace = 1; }
+message SaveVacancyResponse { ApplicationVacancy vacancy = 1; }
+message DraftVacancyResponse { ApplicationVacancy vacancy = 1; }
+message ReviewVacancyResponse { ApplicationVacancy vacancy = 1; }
+message QueueVacancyResponse { ApplicationVacancy vacancy = 1; }
+message CreateConnectionCodeResponse { ApplicationConnectionCode code = 1; }
+message FinishHhConnectionResponse { ApplicationConnectionStatus connections = 1; }
+message DisconnectResponse { ApplicationConnectionStatus connections = 1; }
+
+message GetHhSessionRequest {
+  string user_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message GetHhSessionResponse {
+  // storage_state is the JSON-encoded browser session state. Empty if not connected.
+  string storage_state = 1;
+  
+  // connected indicates whether the user has an active HH session.
+  bool connected = 2;
+}
+
+
+message ListHhConnectedUsersRequest {
+  // Optional filter: only return users who were active within this many days.
+  // If not set, returns all connected users.
+  optional uint32 active_within_days = 1;
+}
+
+message ListHhConnectedUsersResponse {
+  repeated string user_ids = 1;
+}

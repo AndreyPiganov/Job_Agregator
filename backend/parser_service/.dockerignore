@@ -1,0 +1,9 @@
+bin
+tmp
+.git
+.env
+.env.*
+.hh-token-*
+*.log
+*.test
+coverage.out

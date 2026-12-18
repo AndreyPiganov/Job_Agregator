@@ -1,0 +1,17 @@
+version: v2
+
+modules:
+  - path: backend/contracts
+  - path: backend/third_party/protovalidate
+
+lint:
+  ignore:
+    - backend/third_party/protovalidate
+  use:
+    - STANDARD
+  except:
+    - PACKAGE_DIRECTORY_MATCH
+
+breaking:
+  use:
+    - FILE

@@ -1,0 +1,11 @@
+bin
+dist
+tmp
+.env
+.git
+.gitignore
+.DS_Store
+*.log
+*.test
+coverage.out
+Dockerfile

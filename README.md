@@ -1,187 +1,338 @@
 # Job Aggregator
 
-Сервис для хранения, обновления и поиска вакансий. Сейчас в проекте полностью
-реализован `vacancy_service`: HTTP API на Go, PostgreSQL, фильтрация, сортировка,
-валидация запросов и структурированное логирование.
+Микросервисный backend агрегатора вакансий. Внешний клиент работает только с
+HTTP API в `gateway_service`; остальные сервисы общаются по unary gRPC.
 
-Каталоги `parser_service` и `auth_service` зарезервированы под будущие сервисы и
-пока не входят в Docker Compose.
+## Текущее состояние
 
-## Возможности
+Реализованы:
 
-- создание одной вакансии или пакета до 1000 вакансий;
-- обновление существующей вакансии при повторной отправке той же ссылки;
-- получение списка и отдельной вакансии по ID;
-- поиск по заголовку, описанию и названию компании;
-- фильтрация по городам, зарплате и времени публикации;
-- сортировка по дате и зарплате;
-- пагинация;
-- HTTP-валидация и единый формат ошибок;
-- request ID, access logs и восстановление после panic;
-- JSON-логи в stdout и отдельные файлы по уровням;
-- автоматическая подготовка схемы PostgreSQL при запуске.
+- регистрация и вход по email или телефону;
+- RS256 access JWT, refresh JWT, Redis-сессии, rotation и logout;
+- локальная проверка access JWT в Gateway через Passport JWT;
+- профиль соискателя, контакты, образование и опыт работы;
+- создание, изменение, публикация и удаление резюме;
+- создание, пакетная загрузка, получение и фильтрация вакансий;
+- Redis-кэш вакансий, профилей и резюме на уровне Gateway;
+- Swagger, Postman-коллекции и HTTP smoke-тест;
+- Prisma-миграции и справочники `user_service`;
+- development и production Docker Compose.
 
-## Технологии
+`parser_service` импортирует вакансии из API HH.ru и «Работа России» (trudvsem)
+через пакетный gRPC-клиент Vacancy. Есть отдельный HTML-адаптер HH (`hh_html`)
+для согласованного с площадкой сбора. Источники выключены по умолчанию.
 
-- Go 1.25;
-- PostgreSQL 16;
-- `chi` — HTTP-маршрутизация;
-- `pgx` и `sqlc` — доступ к PostgreSQL;
-- `go-playground/validator` — валидация HTTP-запросов;
-- `slog` и `lumberjack` — структурированные логи и ротация;
-- Docker и Docker Compose.
+Пока не реализованы:
 
-## Архитектура
+- подтверждение email/телефона и SMTP — таблица `auth.email_codes` существует,
+  но регистрация её пока не использует;
+- OAuth — модель внешних identity подготовлена, самого flow ещё нет;
+- адаптеры Habr/GetMatch и других площадок для `parser_service`;
+- Kafka/outbox;
+- отдельный migration tool для схемы `vacancy_service`.
+
+## Сервисы и ответственность
+
+| Компонент | Ответственность | Внешний транспорт |
+| --- | --- | --- |
+| `nginx` | единая точка входа и reverse proxy | HTTP :80 |
+| `gateway_service` | публичные маршруты, Swagger, HTTP DTO, Passport JWT, кэш и вызовы внутренних сервисов | HTTP :3000 |
+| `auth_service` | identity, password/OAuth credentials, роли, JWT и refresh-сессии | gRPC :5005 |
+| `user_service` | пользователь, контакты, профиль, образование, опыт и резюме | gRPC :5000 |
+| `vacancy_service` | хранение, upsert, чтение и поиск вакансий | gRPC :50051 |
+| `parser_service` | импорт HH.ru/«Работа России», Compose-профиль `parser` | исходящие HTTP и gRPC, без входного API |
+| PostgreSQL | отдельные схемы `public`, `auth` и `user` | :5432 внутри Compose |
+| Redis | Gateway-кэш в DB 0 и auth-сессии в DB 1 | :6379 внутри Compose |
 
 ```mermaid
 flowchart LR
-    Client[HTTP client] --> Handler[HTTP handler]
-    Handler --> Service[Service]
-    Service --> Repository[Repository]
-    Repository --> SQLC[pgx / sqlc]
-    SQLC --> PostgreSQL[(PostgreSQL)]
+    Client[HTTP client] --> Nginx
+    Nginx --> Gateway[gateway_service]
+    Gateway -->|gRPC| Auth[auth_service]
+    Gateway -->|gRPC| User[user_service]
+    Gateway -->|gRPC| Vacancy[vacancy_service]
+    Parser[parser_service] -->|BatchCreateVacancies gRPC| Vacancy
+    Gateway -->|cache DB 0| Redis[(Redis)]
+    Auth -->|sessions DB 1| Redis
+    Auth -->|CreateUser gRPC| User
+    Auth --> AuthDB[(PostgreSQL auth)]
+    User --> UserDB[(PostgreSQL user)]
+    Vacancy --> VacancyDB[(PostgreSQL public)]
 ```
 
-- `handler` разбирает HTTP-запрос, валидирует DTO и формирует ответ;
-- `service` содержит прикладные правила, нормализацию пагинации и периода;
-- `repository` выполняет запросы и транзакции;
-- `internal/db` содержит схему, SQL и сгенерированный `sqlc`-код.
+### Регистрация
 
-## Структура проекта
+Регистрация требует пароль, имя, фамилию и ровно один идентификатор: email либо
+телефон в E.164. `auth_service` создаёт `PENDING` identity, синхронно и
+идемпотентно вызывает `user_service/CreateUser`, после чего активирует identity
+и создаёт refresh-сессию в Redis. `CreateUser` сразу создаёт минимальный профиль
+и начальный контакт.
+
+Это межсервисный flow без распределённой транзакции: `PENDING` и идемпотентный
+повтор закрывают незавершённую регистрацию.
+
+### Проверка access JWT
+
+Gateway проверяет подпись, срок, issuer, audience и payload access-токена
+локально через `passport-jwt`. Поэтому обычный защищённый HTTP-запрос не делает
+дополнительный вызов в `auth_service`. Внутренний RPC `ValidateAccessToken`
+остаётся для операций, которым в будущем потребуется актуальная проверка
+сессии, статуса identity или ролей.
+
+## Архитектура кода
+
+NestJS-сервисы организованы по бизнес-модулям. Внутри модуля контроллер является
+transport-адаптером, сервис содержит сценарии использования, repository работает
+с Prisma, а mapper преобразует транспортные и persistence-модели. Общие фильтры,
+gRPC proxy, ошибки и инфраструктура находятся в `src/common`.
+
+`vacancy_service` использует структуру на основе
+[evrone/go-clean-template](https://github.com/evrone/go-clean-template/blob/master/README_RU.md),
+адаптированную под внутренний gRPC API:
 
 ```text
-Job_Agregator/
-├── vacancy_service/          # реализованный сервис вакансий
-│   ├── cmd/vacancy/          # точка входа
-│   ├── internal/config/      # переменные окружения
-│   ├── internal/domain/      # доменные модели и параметры фильтрации
-│   ├── internal/http/        # router, middleware, handler и DTO
-│   ├── internal/service/     # прикладная логика
-│   ├── internal/repository/  # PostgreSQL repository
-│   ├── internal/db/          # schema.sql, SQL-запросы и sqlc-код
-│   ├── internal/logging/     # настройка логирования
-│   └── internal/validation/  # validator и сообщения об ошибках
-├── parser_service/           # запланирован
-├── auth_service/             # запланирован
-├── docker-compose.yml        # development
-├── docker-compose.prod.yml   # production
-└── .env.example              # пример конфигурации
+cmd/app/                            точка входа
+config/                             конфигурация окружения
+internal/app/                       composition root и lifecycle
+internal/entity/                    сущности, входные/выходные типы и ошибки
+internal/usecase/contracts.go        интерфейс сценариев Vacancy
+internal/usecase/vacancy/            реализация сценариев
+internal/repo/contracts.go           порт VacancyRepository
+internal/repo/persistent/            PostgreSQL/pgx/sqlc adapter
+internal/controller/grpc/            router, interceptors и gRPC errors
+internal/controller/grpc/v1/         handlers и protobuf mappers
+pkg/                                grpcserver, postgres, logger
+cmd/healthcheck/                     container healthcheck
 ```
+
+Controller зависит от интерфейса use case, а реализация use case — от
+repository port и entity. PostgreSQL adapter реализует этот port; конкретные
+зависимости связываются в `internal/app`. Пакеты `pkg` не зависят от бизнес-кода.
+Связанные сценарии вакансий остаются вместе в `internal/usecase/vacancy/usecase.go`.
+Generated protobuf остаётся в `internal/proto`, sqlc — в
+`internal/repo/persistent/db`. Embedded `schema.sql` по-прежнему применяется
+идемпотентно при запуске; это не система версионированных миграций.
+
+## Структура репозитория
+
+```text
+.
+├── backend/
+│   ├── gateway_service/        HTTP API и Swagger
+│   ├── auth_service/           учётные записи и сессии
+│   ├── user_service/           профили, резюме и очередь откликов
+│   ├── vacancy_service/        каталог вакансий
+│   ├── parser_service/         импорт вакансий
+│   ├── hh_browser_service/     подключение HH и отправка откликов
+│   ├── contracts/              protobuf-контракты
+│   └── postman/                коллекции и smoke-тесты API
+├── frontend/                  панель Next.js
+├── inf/
+│   ├── nginx/                  reverse proxy
+│   └── redis/                  образ и конфигурация Redis
+├── docker-compose*.yml         запуск development и production
+├── .env.example                пример настроек
+├── Makefile                    команды запуска, тестов и генерации
+└── AGENTS.md                   архитектурные правила
+```
+
+Запускайте Compose и Make из корня репозитория.
+
+### Parser worker
+
+`parser_service` организован в том же стиле Go Clean Architecture: `cmd/app`,
+`config`, `internal/app`, `entity`, `usecase/importer` и `client/vacancy`.
+Источник выдаёт страницы нормализованных вакансий, use case разбивает их на
+пакеты, gRPC client вызывает `BatchCreateVacancies`. PostgreSQL остаётся только
+за Vacancy. Generated Go-клиент создаётся общим `make proto-generate`.
+
+```bash
+make parser-check
+make parser-run
+# Или development Compose (также запустит зависимости):
+docker compose --profile parser up --build parser_service
+# Production использует только base + prod:
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile parser up --build -d parser_service
+```
+
+По умолчанию `PARSER_SOURCES` пуст: worker пишет предупреждение и ждёт остановки.
+Для импорта задайте в `.env` `PARSER_SOURCES=hh,trudvsem`, собственный
+`PARSER_HTTP_USER_AGENT` с названием приложения и контактом, `PARSER_QUERY`
+(например, `Golang`). При необходимости задайте `HH_ACCESS_TOKEN`, `HH_AREA`
+и `TRUDVSEM_REGION`. Конкретные региональные коды у площадок отличаются.
+Параметры циклов: `PARSER_INTERVAL=30m`,
+`PARSER_SOURCE_TIMEOUT=5m`, `PARSER_GRPC_TIMEOUT=10s`, `PARSER_BATCH_SIZE=100`.
+Для локального запуска `VACANCY_GRPC_URL` по умолчанию `localhost:50051`,
+Compose использует `vacancy_service:50051`. Логи JSON в stdout, уровень — `LOG_LEVEL`.
+По умолчанию обход ограничен тремя страницами по 20 записей за цикл, пауза между
+запросами — 1s. Это ограниченный повторный обход поиска, не полная синхронизация
+каталога: cursor/checkpoint и удаление архивных вакансий пока не реализованы.
+Подробности и ограничения: [backend/parser_service/README.md](backend/parser_service/README.md).
+
+Для разрешённого HTML-сбора вместо `hh` выберите `PARSER_SOURCES=hh_html,trudvsem`.
+Одновременное включение `hh` и `hh_html` запрещено конфигурацией. HTML-адаптер
+не использует `HH_ACCESS_TOKEN`, cookies, обход CAPTCHA или имитацию браузера.
+`HH_HTML_REQUEST_DELAY=5s` — минимальная пауза после ответа (нижняя граница 5s),
+`HH_HTML_MAX_VACANCIES=20` — лимит уникальных деталей за цикл (1–100),
+`HH_HTML_COOLDOWN=1h` — пауза после временной ошибки (не меньше 15m).
+HTTP timeout остаётся `PARSER_HTTP_TIMEOUT`, deadline источника —
+`PARSER_SOURCE_TIMEOUT`. Размер HTML-страницы поиска фиксирован: 20;
+`PARSER_PAGE_SIZE` относится только к API-адаптерам.
+403/401/CAPTCHA останавливают HTML-источник до ручного перезапуска после
+устранения причины; 429 учитывает `Retry-After` между циклами. Состояние паузы
+хранится в памяти процесса: не перезапускайте worker ради сброса ограничения.
+Паузы не гарантируют отсутствие блокировок и не заменяют разрешение площадки.
 
 ## Быстрый запуск
 
-### Требования
+Требуются Docker Engine или Docker Desktop с Compose v2. GNU Make удобен, но не
+обязателен.
 
-- Docker Desktop или Docker Engine;
-- Docker Compose v2.
-
-Go и PostgreSQL на хосте для запуска через Docker не требуются.
-
-### 1. Настройте окружение
-
-Создайте `.env` из примера, если файла ещё нет.
-
-PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Bash:
+Создайте локальный env-файл:
 
 ```bash
 cp .env.example .env
 ```
 
-Для локальной разработки достаточно значений из примера. Файл `.env` не нужно
-добавлять в Git.
-
-### 2. Запустите проект
+Затем запустите весь development stack:
 
 ```bash
-docker compose up --build -d
-docker compose ps
+make dev
 ```
 
-После запуска:
-
-- HTTP API: `http://localhost:5003`;
-- health check: `http://localhost:5003/health`;
-- PostgreSQL: `localhost:5425`.
-
-Проверка:
+Для запуска в фоне:
 
 ```bash
-curl http://localhost:5003/health
+make up-build
+make ps
+make health
 ```
 
-Ожидаемый ответ:
+Адреса development-окружения:
+
+- API через Nginx: `http://localhost`;
+- Swagger: `http://localhost/api-docs`;
+- Gateway напрямую: `http://localhost:3000`;
+- PostgreSQL: `localhost:5425`;
+- Redis: `localhost:6379`;
+- внутренние gRPC-порты на host: Vacancy `50051`, Auth `5005`, User `5000`.
+
+В production наружу публикуется только Nginx.
+
+### Dockerfile и выбор среды
+
+У каждого реализованного микросервиса один многостадийный `Dockerfile`.
+Compose выбирает стадию сборки через `build.target`:
+
+- `docker-compose.yml` содержит общие настройки сервисов;
+- `docker-compose.override.yml` автоматически добавляет `development`: исходники,
+  локальные порты и запуск NestJS в watch-режиме или Go через `go run`;
+- `docker-compose.prod.yml` добавляет `production`: обязательные secrets,
+  защитные настройки и собранные runtime-образы без devDependencies у NestJS
+  и без Go toolchain у Vacancy.
+
+Общие шаги установки зависимостей и копирования исходников находятся в стадии
+`base`; стадия `builder` компилирует приложение для production.
+`NODE_ENV` задаёт режим Node.js во время выполнения, а `build.target` выбирает
+состав образа во время сборки.
+
+Обычная команда Compose автоматически объединяет базу с dev override. Для
+production файлы указываются явно, поэтому dev-настройки туда не попадают:
+
+```bash
+docker compose up --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+```
+
+Эквивалентные команды Make: `make dev` и `make prod-build`.
+При прямом `docker build` без `--target` собирается последняя стадия — `production`.
+
+## Публичный HTTP API
+
+Swagger по адресу `/api-docs` является подробным источником DTO и enum-значений.
+
+### Системные и auth-маршруты
+
+| Метод | Маршрут | Авторизация | Назначение |
+| --- | --- | --- | --- |
+| `GET` | `/health` | нет | health Gateway |
+| `POST` | `/api/v1/auth/register` | нет | регистрация |
+| `POST` | `/api/v1/auth/login` | нет | вход |
+| `POST` | `/api/v1/auth/refresh` | нет | rotation refresh-токена |
+| `POST` | `/api/v1/auth/logout` | нет | отзыв refresh-сессии |
+| `GET` | `/api/v1/auth/me` | Bearer access JWT | текущий principal из access JWT |
+
+Регистрация по email:
+
+```bash
+curl -X POST http://localhost/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "email": "ivan@example.com",
+    "password": "strong-password-123",
+    "first_name": "Иван",
+    "last_name": "Петров"
+  }'
+```
+
+Для регистрации по телефону передайте `phone_number` вместо `email`:
 
 ```json
-{"status":"ok"}
+{
+  "phone_number": "+79991234567",
+  "password": "strong-password-123",
+  "first_name": "Иван",
+  "last_name": "Петров"
+}
 ```
 
-### Управление контейнерами
+Login использует единое поле `identifier`:
 
-```bash
-docker compose logs -f vacancy_service
-docker compose restart vacancy_service
-docker compose down
+```json
+{
+  "identifier": "ivan@example.com",
+  "password": "strong-password-123"
+}
 ```
 
-Обычный `docker compose down` сохраняет данные PostgreSQL. Команда ниже удаляет
-named volume вместе с базой данных:
-
-```bash
-docker compose down -v
-```
-
-> Важно: текущая команда `make down` также использует флаг `-v` и удаляет данные
-> локальной PostgreSQL.
-
-## HTTP API
-
-Все ответы имеют `Content-Type: application/json`.
+### Vacancy-маршруты
 
 | Метод | Маршрут | Назначение |
 | --- | --- | --- |
-| `GET` | `/health` | состояние сервиса |
-| `GET` | `/vacancies/?page=1&itemsPerPage=10` | список вакансий |
-| `GET` | `/vacancies/{id}` | вакансия по ID |
-| `POST` | `/vacancies/` | создать или обновить вакансию |
-| `POST` | `/vacancies/batch` | создать или обновить пакет вакансий |
-| `GET` | `/vacancies/filter` | поиск, фильтрация и сортировка |
+| `GET` | `/api/v1/vacancies` | список и фильтрация |
+| `GET` | `/api/v1/vacancies/filter` | совместимый alias списка с фильтрами |
+| `GET` | `/api/v1/vacancies/:id` | вакансия по ID |
+| `POST` | `/api/v1/vacancies` | создать или обновить по уникальной ссылке |
+| `POST` | `/api/v1/vacancies/batch` | пакетный upsert до 1000 вакансий |
 
-### Создание вакансии
+Сейчас эти маршруты не защищены JWT, включая запись.
+
+Пример создания:
+
+`salary` — совместимая точная сумма, которую теперь можно не передавать.
+Для диапазона используйте `salary_from`, `salary_to`, `currency` (например,
+`RUB`) и при наличии `salary_gross`. Хотя бы одна граница обязательна для
+диапазона; верхняя не меньше нижней. Точная сумма и диапазон вместе не
+принимаются. Неизвестная зарплата не превращается в ноль, пустой `city`
+означает неизвестный город. Старым зарплатам в БД валюта не назначается.
+
+Новая форма: `"salary_from": 180000, "salary_to": 250000, "currency": "RUB",
+"salary_gross": false` вместо `salary`.
 
 ```bash
-curl -X POST http://localhost:5003/vacancies/ \
-  -H "Content-Type: application/json" \
+curl -X POST http://localhost/api/v1/vacancies \
+  -H 'Content-Type: application/json' \
   -d '{
     "title": "Go developer",
     "description": "Разработка backend-сервисов",
     "salary": 180000,
-    "city": "Moscow",
     "link": "https://example.com/vacancies/42",
-    "companyName": "Example"
+    "city": "Moscow",
+    "company_name": "Example"
   }'
 ```
 
-Ограничения основных полей:
-
-- `title` — обязательное, до 200 символов;
-- `description` — обязательное, до 10 000 символов;
-- `salary` — неотрицательное число;
-- `city` — обязательное, до 100 символов;
-- `link` — обязательный URL, до 2048 символов;
-- `companyName` — обязательное, до 200 символов.
-
-Поле `link` уникально. Если вакансия с такой ссылкой уже существует, сервис
-обновит её данные вместо создания дубликата.
-
-### Пакетное создание
-
-Endpoint принимает JSON-массив:
+Batch endpoint принимает только JSON-массив, а не объект `{ "vacancies": [] }`:
 
 ```json
 [
@@ -189,209 +340,384 @@ Endpoint принимает JSON-массив:
     "title": "Go developer",
     "description": "Backend",
     "salary": 180000,
-    "city": "Moscow",
     "link": "https://example.com/vacancies/42",
-    "companyName": "Example"
+    "city": "Moscow",
+    "company_name": "Example"
   }
 ]
 ```
 
-Или объект с полем `vacancies`:
+Параметры списка:
 
-```json
-{
-  "vacancies": [
-    {
-      "title": "Go developer",
-      "description": "Backend",
-      "salary": 180000,
-      "city": "Moscow",
-      "link": "https://example.com/vacancies/42",
-      "companyName": "Example"
-    }
-  ]
-}
-```
+| Параметр | Значение |
+| --- | --- |
+| `page` | страница от 1, по умолчанию 1 |
+| `items_per_page` | от 1 до 100, по умолчанию 10 |
+| `q` | поисковая строка до 200 символов |
+| `search_field` | `title`, `description`, `company_name`; можно повторять или разделять запятыми |
+| `city` | можно повторять или разделять запятыми |
+| `min_salary`, `max_salary` | неотрицательные числа |
+| `currency` | код валюты, например `RUB`; задавайте для сравнения зарплат импортированных вакансий |
+| `sort` | `date_desc`, `date_asc`, `salary_desc`, `salary_asc` |
+| `period` | `day`, `3_days`, `week` |
 
-Максимальный размер пакета — 1000 вакансий. Пакет сохраняется в одной
-транзакции: при ошибке изменения откатываются.
+Зарплатный фильтр проверяет пересечение диапазонов, незаданные границы открыты.
+Для сортировки используется нижняя граница, затем верхняя/точная сумма, если
+нижней нет; неизвестные значения идут последними. Числовое сравнение без
+`currency` ограничено legacy записями с неизвестной валютой. Для импортированных
+зарплат задавайте валюту явно. Валютные и gross/net пересчёты не выполняются.
 
-### Поиск и фильтрация
-
-Пример комбинированного запроса:
+Пример:
 
 ```text
-GET /vacancies/filter?q=Backend&search_field=title&search_field=company_name&city=Moscow,Kazan&minSalary=100000&sort=salary_desc&period=week&page=1&itemsPerPage=20
+GET /api/v1/vacancies?q=Go&search_field=title&city=Moscow&min_salary=100000&sort=salary_desc&period=week&page=1&items_per_page=20
 ```
 
-| Параметр | Значения | Описание |
+### User/profile/resume-маршруты
+
+Все маршруты ниже требуют `Authorization: Bearer <access_token>`.
+
+| Метод | Маршрут | Назначение |
 | --- | --- | --- |
-| `q` | строка до 200 символов | искомая подстрока, регистр не учитывается |
-| `search_field` | `title`, `description`, `company_name` | поле поиска; параметр можно повторять или передать через запятую |
-| `city` | название города | точное совпадение без учёта регистра; можно повторять или перечислять через запятую |
-| `minSalary` | число `>= 0` | минимальная зарплата |
-| `maxSalary` | число `>= 0` | максимальная зарплата |
-| `sort` | `date_desc`, `date_asc`, `salary_desc`, `salary_asc` | сортировка; по умолчанию `date_desc` |
-| `period` | `day`, `3_days`, `week` | публикации за последние 24, 72 или 168 часов |
-| `page` | целое число от 1 | страница, по умолчанию 1 |
-| `itemsPerPage` | от 1 до 100 | размер страницы, по умолчанию 10 |
+| `GET` | `/api/v1/users/me/profile` | профиль текущего пользователя |
+| `PUT` | `/api/v1/users/me/profile` | полная запись профиля, контактов, языков и гражданств |
+| `POST` | `/api/v1/users/me/educations` | добавить образование |
+| `PUT` | `/api/v1/users/me/educations/:educationId` | заменить образование |
+| `DELETE` | `/api/v1/users/me/educations/:educationId` | удалить образование |
+| `POST` | `/api/v1/users/me/work-experiences` | добавить опыт |
+| `PUT` | `/api/v1/users/me/work-experiences/:workExperienceId` | заменить опыт |
+| `DELETE` | `/api/v1/users/me/work-experiences/:workExperienceId` | удалить опыт |
+| `POST` | `/api/v1/users/me/resumes` | создать резюме |
+| `GET` | `/api/v1/users/me/resumes` | список своих резюме |
+| `GET` | `/api/v1/users/me/resumes/:resumeId` | получить своё резюме |
+| `PUT` | `/api/v1/users/me/resumes/:resumeId` | заменить резюме |
+| `PATCH` | `/api/v1/users/me/resumes/:resumeId/status` | изменить статус публикации |
+| `DELETE` | `/api/v1/users/me/resumes/:resumeId` | удалить резюме |
 
-Если передан `q`, но отсутствует `search_field`, поиск выполняется одновременно
-по `title`, `description` и `company_name`. Передавать `search_field` без `q`
-нельзя.
+### Applications-маршруты
 
-Период является скользящим: `day` означает последние 24 часа, а не время с
-начала текущего календарного дня.
+Все маршруты требуют `Authorization: Bearer <access_token>`.
 
-### Формат ошибок
-
-```json
-{
-  "code": "validation_failed",
-  "message": "Validation failed",
-  "errors": [
-    {
-      "field": "Title",
-      "code": "required",
-      "message": "Title is required"
-    }
-  ]
-}
-```
-
-Внутренние ошибки не раскрывают детали PostgreSQL или stack trace клиенту — они
-попадают только в логи.
-
-## Переменные окружения
-
-| Переменная | По умолчанию | Назначение |
+| Метод | Маршрут | Назначение |
 | --- | --- | --- |
-| `POSTGRES_USER` | `root` в development | пользователь PostgreSQL |
-| `POSTGRES_PASSWORD` | `example` в development | пароль PostgreSQL |
-| `POSTGRES_DB` | `job` | база данных |
-| `POSTGRES_PORT` | `5425` | порт PostgreSQL на хосте |
-| `DATABASE_URL` | обязательна для production | строка подключения сервиса |
-| `VACANCY_PORT` | `5003` | порт API на хосте |
-| `LOG_LEVEL` | `debug` в development, `info` в production | минимальный уровень stdout-логов |
-| `LOG_DIR` | `/var/log/vacancy-service` в контейнере | каталог файловых логов |
+| `GET` | `/api/v1/users/me/applications` | настройки, вакансии и статус подключений |
+| `PUT` | `/api/v1/users/me/applications/settings` | настройки фильтров и режима |
+| `PUT` | `/api/v1/users/me/applications/notifications` | настройки Telegram-уведомлений |
+| `PUT` | `/api/v1/users/me/applications/resume` | выбрать резюме для анализа |
+| `POST` | `/api/v1/users/me/applications/vacancies` | сохранить вакансию по ссылке HH |
+| `POST` | `/api/v1/users/me/applications/vacancies/:id/draft` | анализ и черновик письма |
+| `PUT` | `/api/v1/users/me/applications/vacancies/:id/letter` | сохранить письмо |
+| `POST` | `/api/v1/users/me/applications/vacancies/:id/submit` | подтвердить отправку |
+| `POST` | `/api/v1/users/me/applications/connections/:provider` | сгенерировать код привязки |
+| `DELETE` | `/api/v1/users/me/applications/connections/:provider` | отключить интеграцию |
+| `POST` | `/api/v1/users/me/applications/resync-hh` | обновить свои карточки HH по сохранённой сессии |
+| `POST` | `/api/v1/users/me/applications/hh/connect/start` | начать привязку HH (email/телефон) |
+| `POST` | `/api/v1/users/me/applications/hh/connect/verify` | подтверждение кода из HH |
 
-Значения production-секретов нельзя хранить в Git. Перед production-запуском
-обязательно замените пароль и проверьте, что он совпадает в `POSTGRES_PASSWORD`
-и `DATABASE_URL`.
+HTTP DTO используют `snake_case`. Конкретные значения protobuf enum удобнее
+смотреть в Swagger или в `backend/contracts/user/v1/user.proto`.
 
-## Production
+## Конфигурация
 
-```bash
-docker compose -f docker-compose.prod.yml up --build -d
-docker compose -f docker-compose.prod.yml ps
-```
+Полный список и development-значения находятся в `.env.example`. Основные
+группы переменных:
 
-Production-образ:
+- PostgreSQL: `POSTGRES_*`, `DATABASE_URL`, `AUTH_DATABASE_URL`, `USER_DATABASE_URL`;
+- Redis: `REDIS_*`, `AUTH_SESSION_NAMESPACE`, `CACHE_*`;
+- gRPC: `VACANCY_GRPC_*`, `AUTH_GRPC_*`, `USER_GRPC_*`;
+- JWT: `JWT_ACCESS_PRIVATE_KEY_BASE64`, `JWT_ACCESS_PUBLIC_KEY_BASE64`,
+  `JWT_REFRESH_SECRET`, TTL, issuer и audience;
+- HTTP/logging: `NGINX_PORT`, `GATEWAY_PORT`, `LOG_LEVEL`, `LOG_DIR`.
 
-- собирает статический Go-бинарник в multi-stage build;
-- запускает приложение от непривилегированного пользователя `app`;
-- использует read-only filesystem и отдельный writable-каталог логов;
-- ограничивает размер Docker JSON-логов;
-- корректно обрабатывает `SIGTERM` и завершает активные HTTP-запросы.
+Development использует встроенную тестовую RSA-пару, если ключи не переданы.
+Production Compose требует собственные согласованные PKCS#8 private и SPKI public
+RSA-ключи в base64, отдельный refresh secret и явные database URLs.
 
-Порт API привязан к `127.0.0.1`. Для внешнего доступа рекомендуется поставить
-перед сервисом reverse proxy с HTTPS.
-
-## Логи
-
-Сервис пишет JSON-логи в stdout и разделяет файловые логи по уровню:
-
-```text
-var/log/vacancy_service/
-├── debug.log
-├── info.log
-├── warn.log
-└── error.log
-```
-
-Ротация каждого файла:
-
-- максимальный размер — 20 MB;
-- до 5 резервных файлов;
-- хранение до 14 дней;
-- старые файлы сжимаются.
-
-Просмотр stdout:
+## Команды разработки
 
 ```bash
-docker compose logs -f vacancy_service
+make help              # список основных команд
+make config            # проверить development Compose
+make dev               # build и запуск с логами
+make up-build           # build и запуск в фоне
+make down               # удалить контейнеры, сохранить PostgreSQL volume
+make down-volumes       # удалить контейнеры и данные PostgreSQL
+make logs               # логи всех контейнеров
+make health             # Redis, Gateway, Nginx и Vacancy healthchecks
 ```
 
-Docker healthcheck обращается к `/health` каждые 10 секунд. Поэтому регулярные
-записи `GET /health` с `user_agent: Wget` в debug-логах являются нормальными.
-
-## Локальный запуск без Docker для Go-приложения
-
-Сначала запустите только PostgreSQL:
+Проверки исходников:
 
 ```bash
-docker compose up -d postgres
-cd vacancy_service
+make test               # тесты всех реализованных сервисов
+make check              # format check, lint/test/build по сервисам
+make vacancy-check
+make parser-check
+make gateway-check
+make auth-check
+make user-check
 ```
 
-PowerShell:
+## Контракты и генерация
 
-```powershell
-$env:DATABASE_URL="postgresql://root:change-me@localhost:5425/job?sslmode=disable"
-$env:PORT="5003"
-go run ./cmd/vacancy
-```
-
-Bash:
+Исходниками являются только файлы в `backend/contracts/*/v1/*.proto`. Сгенерированные
+файлы в `src/generated`, `vacancy_service/internal/proto` и
+`parser_service/internal/proto` вручную не изменяются.
 
 ```bash
-export DATABASE_URL="postgresql://root:change-me@localhost:5425/job?sslmode=disable"
-export PORT="5003"
-go run ./cmd/vacancy
+make proto-tools
+make proto-generate
 ```
 
-Пароль в строке подключения должен совпадать со значением в вашем `.env`.
-
-## Тесты и проверка кода
+После изменения SQL vacancy-сервиса:
 
 ```bash
-cd vacancy_service
-go test ./...
-go vet ./...
-```
-
-Или через Makefile сервиса:
-
-```bash
-make test
-make vet
-```
-
-## SQL и sqlc
-
-Исходные SQL-файлы:
-
-- `vacancy_service/internal/db/schema.sql`;
-- `vacancy_service/internal/db/queries/vacancy.sql`.
-
-После изменения схемы или запросов необходимо обновить сгенерированный код:
-
-```bash
-cd vacancy_service
 make sqlc-install
 make sqlc-vet
 make sqlc-generate
-go test ./...
 ```
 
-Сейчас `schema.sql` выполняется приложением при старте через `CREATE TABLE IF NOT
-EXISTS` и `CREATE INDEX IF NOT EXISTS`. Для сложных изменений схемы в дальнейшем
-стоит подключить версионируемые миграции.
+## База данных и миграции
 
-## Планы развития
+- `auth_service` и `user_service` используют Prisma migrations;
+- development/production контейнеры выполняют `prisma migrate deploy` перед запуском;
+- Prisma-модели используют camelCase в TypeScript и `@map`/`@@map` для
+  snake_case имён PostgreSQL;
+- `vacancy_service` пока выполняет встроенный идемпотентный `schema.sql` при
+  старте; сложные изменения этой схемы требуют будущего migration tool.
 
-- реализовать `parser_service` для сбора вакансий из внешних источников;
-- реализовать `auth_service` и разграничение доступа;
-- вынести изменения схемы в отдельный migration tool;
-- добавить интеграционные тесты PostgreSQL;
-- добавить OpenAPI-спецификацию и метрики.
+Не изменяйте уже применённые Prisma-миграции. Для изменения схемы создавайте
+новую миграцию и проверяйте `prisma validate`, генерацию клиента и сборку.
+
+## Postman и smoke-тест
+
+- инструкция: `backend/postman/README.md`;
+- основная коллекция: `backend/postman/job-aggregator.postman_collection.json`;
+- environments: `backend/postman/environments`;
+- Flow blueprint: `backend/postman/flows`.
+
+Автоматический smoke-тест:
+
+```bash
+node scripts/http-smoke.mjs
+```
+
+Настройка нагрузки:
+
+```bash
+BASE_URL=http://127.0.0.1:3000 \
+BENCHMARK_REQUESTS=100 \
+BENCHMARK_CONCURRENCY=10 \
+node scripts/http-smoke.mjs
+```
+
+## Production
+
+Перед запуском заполните обязательные production secrets и URLs в `.env`.
+
+Vacancy запускается сразу от пользователя `app` с фиксированными UID/GID
+`10001:10001`. Каталог файловых логов подключается с хоста, поэтому на Linux
+подготовьте его из корня проекта до первого production-запуска:
+
+```bash
+sudo install -d -o 10001 -g 10001 -m 0750 ./var/log/vacancy_service
+```
+
+Если каталог уже содержит логи от предыдущего запуска, назначьте владельца
+также существующим файлам:
+
+```bash
+sudo chown -R 10001:10001 ./var/log/vacancy_service
+```
+
+Эта подготовка выполняется на хосте Docker. Для bind mounts с Windows/WSL
+учитывайте права файловой системы хоста: Linux `chown` может не менять их так же,
+как на обычной Linux-файловой системе. Пользователь контейнера должен иметь
+доступ на запись. Контейнер больше не меняет владельца каталога при старте.
+
+После подготовки окружения:
+
+```bash
+make prod-config
+make prod-build
+make prod-ps
+```
+
+Прикладные production-контейнеры, Redis и Nginx запускаются с read-only
+filesystem, tmpfs для временных файлов, `no-new-privileges` и ограниченной
+ротацией Docker-логов. PostgreSQL использует постоянный volume. Для публичного
+окружения поверх текущего Nginx необходимо настроить TLS/HTTPS.
+## Панель откликов HH
+
+Панель Next.js открывается по корневому адресу Nginx (локально `http://localhost`).
+Старый HTTP API остаётся под `/api/v1`, Swagger под `/api-docs`.
+Панель использует JWT Gateway с httpOnly cookies. Политики, подключения,
+очередь и история принадлежат `user_service` и хранятся в PostgreSQL.
+Worker работает в `user_service`, отдельный n8n для этого сценария не нужен.
+
+В разделе «Вакансии» общая лента получает записи каталога через
+`GET /api/vacancies` панели. Этот маршрут читает `GET /api/v1/vacancies`
+в Gateway. Поддерживаются q, page, city, search_field (повторяемое поле),
+period, min_salary, max_salary, currency и sort. При фильтрации и сортировке
+по зарплате валюта по умолчанию RUB. В «Под резюме» видны
+добавленные вакансии с уже рассчитанным мэтчем, в «Моих вакансиях» —
+все карточки из рабочего списка пользователя.
+
+После входа «Сегодня» показывает сводку рабочего списка. В разделе «Рынок»
+используется выборка до 24 последних вакансий с указанной зарплатой в рублях.
+Календарь собеседований хранит встречи в текущем браузере отдельно для каждого
+аккаунта. Синхронизации с внешними календарями нет. Тема при первом входе
+совпадает с системной, ручной выбор сохраняется в браузере.
+
+«Отклики» содержит черновики, очередь, отправленные и карточки для ручной
+проверки. «Переписка» открывает диалоги на hh.ru. Подключение HeadHunter
+и правила откликов находятся в «Площадках», подключение Telegram для
+уведомлений — в «Настройках».
+
+В «Резюме» можно вставить текст вручную или импортировать PDF с текстовым
+слоем, DOCX или TXT в UTF-8. Браузер извлекает текст из файла локально.
+На сервер отправляется только текст и название после подтверждения.
+Выбранное резюме используется для анализа. Резюме hh.ru для самой отправки
+выбирается отдельно в правилах откликов.
+
+В разделе «Резюме» нажмите «Обновить с HH». Синхронизация запрашивает
+«Мои резюме» подключённого аккаунта, обновляет названия, ссылки и доступные
+счётчики. Со страницы каждого резюме парсер извлекает опыт работы, навыки,
+раздел «О себе» и образование в виде текста. Карточка показывает, есть ли
+в сохранённом тексте опыт работы. Если при обновлении этот раздел не найден,
+сохраняется предыдущий текст с опытом. Проверьте его перед созданием приватной
+копии для анализа. Повторное обновление не меняет локальные копии.
+Карточки HH приходят в `workspace.resumes`, ручные резюме и копии загружаются
+через `GET /api/v1/users/me/resumes`. При отключении аккаунта или исчезновении
+карточки её сохранённая запись остаётся в БД и скрывается из текущего списка.
+Если пропало выбранное резюме, отправка переходит в режим черновиков.
+Ошибки при получении списка не очищают данные. Внутренний маршрут
+`POST /resumes` в `hh_browser_service` принимает до 2 МиБ JSON с учётом
+экранирования. Для остальных маршрутов лимит составляет 320 000 байт.
+Для локальной проверки
+синхронизации нажмите «Обновить с HH» дважды и убедитесь, что у владельца
+отображается одна карточка на каждый ID и сохраняется выбор для отклика.
+
+В «Настройках» можно управлять уведомлениями Telegram о черновиках,
+подтверждённых откликах, ошибках и приглашениях из подключённой почты HH,
+а также скачать текущий список откликов в CSV. Gateway хранит настройки
+через `user_service`: `PUT /api/v1/users/me/applications/notifications`
+принимает `disabled_events` из `draft`, `applied`, `attention` и
+`invitation`. `PUT /api/v1/users/me/applications/resume` принимает
+`resume_id` своего резюме с заполненным опытом. Оба маршрута требуют JWT.
+
+### Первый запуск
+
+1. Выполните `docker compose up -d --build` и дождитесь здорового `nginx`.
+   Для нестандартного порта Nginx укажите соответствующий `APP_PUBLIC_ORIGIN`.
+2. Используйте существующий логин или нажмите «Создать аккаунт» в панели.
+   В development регистрация доступна по умолчанию. В production для создания
+   владельца задайте случайный `APP_ENROLLMENT_TOKEN` и введите его в поле «Код
+   приглашения». При регистрации напрямую через API передайте этот код в
+   заголовке `X-Enrollment-Token`. После создания аккаунта удалите токен из
+   окружения и пересоздайте Gateway. В production публикуйте панель через HTTPS
+   и задайте публичный HTTPS-адрес в `APP_PUBLIC_ORIGIN`.
+3. Импортируйте или создайте резюме в разделе «Резюме» и выберите его для анализа. Укажите
+   `APPLICATION_AI_KEY` и `APPLICATION_AI_MODEL` для совместимого Chat
+   Completions провайдера. Провайдер получает описание вакансии и факты из
+   выбранного резюме. Без модели письмо можно написать вручную.
+4. Добавьте ссылку HH и описание вакансии. Режим по умолчанию сохраняет
+   черновики. Порог автоотклика по умолчанию 85/100, лимит 5 попыток в сутки
+   по Москве. При неполных данных, сомнительном мэтче или анкете откройте
+   вакансию для ручной проверки.
+
+### Вход на HH и отправка
+
+Используйте только свой аккаунт. Учитывайте правила площадки перед включением
+живой отправки. Сервис забирает вакансии из уведомлений, а не из HTML-поиска HH.
+
+1. Задайте случайный `HH_BROWSER_TOKEN` (минимум 24 символа) и
+   `HH_SESSION_KEY` (32 случайных байта в Base64). Сохраните ключ для
+   восстановления. При замене ключа потребуется переподключение.
+2. Сохраните [профиль seccomp из репозитория Playwright](https://github.com/microsoft/playwright/blob/v1.65.2/utils/docker/seccomp_profile.json)
+   как `backend/hh_browser_service/chromium-seccomp.json` или укажите свой профиль через
+   `HH_BROWSER_SECCOMP_PROFILE`. Chromium запускается с sandbox. Browser-сервис
+   доступен только на внутренней сети Compose.
+3. Запустите `docker compose --profile hh-browser up -d --build`. В панели
+   откройте «Площадки» и нажмите «Подключить» у HeadHunter. На компьютере с графическим окружением в
+   `backend/hh_browser_service` выполните `npm ci`, `npx playwright install chromium`
+   и `npm run connect -- https://ваш-домен` (локально достаточно `npm run connect`).
+   Введите код привязки Job Aggregator в терминале. В открытом окне hh.ru
+   укажите телефон или почту, дождитесь SMS или письма и введите код
+   подтверждения на hh.ru. Если после входа открылась главная HH, перейдите в
+   «Мои резюме». Playwright ожидает появления резюме до восьми минут.
+   Сервер шифрует проверенный `storageState` с привязкой к владельцу, а панель
+   сама обновляет статус подключения и список ID резюме.
+4. Выберите резюме HH. Для живой отправки нужен явный флаг
+   `HH_LIVE_SUBMISSIONS=true` на сервере и отдельно выбранный режим пользователя.
+   Сначала проверьте одну вакансию через ручное подтверждение.
+   Неоднозначная форма, CAPTCHA и запрос дополнительной информации переводят
+   отклик на проверку. Неизвестный результат после клика блокирует повторную
+   отправку. Сопоставьте такую запись с откликами в личном кабинете HH.
+
+#### Автоматическая привязка HH (без CLI)
+
+В панели Next.js привязка HH реализована через два HTTP-маршрута:
+
+```
+POST /api/v1/users/me/applications/hh/connect/start   { identifier: "email или телефон" }
+POST /api/v1/users/me/applications/hh/connect/verify    { connect_id: "...", code: "код из HH" }
+```
+
+1. Пользователь нажимает «Подключить» в разделе «Площадки» → «HeadHunter».
+2. Вводит email или телефон, на который hh.ru пришлёт код подтверждения.
+3. Незавершённая привязка принадлежит пользователю из JWT и живёт в памяти
+   браузерного сервиса до 10 минут. После перезапуска начните привязку заново.
+   Новые записи в credentials.json не создаются. Старые данные в Docker volume
+   и журналах требуют отдельной очистки по правилам хранения данных.
+4. Пользователь вводит код в поле «Код из HH».
+5. Панель вызывает `connect/verify` — `hh_browser_service` открывает страницу
+   входа hh.ru через Playwright, вводит `identifier`, жмёт «Продолжить»,
+   вводит код подтверждения. Если вход успешен — возвращает `storage_state` и
+   `resume_ids`. `user_service` шифрует `storage_state` через `HH_SESSION_KEY`
+   и сохраняет в `ApplicationSettings`.
+6. Панель обновляет workspace — HH показывается как «Подключено», список
+   резюме в «Площадках» → «Правила откликов» обновляется.
+
+Без резюме привязка разрешена только при независимом подтверждении входа.
+До выбора резюме доступен только режим черновиков. Обновляйте user_service и
+hh_browser_service вместе, так как проверка теперь требует владельца и признака verified.
+
+Браузерный процесс скрыт — `headless` Chromium работает внутри контейнера.
+
+CLI-версия (`npm run connect`) остаётся для отладки и ручного восстановления.
+
+#### Селекторы hh.ru в `login.js`
+
+Файл `backend/hh_browser_service/src/login.js` использует следующие CSS-селекторы
+страницы входа hh.ru (проверены на `hh.ru/account/login`):
+
+- `input[data-qa="magritte-phone-input-national-number-input"]` — поле ввода email/телефон;
+- `button[data-qa="submit-button"]` — кнопка «Продолжить»/«Войти»;
+- `input[data-qa="magritte-pincode-input-field"]` — поле ввода кода подтверждения.
+
+Если hh.ru изменит разметку, обновите эти селекторы в `login.js`.
+
+### Почта и Telegram
+
+- Подключите отдельную папку почты с проверенными официальными уведомлениями HH
+  через IMAP/TLS. Укажите `APPLICATION_IMAP_HOST`, `APPLICATION_IMAP_USER`,
+  пароль приложения `APPLICATION_IMAP_PASSWORD`, имя папки
+  `APPLICATION_IMAP_FOLDER` и UUID владельца `APPLICATION_IMAP_OWNER` из
+  `/api/v1/auth/me`. Worker проверяет непрочитанные письма и сохраняет прямые
+  ссылки на вакансии. Для анализа и автоотклика нужно дополнить карточку полным
+  описанием и данными, которые требуются фильтрами.
+- Задайте имя бота без `@` и токен через `APPLICATION_TELEGRAM_BOT` и
+  `APPLICATION_TELEGRAM_TOKEN`. В настройках получите одноразовую ссылку,
+  откройте её в Telegram и нажмите Start в личном чате с ботом. Панель
+  автоматически покажет статус подключения. Бот уведомляет о черновиках, ошибках,
+  отправках и приглашениях в письмах. IMAP и Telegram polling рассчитаны на
+  одну реплику worker.
+
+HTTP-маршруты панели описаны в Swagger под тегом `applications`. Локальный
+сценарий проверки авторизации, дедупликации и изоляции аккаунтов запускается
+командой `node backend/postman/applications.smoke.mjs` на отдельной тестовой БД.
+
+### Почасовой сбор открытых вакансий HH
+
+При HH_PARSING_HOURLY=true Gateway в начале каждого часа запускает общий поиск через hh_browser_service (профиль hh-browser). Для отключения установите HH_PARSING_HOURLY=false и пересоздайте Gateway. Расписание рассчитано на одну реплику. Ручной запуск такого же поиска присоединяется к текущему. Занятый час пропускается. Страницы сохраняются по мере обработки до конца доступной выдачи. При ошибке записанные страницы остаются в БД, следующий запуск идёт с первой страницы. Счётчик сохранённых включает обновления по ссылке. Параметр PARSER_INTERVAL относится к отдельному Go-сервису.
