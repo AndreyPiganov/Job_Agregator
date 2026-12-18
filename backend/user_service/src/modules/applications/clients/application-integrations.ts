@@ -166,6 +166,42 @@ export class ApplicationIntegrations {
     return { state: 'unknown', reason: 'Исход отправки не подтверждён. Проверь отклик на HH вручную.' };
   }
 
+  // --- Habr Карьера: привязка по email + пароль (без кода из СМС) ---
+
+  /** Этап 1: открыть форму входа Habr и получить connect_id. */
+  async startHabrConnection(userId: string): Promise<string> {
+    const response = await this.habrBrowser('habr/connect/start', { user_id: userId }, 240_000);
+    if (!response.ok) throw new Error(`browser service вернул HTTP ${response.status} при старте привязки Habr.`);
+    const data = (await response.json()) as { connect_id?: string; form_ready?: boolean };
+    if (!data.connect_id || data.form_ready !== true) throw new Error('browser service не вернул connect_id для Habr.');
+    return data.connect_id;
+  }
+
+  /** Этап 2: ввести email и пароль, получить сохранённую сессию Habr. */
+  async finishHabrConnection(connectId: string, email: string, password: string, userId: string): Promise<{ storage_state: string }> {
+    const response = await this.habrBrowser(
+      'habr/connect/verify',
+      { connect_id: connectId, email, password, user_id: userId },
+      240_000,
+    );
+    if (!response.ok) throw new Error(`browser service вернул HTTP ${response.status} при верификации привязки Habr.`);
+    const data = (await response.json()) as { storage_state?: string; verified?: boolean };
+    if (data.verified !== true || typeof data.storage_state !== 'string' || !data.storage_state) {
+      throw new Error('Вход в Habr Карьеру не подтверждён.');
+    }
+    return { storage_state: data.storage_state };
+  }
+
+  private habrBrowser(action: string, payload: object, timeout: number) {
+    return fetch(new URL(action, process.env.HH_BROWSER_URL), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${process.env.HH_BROWSER_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeout),
+    });
+  }
+
   private browser(
     action: 'verify' | 'resumes' | 'apply' | 'connect/start' | 'connect/verify',
     payload: object,

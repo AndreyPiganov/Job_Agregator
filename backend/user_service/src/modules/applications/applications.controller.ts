@@ -15,6 +15,8 @@ import {
   type ResyncHhRequest,
   type GetHhSessionRequest,
   type GetHhSessionResponse,
+  type StartHabrConnectionRequest,
+  type VerifyHabrConnectionRequest,
 } from '../../generated/user/v1/applications';
 import { ApplicationService } from './services/application.service';
 
@@ -61,5 +63,15 @@ export class ApplicationsController {
   }
   async getHhSession(data: GetHhSessionRequest): Promise<GetHhSessionResponse> {
     return this.applications.getHhSession(data.user_id);
+  }
+
+  // --- Habr Карьера: привязка по email + пароль ---
+
+  async startHabrConnection(data: StartHabrConnectionRequest) {
+    return { connect_id: await this.applications.startHabrConnection(data.user_id) };
+  }
+
+  async verifyHabrConnection(data: VerifyHabrConnectionRequest) {
+    return { connections: await this.applications.verifyHabrConnection(data.connect_id, data.email, data.password, data.user_id) };
   }
 }

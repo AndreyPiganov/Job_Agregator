@@ -48,6 +48,7 @@ export type ApplicationSettingsMinAggregateOutputType = {
   resumeId: string | null
   hhResumeId: string | null
   hhSession: string | null
+  habrSession: string | null
   hhCodeHash: string | null
   hhCodeExpires: Date | null
   telegramChatId: string | null
@@ -65,6 +66,7 @@ export type ApplicationSettingsMaxAggregateOutputType = {
   resumeId: string | null
   hhResumeId: string | null
   hhSession: string | null
+  habrSession: string | null
   hhCodeHash: string | null
   hhCodeExpires: Date | null
   telegramChatId: string | null
@@ -84,6 +86,7 @@ export type ApplicationSettingsCountAggregateOutputType = {
   hhResumeId: number
   hhResumeIds: number
   hhSession: number
+  habrSession: number
   hhCodeHash: number
   hhCodeExpires: number
   telegramChatId: number
@@ -116,6 +119,7 @@ export type ApplicationSettingsMinAggregateInputType = {
   resumeId?: true
   hhResumeId?: true
   hhSession?: true
+  habrSession?: true
   hhCodeHash?: true
   hhCodeExpires?: true
   telegramChatId?: true
@@ -133,6 +137,7 @@ export type ApplicationSettingsMaxAggregateInputType = {
   resumeId?: true
   hhResumeId?: true
   hhSession?: true
+  habrSession?: true
   hhCodeHash?: true
   hhCodeExpires?: true
   telegramChatId?: true
@@ -152,6 +157,7 @@ export type ApplicationSettingsCountAggregateInputType = {
   hhResumeId?: true
   hhResumeIds?: true
   hhSession?: true
+  habrSession?: true
   hhCodeHash?: true
   hhCodeExpires?: true
   telegramChatId?: true
@@ -259,6 +265,7 @@ export type ApplicationSettingsGroupByOutputType = {
   hhResumeId: string | null
   hhResumeIds: string[]
   hhSession: string | null
+  habrSession: string | null
   hhCodeHash: string | null
   hhCodeExpires: Date | null
   telegramChatId: string | null
@@ -302,6 +309,7 @@ export type ApplicationSettingsWhereInput = {
   hhResumeId?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
   hhResumeIds?: Prisma.StringNullableListFilter<"ApplicationSettings">
   hhSession?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
+  habrSession?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
   hhCodeHash?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
   hhCodeExpires?: Prisma.DateTimeNullableFilter<"ApplicationSettings"> | Date | string | null
   telegramChatId?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
@@ -323,6 +331,7 @@ export type ApplicationSettingsOrderByWithRelationInput = {
   hhResumeId?: Prisma.SortOrderInput | Prisma.SortOrder
   hhResumeIds?: Prisma.SortOrder
   hhSession?: Prisma.SortOrderInput | Prisma.SortOrder
+  habrSession?: Prisma.SortOrderInput | Prisma.SortOrder
   hhCodeHash?: Prisma.SortOrderInput | Prisma.SortOrder
   hhCodeExpires?: Prisma.SortOrderInput | Prisma.SortOrder
   telegramChatId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -350,6 +359,7 @@ export type ApplicationSettingsWhereUniqueInput = Prisma.AtLeast<{
   hhResumeId?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
   hhResumeIds?: Prisma.StringNullableListFilter<"ApplicationSettings">
   hhSession?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
+  habrSession?: Prisma.StringNullableFilter<"ApplicationSettings"> | string | null
   hhCodeExpires?: Prisma.DateTimeNullableFilter<"ApplicationSettings"> | Date | string | null
   telegramCodeExpires?: Prisma.DateTimeNullableFilter<"ApplicationSettings"> | Date | string | null
   telegramDisabledEvents?: Prisma.StringNullableListFilter<"ApplicationSettings">
@@ -368,6 +378,7 @@ export type ApplicationSettingsOrderByWithAggregationInput = {
   hhResumeId?: Prisma.SortOrderInput | Prisma.SortOrder
   hhResumeIds?: Prisma.SortOrder
   hhSession?: Prisma.SortOrderInput | Prisma.SortOrder
+  habrSession?: Prisma.SortOrderInput | Prisma.SortOrder
   hhCodeHash?: Prisma.SortOrderInput | Prisma.SortOrder
   hhCodeExpires?: Prisma.SortOrderInput | Prisma.SortOrder
   telegramChatId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -396,6 +407,7 @@ export type ApplicationSettingsScalarWhereWithAggregatesInput = {
   hhResumeId?: Prisma.StringNullableWithAggregatesFilter<"ApplicationSettings"> | string | null
   hhResumeIds?: Prisma.StringNullableListFilter<"ApplicationSettings">
   hhSession?: Prisma.StringNullableWithAggregatesFilter<"ApplicationSettings"> | string | null
+  habrSession?: Prisma.StringNullableWithAggregatesFilter<"ApplicationSettings"> | string | null
   hhCodeHash?: Prisma.StringNullableWithAggregatesFilter<"ApplicationSettings"> | string | null
   hhCodeExpires?: Prisma.DateTimeNullableWithAggregatesFilter<"ApplicationSettings"> | Date | string | null
   telegramChatId?: Prisma.StringNullableWithAggregatesFilter<"ApplicationSettings"> | string | null
@@ -415,6 +427,7 @@ export type ApplicationSettingsCreateInput = {
   hhResumeId?: string | null
   hhResumeIds?: Prisma.ApplicationSettingsCreatehhResumeIdsInput | string[]
   hhSession?: string | null
+  habrSession?: string | null
   hhCodeHash?: string | null
   hhCodeExpires?: Date | string | null
   telegramChatId?: string | null
@@ -436,6 +449,7 @@ export type ApplicationSettingsUncheckedCreateInput = {
   hhResumeId?: string | null
   hhResumeIds?: Prisma.ApplicationSettingsCreatehhResumeIdsInput | string[]
   hhSession?: string | null
+  habrSession?: string | null
   hhCodeHash?: string | null
   hhCodeExpires?: Date | string | null
   telegramChatId?: string | null
@@ -455,6 +469,7 @@ export type ApplicationSettingsUpdateInput = {
   hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhResumeIds?: Prisma.ApplicationSettingsUpdatehhResumeIdsInput | string[]
   hhSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  habrSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -476,6 +491,7 @@ export type ApplicationSettingsUncheckedUpdateInput = {
   hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhResumeIds?: Prisma.ApplicationSettingsUpdatehhResumeIdsInput | string[]
   hhSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  habrSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -496,6 +512,7 @@ export type ApplicationSettingsCreateManyInput = {
   hhResumeId?: string | null
   hhResumeIds?: Prisma.ApplicationSettingsCreatehhResumeIdsInput | string[]
   hhSession?: string | null
+  habrSession?: string | null
   hhCodeHash?: string | null
   hhCodeExpires?: Date | string | null
   telegramChatId?: string | null
@@ -515,6 +532,7 @@ export type ApplicationSettingsUpdateManyMutationInput = {
   hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhResumeIds?: Prisma.ApplicationSettingsUpdatehhResumeIdsInput | string[]
   hhSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  habrSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -535,6 +553,7 @@ export type ApplicationSettingsUncheckedUpdateManyInput = {
   hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhResumeIds?: Prisma.ApplicationSettingsUpdatehhResumeIdsInput | string[]
   hhSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  habrSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -568,6 +587,7 @@ export type ApplicationSettingsCountOrderByAggregateInput = {
   hhResumeId?: Prisma.SortOrder
   hhResumeIds?: Prisma.SortOrder
   hhSession?: Prisma.SortOrder
+  habrSession?: Prisma.SortOrder
   hhCodeHash?: Prisma.SortOrder
   hhCodeExpires?: Prisma.SortOrder
   telegramChatId?: Prisma.SortOrder
@@ -592,6 +612,7 @@ export type ApplicationSettingsMaxOrderByAggregateInput = {
   resumeId?: Prisma.SortOrder
   hhResumeId?: Prisma.SortOrder
   hhSession?: Prisma.SortOrder
+  habrSession?: Prisma.SortOrder
   hhCodeHash?: Prisma.SortOrder
   hhCodeExpires?: Prisma.SortOrder
   telegramChatId?: Prisma.SortOrder
@@ -609,6 +630,7 @@ export type ApplicationSettingsMinOrderByAggregateInput = {
   resumeId?: Prisma.SortOrder
   hhResumeId?: Prisma.SortOrder
   hhSession?: Prisma.SortOrder
+  habrSession?: Prisma.SortOrder
   hhCodeHash?: Prisma.SortOrder
   hhCodeExpires?: Prisma.SortOrder
   telegramChatId?: Prisma.SortOrder
@@ -712,6 +734,7 @@ export type ApplicationSettingsCreateWithoutUserInput = {
   hhResumeId?: string | null
   hhResumeIds?: Prisma.ApplicationSettingsCreatehhResumeIdsInput | string[]
   hhSession?: string | null
+  habrSession?: string | null
   hhCodeHash?: string | null
   hhCodeExpires?: Date | string | null
   telegramChatId?: string | null
@@ -731,6 +754,7 @@ export type ApplicationSettingsUncheckedCreateWithoutUserInput = {
   hhResumeId?: string | null
   hhResumeIds?: Prisma.ApplicationSettingsCreatehhResumeIdsInput | string[]
   hhSession?: string | null
+  habrSession?: string | null
   hhCodeHash?: string | null
   hhCodeExpires?: Date | string | null
   telegramChatId?: string | null
@@ -766,6 +790,7 @@ export type ApplicationSettingsUpdateWithoutUserInput = {
   hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhResumeIds?: Prisma.ApplicationSettingsUpdatehhResumeIdsInput | string[]
   hhSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  habrSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -785,6 +810,7 @@ export type ApplicationSettingsUncheckedUpdateWithoutUserInput = {
   hhResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhResumeIds?: Prisma.ApplicationSettingsUpdatehhResumeIdsInput | string[]
   hhSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  habrSession?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hhCodeExpires?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   telegramChatId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -807,6 +833,7 @@ export type ApplicationSettingsSelect<ExtArgs extends runtime.Types.Extensions.I
   hhResumeId?: boolean
   hhResumeIds?: boolean
   hhSession?: boolean
+  habrSession?: boolean
   hhCodeHash?: boolean
   hhCodeExpires?: boolean
   telegramChatId?: boolean
@@ -828,6 +855,7 @@ export type ApplicationSettingsSelectCreateManyAndReturn<ExtArgs extends runtime
   hhResumeId?: boolean
   hhResumeIds?: boolean
   hhSession?: boolean
+  habrSession?: boolean
   hhCodeHash?: boolean
   hhCodeExpires?: boolean
   telegramChatId?: boolean
@@ -849,6 +877,7 @@ export type ApplicationSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime
   hhResumeId?: boolean
   hhResumeIds?: boolean
   hhSession?: boolean
+  habrSession?: boolean
   hhCodeHash?: boolean
   hhCodeExpires?: boolean
   telegramChatId?: boolean
@@ -870,6 +899,7 @@ export type ApplicationSettingsSelectScalar = {
   hhResumeId?: boolean
   hhResumeIds?: boolean
   hhSession?: boolean
+  habrSession?: boolean
   hhCodeHash?: boolean
   hhCodeExpires?: boolean
   telegramChatId?: boolean
@@ -878,7 +908,7 @@ export type ApplicationSettingsSelectScalar = {
   telegramDisabledEvents?: boolean
 }
 
-export type ApplicationSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "tracks" | "minimumSalary" | "remoteOnly" | "minimumMatch" | "dailyLimit" | "mode" | "resumeId" | "hhResumeId" | "hhResumeIds" | "hhSession" | "hhCodeHash" | "hhCodeExpires" | "telegramChatId" | "telegramCodeHash" | "telegramCodeExpires" | "telegramDisabledEvents", ExtArgs["result"]["applicationSettings"]>
+export type ApplicationSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "tracks" | "minimumSalary" | "remoteOnly" | "minimumMatch" | "dailyLimit" | "mode" | "resumeId" | "hhResumeId" | "hhResumeIds" | "hhSession" | "habrSession" | "hhCodeHash" | "hhCodeExpires" | "telegramChatId" | "telegramCodeHash" | "telegramCodeExpires" | "telegramDisabledEvents", ExtArgs["result"]["applicationSettings"]>
 export type ApplicationSettingsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -906,6 +936,7 @@ export type $ApplicationSettingsPayload<ExtArgs extends runtime.Types.Extensions
     hhResumeId: string | null
     hhResumeIds: string[]
     hhSession: string | null
+    habrSession: string | null
     hhCodeHash: string | null
     hhCodeExpires: Date | null
     telegramChatId: string | null
@@ -1347,6 +1378,7 @@ export interface ApplicationSettingsFieldRefs {
   readonly hhResumeId: Prisma.FieldRef<"ApplicationSettings", 'String'>
   readonly hhResumeIds: Prisma.FieldRef<"ApplicationSettings", 'String[]'>
   readonly hhSession: Prisma.FieldRef<"ApplicationSettings", 'String'>
+  readonly habrSession: Prisma.FieldRef<"ApplicationSettings", 'String'>
   readonly hhCodeHash: Prisma.FieldRef<"ApplicationSettings", 'String'>
   readonly hhCodeExpires: Prisma.FieldRef<"ApplicationSettings", 'DateTime'>
   readonly telegramChatId: Prisma.FieldRef<"ApplicationSettings", 'String'>

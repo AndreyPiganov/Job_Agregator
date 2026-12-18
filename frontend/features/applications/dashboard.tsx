@@ -9,7 +9,7 @@ import { VacancyCatalog, type CatalogVacancy } from './catalog';
 import { ResumesPanel } from './resumes';
 import { formats, stages, type Vacancy, type Workspace } from './types';
 import { AccountSettings } from './account-settings';
-import { ApplicationRules, ConnectionCard } from './settings';
+import { ApplicationRules, ConnectionCard, HabrConnectionCard } from './settings';
 
 const views = {
   today: 'Сегодня',
@@ -344,6 +344,7 @@ export function Dashboard() {
         {platformTab === 'rules' ? <div className="narrow"><ApplicationRules {...panel} /></div>
           : <div className="narrow stack">
             <ConnectionCard {...panel} provider="hh" />
+            <HabrConnectionCard {...panel} />
             <section className="card editor stack">
               <div className="actions spread"><h2 className="hh-title"><span className="tile"><Icon name="briefcase"/></span>Работа России</h2><span className="pill">Источник ленты</span></div>
               <p>Вакансии «Работы России» доступны в общей ленте после импорта. Откликнуться можно на сайте площадки.</p>

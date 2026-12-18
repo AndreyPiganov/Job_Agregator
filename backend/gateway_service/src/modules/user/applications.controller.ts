@@ -12,6 +12,8 @@ import {
   TelegramPreferencesDto,
   StartHhConnectionDto,
   VerifyHhConnectionDto,
+  StartHabrConnectionDto,
+  VerifyHabrConnectionDto,
 } from './dto/application.dto';
 import { GatewayApplicationsService } from './services/applications.service';
 
@@ -126,6 +128,25 @@ export class ApplicationsController {
   @ApiOperation({ summary: 'Refetch resumes from hh.ru using the stored browser session' })
   async resyncHh(@Req() req: Request) {
     return this.applications.pairing.resyncHh({ user_id: req.user.user_id });
+  }
+
+  // --- Habr Карьера: привязка по email + пароль ---
+
+  @Post('habr/connect/start')
+  @ApiOperation({ summary: 'Start Habr Career connection: open login form and return connect_id' })
+  async startHabrConnection(@Req() req: Request, @Body() dto: StartHabrConnectionDto) {
+    return this.applications.pairing.startHabrConnection({ user_id: req.user.user_id });
+  }
+
+  @Post('habr/connect/verify')
+  @ApiOperation({ summary: 'Verify Habr Career connection: submit email and password, receive session' })
+  async verifyHabrConnection(@Req() req: Request, @Body() dto: VerifyHabrConnectionDto) {
+    return this.applications.pairing.verifyHabrConnection({
+      connect_id: dto.connect_id,
+      email: dto.email,
+      password: dto.password,
+      user_id: req.user.user_id,
+    });
   }
 }
 

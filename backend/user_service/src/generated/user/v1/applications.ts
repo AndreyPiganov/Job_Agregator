@@ -91,6 +91,8 @@ export interface ApplicationConnectionStatus {
   telegram_connected: boolean;
   live_enabled: boolean;
   hh_resume_ids: string[];
+  /** Активна ли привязка Habr Карьера (сохранена сессия браузера). */
+  habr_connected: boolean;
 }
 
 /** Резюме, подтянутое с hh.ru после привязки аккаунта. */
@@ -157,6 +159,27 @@ export interface VerifyHhConnectionResponse {
   connections?: ApplicationConnectionStatus | undefined;
 }
 
+/** Привязка Habr Карьера: этап 1 — открыть форму входа, получить connect_id. */
+export interface StartHabrConnectionRequest {
+  user_id: string;
+}
+
+export interface StartHabrConnectionResponse {
+  connect_id: string;
+}
+
+/** Привязка Habr Карьера: этап 2 — ввести email и пароль. */
+export interface VerifyHabrConnectionRequest {
+  connect_id: string;
+  email: string;
+  password: string;
+  user_id: string;
+}
+
+export interface VerifyHabrConnectionResponse {
+  connections?: ApplicationConnectionStatus | undefined;
+}
+
 export interface ResyncHhRequest {
   user_id: string;
 }
@@ -212,6 +235,18 @@ export interface GetHhSessionResponse {
   connected: boolean;
 }
 
+export interface ListHhConnectedUsersRequest {
+  /**
+   * Optional filter: only return users who were active within this many days.
+   * If not set, returns all connected users.
+   */
+  active_within_days?: number | undefined;
+}
+
+export interface ListHhConnectedUsersResponse {
+  user_ids: string[];
+}
+
 export const JOBAGGREGATOR_USER_V1_PACKAGE_NAME = "jobaggregator.user.v1";
 
 export interface ApplicationServiceClient {
@@ -237,6 +272,12 @@ export interface ApplicationServiceClient {
 
   verifyHhConnection(request: VerifyHhConnectionRequest): Observable<VerifyHhConnectionResponse>;
 
+  /** Привязка Habr Карьера по email + пароль (без кода из СМС). */
+
+  startHabrConnection(request: StartHabrConnectionRequest): Observable<StartHabrConnectionResponse>;
+
+  verifyHabrConnection(request: VerifyHabrConnectionRequest): Observable<VerifyHabrConnectionResponse>;
+
   /** Переподтянуть резюме с hh.ru по уже сохранённой сессии. */
 
   resyncHh(request: ResyncHhRequest): Observable<ResyncHhResponse>;
@@ -247,6 +288,13 @@ export interface ApplicationServiceClient {
    */
 
   getHhSession(request: GetHhSessionRequest): Observable<GetHhSessionResponse>;
+
+  /**
+   * ListHhConnectedUsers returns IDs of all users with active HH.ru connections.
+   * Used by scheduler to run automatic parsing for connected users.
+   */
+
+  listHhConnectedUsers(request: ListHhConnectedUsersRequest): Observable<ListHhConnectedUsersResponse>;
 }
 
 export interface ApplicationServiceController {
@@ -294,6 +342,16 @@ export interface ApplicationServiceController {
     request: VerifyHhConnectionRequest,
   ): Promise<VerifyHhConnectionResponse> | Observable<VerifyHhConnectionResponse> | VerifyHhConnectionResponse;
 
+  /** Привязка Habr Карьера по email + пароль (без кода из СМС). */
+
+  startHabrConnection(
+    request: StartHabrConnectionRequest,
+  ): Promise<StartHabrConnectionResponse> | Observable<StartHabrConnectionResponse> | StartHabrConnectionResponse;
+
+  verifyHabrConnection(
+    request: VerifyHabrConnectionRequest,
+  ): Promise<VerifyHabrConnectionResponse> | Observable<VerifyHabrConnectionResponse> | VerifyHabrConnectionResponse;
+
   /** Переподтянуть резюме с hh.ru по уже сохранённой сессии. */
 
   resyncHh(request: ResyncHhRequest): Promise<ResyncHhResponse> | Observable<ResyncHhResponse> | ResyncHhResponse;
@@ -306,6 +364,15 @@ export interface ApplicationServiceController {
   getHhSession(
     request: GetHhSessionRequest,
   ): Promise<GetHhSessionResponse> | Observable<GetHhSessionResponse> | GetHhSessionResponse;
+
+  /**
+   * ListHhConnectedUsers returns IDs of all users with active HH.ru connections.
+   * Used by scheduler to run automatic parsing for connected users.
+   */
+
+  listHhConnectedUsers(
+    request: ListHhConnectedUsersRequest,
+  ): Promise<ListHhConnectedUsersResponse> | Observable<ListHhConnectedUsersResponse> | ListHhConnectedUsersResponse;
 }
 
 export function ApplicationServiceControllerMethods() {
@@ -322,8 +389,11 @@ export function ApplicationServiceControllerMethods() {
       "disconnect",
       "startHhConnection",
       "verifyHhConnection",
+      "startHabrConnection",
+      "verifyHabrConnection",
       "resyncHh",
       "getHhSession",
+      "listHhConnectedUsers",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

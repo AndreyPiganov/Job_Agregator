@@ -42,6 +42,8 @@ model ApplicationSettings {
   hhResumeId      String?  @map("hh_resume_id")
   hhResumeIds     String[] @default([]) @map("hh_resume_ids")
   hhSession       String?  @map("hh_session") @db.Text
+  // Сессия браузера Habr Карьера (account.habr.com). Хранится отдельно от hhSession.
+  habrSession     String?  @map("habr_session") @db.Text
   hhCodeHash      String?  @unique @map("hh_code_hash")
   hhCodeExpires   DateTime? @map("hh_code_expires") @db.Timestamptz(3)
   telegramChatId  String?  @unique @map("telegram_chat_id")

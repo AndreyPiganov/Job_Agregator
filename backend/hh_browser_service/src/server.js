@@ -5,6 +5,7 @@ import { applyOnHh, inHhBrowser, resumeIdPattern, verifyAccount } from './hh.js'
 import { scrapeResumesList } from './resumes.js';
 import { scrapeVacanciesList } from './vacancies.js';
 import { sessions, startLogin, finishLogin } from './login.js';
+import { habrSessions, startHabr, finishHabr } from './habr-login.js';
 
 const token = process.env.HH_BROWSER_TOKEN;
 if (!token || token.length < 24) throw new Error('Set a random HH_BROWSER_TOKEN of at least 24 characters');
@@ -27,7 +28,7 @@ async function handle(req, res) {
     res.end(JSON.stringify(data));
   };
   if (req.method === 'GET' && req.url === '/health') return respond(200, { status: 'ok' });
-  if (req.method !== 'POST' || !['/apply', '/verify', '/resumes', '/vacancies', '/connect/start', '/connect/verify'].includes(req.url))
+  if (req.method !== 'POST' || !['/apply', '/verify', '/resumes', '/vacancies', '/connect/start', '/connect/verify', '/habr/connect/start', '/habr/connect/verify'].includes(req.url))
     return respond(404, { error: 'Not found' });
   if (!timingSafeEqual(digest(req.headers.authorization ?? ''), signature))
     return respond(401, { error: 'Unauthorized' });
@@ -79,6 +80,37 @@ async function handle(req, res) {
     }
   }
 
+
+  // --- Habr Карьера: привязка по email + пароль (без кода из СМС) ---
+  if (req.url === '/habr/connect/start' || req.url === '/habr/connect/verify') {
+    if (typeof data.user_id !== 'string' || !data.user_id) return respond(400, { error: 'Missing owner' });
+    const starting = req.url === '/habr/connect/start';
+    if (active + (starting ? habrSessions.size : 0) >= 2) return respond(503, { error: 'Browser busy' });
+    active++;
+    try {
+      if (starting) {
+        // Этап 1: открыть форму входа Habr и дождаться её готовности.
+        const id = randomUUID();
+        log(`/habr/connect/start: open login form`);
+        const result = await startHabr(id, data.user_id);
+        log(`/habr/connect/start: formReady=${result.formReady}`);
+        if (!result.formReady) return respond(422, { error: 'Unconfirmed start' });
+        if (res.destroyed) return habrSessions.discard(id);
+        return respond(200, { connect_id: id, form_ready: true });
+      }
+      // Этап 2: ввести email и пароль в уже открытую форму.
+      if (typeof data.connect_id !== 'string' || typeof data.email !== 'string' || typeof data.password !== 'string')
+        return respond(400, { error: 'Invalid request' });
+      const session = habrSessions.take(data.connect_id, data.user_id);
+      if (!session) return respond(404, { error: 'Connection unavailable' });
+      return respond(200, await finishHabr(session, data.email, data.password));
+    } catch (error) {
+      log(`/habr/connect/${starting ? 'start' : 'verify'}: ERROR ${error?.message ?? error}`);
+      return respond(502, { error: 'Connection failed' });
+    } finally {
+      active--;
+    }
+  }
 
   // --- /vacancies (парсинг вакансий) ---
   if (req.url === '/vacancies') {
