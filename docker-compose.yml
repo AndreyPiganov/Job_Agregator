@@ -193,6 +193,9 @@ services:
       - ./var/log/gateway_service:/var/log/gateway-service
     environment:
       LOG_DIR: /var/log/gateway-service
+      HH_PARSING_HOURLY: ${HH_PARSING_HOURLY:-true}
+      HH_BROWSER_URL: http://hh_browser_service:3080
+      HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
       APP_ENROLLMENT_TOKEN: ${APP_ENROLLMENT_TOKEN:-}
       PORT: "3000"
       AUTH_GRPC_URL: auth_service:5005

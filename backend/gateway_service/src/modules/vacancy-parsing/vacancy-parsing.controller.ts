@@ -55,6 +55,7 @@ export class VacancyParsingController {
       startedAt: task.startedAt,
       completedAt: task.completedAt,
       error: task.error,
+      pages: task.pages,
       createdVacancies: task.createdVacancies,
       skippedVacancies: task.skippedVacancies,
     };
@@ -85,14 +86,10 @@ export class VacancyParsingController {
       // Mark as running
       this.taskService.updateStatus(taskId, ParsingTaskStatus.RUNNING);
       
-      // Perform parsing
-      await this.parsingService.parseVacanciesAsync(task);
-      
-      // Mark as completed
-      this.taskService.updateStatus(taskId, ParsingTaskStatus.COMPLETED, {
-        createdVacancies: (task as any).createdVacancies,
-        skippedVacancies: (task as any).skippedVacancies,
+      const totals = await this.parsingService.run(task.query, task.area, progress => {
+        this.taskService.updateStatus(taskId, ParsingTaskStatus.RUNNING, progress);
       });
+      this.taskService.updateStatus(taskId, ParsingTaskStatus.COMPLETED, totals);
     } catch (error) {
       // Mark as failed
       this.taskService.updateStatus(taskId, ParsingTaskStatus.FAILED, {

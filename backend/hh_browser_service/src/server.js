@@ -1,8 +1,9 @@
+import { publicSearch } from './public-search.js';
 import { createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { applyOnHh, inHhBrowser, resumeIdPattern, verifyAccount } from './hh.js';
 import { scrapeResumesList } from './resumes.js';
-import { scrapeVacanciesList, scrapeVacancyDetails } from './vacancies.js';
+import { scrapeVacanciesList } from './vacancies.js';
 import { sessions, startLogin, finishLogin } from './login.js';
 
 const token = process.env.HH_BROWSER_TOKEN;
@@ -90,6 +91,16 @@ async function handle(req, res) {
     
     active++;
     try {
+      if (data.public_search === true) {
+        const ids = list => Array.isArray(list) && list.every(id => typeof id === 'string' && /^[0-9]{1,14}$/.test(id));
+        if ((data.ids && (!ids(data.ids) || data.ids.length > 10)) ||
+            (data.roles && (!ids(data.roles) || data.roles.length > 100)) ||
+            (area && !ids([area])) || !Number.isSafeInteger(data.page ?? 0) || (data.page ?? 0) < 0)
+          return respond(400, { error: 'Invalid search' });
+        const result = await inHhBrowser({ cookies: [], origins: [] }, page =>
+          publicSearch(page, { ...data, query, area }));
+        return respond(200, result);
+      }
       if (!data.storage_state || typeof data.storage_state !== 'string') {
         return respond(400, { error: 'Invalid session' });
       }

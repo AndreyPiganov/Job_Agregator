@@ -85,27 +85,26 @@ export function Dashboard() {
       const startResult = await api<{ taskId: string; status: string }>('vacancies/parse', 'POST', {});
       setMessage('Парсинг запущен...');
       
-      // Poll for status
-      const pollStatus = async (): Promise<void> => {
+      while (true) {
         const task = await api<{
           status: string;
+          pages?: number;
           createdVacancies?: number;
           skippedVacancies?: number;
           error?: string;
         }>(`vacancies/parse/${startResult.taskId}`, 'GET');
         
         if (task.status === 'completed') {
-          setMessage(`Парсинг завершён: добавлено ${task.createdVacancies ?? 0}, пропущено дубликатов: ${task.skippedVacancies ?? 0}`);
+          setMessage(`Парсинг завершён: сохранено ${task.createdVacancies ?? 0}, пропущено: ${task.skippedVacancies ?? 0}`);
           await reload();
+          break;
         } else if (task.status === 'failed') {
           setMessage(`Ошибка парсинга: ${task.error ?? 'неизвестная ошибка'}`);
-        } else {
-          // Still running, poll again after 2 seconds
-          setTimeout(() => void pollStatus(), 2000);
+          break;
         }
-      };
-      
-      await pollStatus();
+        setMessage(`Обработано страниц: ${task.pages ?? 0} · Сохранено вакансий: ${task.createdVacancies ?? 0}`);
+        await new Promise(resolve => setTimeout(resolve, 5000));
+      }
     } catch (error) {
       if (error instanceof SessionExpired) setWorkspace(null);
       else setMessage((error as Error).message);

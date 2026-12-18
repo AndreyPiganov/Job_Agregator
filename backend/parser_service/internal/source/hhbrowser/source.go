@@ -4,138 +4,130 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
-	"strings"
-	"time"
-
 	"parser_service/internal/entity"
 	"parser_service/internal/usecase"
+	"strings"
+	"time"
 )
 
-// Source парсит вакансии через hh_browser_service.
+type Segment struct {
+	Query, Area string
+	Roles       []string
+	Page, Tier  int
+	Fresh       bool
+}
+type Group struct {
+	Name string
+	IDs  []string
+}
+type Card struct {
+	ID, Title, Company, City, Currency string
+	Roles                              []string
+	Changed, Published                 int64
+	From, To                           *float64
+	Gross                              *bool
+}
+type Result struct {
+	Cards        []Card
+	Groups       []Group
+	Areas        []string
+	Total, Limit int
+	Next         bool
+	Details      []struct{ ID, Description string }
+}
 type Source struct {
-	baseURL    string
-	token      string
-	storageState string
-	query      string
-	area       string
-	maxPages   int
-	pageSize   int
+	url, token string
 	client     *http.Client
-	logger     *slog.Logger
+	segment    Segment
+	cards      []Card
+	Result     Result
 }
 
 var _ usecase.Source = (*Source)(nil)
+var ErrBlocked = errors.New("HH access paused")
 
-func New(baseURL, token, storageState, query, area string, maxPages, pageSize int, timeout time.Duration, logger *slog.Logger) *Source {
-	return &Source{
-		baseURL:      strings.TrimRight(baseURL, "/"),
-		token:        token,
-		storageState: storageState,
-		query:        query,
-		area:         area,
-		maxPages:     maxPages,
-		pageSize:     pageSize,
-		client: &http.Client{
-			Timeout: timeout,
-		},
-		logger: logger,
-	}
+func New(url, token string) *Source {
+	return &Source{url: strings.TrimRight(url, "/") + "/vacancies", token: token, client: &http.Client{Timeout: 4 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
-
-func (*Source) Name() string { return "hh_browser" }
-
-type vacanciesRequest struct {
-	StorageState string `json:"storage_state"`
-	Query        string `json:"query,omitempty"`
-	Area         string `json:"area,omitempty"`
-	MaxPages     int    `json:"max_pages"`
-	PerPage      int    `json:"per_page"`
-}
-
-type vacancyResponse struct {
-	ID          string  `json:"id"`
-	Link        string  `json:"link"`
-	Title       string  `json:"title"`
-	CompanyName string  `json:"company_name"`
-	City        string  `json:"city"`
-	Description string  `json:"description"`
-	SalaryFrom  *float64 `json:"salary_from,omitempty"`
-	SalaryTo    *float64 `json:"salary_to,omitempty"`
-	Currency    *string `json:"currency,omitempty"`
-}
-
-type vacanciesResponse struct {
-	Vacancies []vacancyResponse `json:"vacancies"`
-	Complete  bool              `json:"complete"`
-}
-
+func (s Source) Page(segment Segment) *Source { s.segment = segment; return &s }
+func (s Source) Batch(cards []Card) *Source   { s.cards = cards; return &s }
+func (*Source) Name() string                  { return "hh_browser" }
 func (s *Source) Fetch(ctx context.Context, emit func([]entity.Vacancy) error) error {
-	if s.storageState == "" {
-		return fmt.Errorf("hh_browser source requires storage_state")
+	p := s.segment
+	body := map[string]any{"public_search": true, "query": p.Query, "area": p.Area, "page": p.Page, "roles": p.Roles, "fresh": p.Fresh}
+	if len(s.cards) > 0 {
+		ids := []string{}
+		for _, v := range s.cards {
+			ids = append(ids, v.ID)
+		}
+		body["ids"] = ids
 	}
-
-	reqBody := vacanciesRequest{
-		StorageState: s.storageState,
-		Query:        s.query,
-		Area:         s.area,
-		MaxPages:     s.maxPages,
-		PerPage:      s.pageSize,
-	}
-
-	jsonData, err := json.Marshal(reqBody)
+	b, err := json.Marshal(body)
 	if err != nil {
-		return fmt.Errorf("marshal request: %w", err)
+		return err
 	}
-
-	req, err := http.NewRequestWithContext(ctx, "POST", s.baseURL+"/vacancies", bytes.NewReader(jsonData))
+	req, err := http.NewRequestWithContext(ctx, "POST", s.url, bytes.NewReader(b))
 	if err != nil {
-		return fmt.Errorf("create request: %w", err)
+		return err
 	}
-
-	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+s.token)
-
+	req.Header.Set("Content-Type", "application/json")
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("fetch vacancies: %w", err)
+		return err
 	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("hh_browser_service returned %d: %s", resp.StatusCode, string(body))
+	if resp.StatusCode != 200 {
+		var failure struct{ Reason string }
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 2048)).Decode(&failure)
+		if failure.Reason == "page_unavailable" || resp.StatusCode == 401 || resp.StatusCode == 403 {
+			return ErrBlocked
+		}
+		return fmt.Errorf("browser HTTP %d", resp.StatusCode)
 	}
-
-	var data vacanciesResponse
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return fmt.Errorf("decode response: %w", err)
+	if err = json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&s.Result); err != nil {
+		return err
 	}
-
-	s.logger.Info("fetched vacancies from hh_browser", "count", len(data.Vacancies))
-
-	vacancies := make([]entity.Vacancy, 0, len(data.Vacancies))
-	for _, v := range data.Vacancies {
-		if v.Link == "" || v.Title == "" {
+	if len(s.cards) == 0 {
+		if s.Result.Cards == nil || s.Result.Limit <= 0 {
+			return errors.New("invalid search page")
+		}
+		return nil
+	}
+	if len(s.Result.Details) != len(s.cards) {
+		return errors.New("incomplete details")
+	}
+	rows := make([]entity.Vacancy, 0, len(s.cards))
+	for i, v := range s.cards {
+		d := s.Result.Details[i]
+		if d.ID != v.ID {
+			return errors.New("mismatched detail")
+		}
+		if strings.TrimSpace(d.Description) == "" || strings.TrimSpace(v.Title) == "" || strings.TrimSpace(v.Company) == "" {
 			continue
 		}
-
-		vacancy := entity.Vacancy{
-			Title:       v.Title,
-			Description: v.Description,
-			Link:        v.Link,
-			City:        v.City,
-			CompanyName: v.CompanyName,
-			SalaryFrom:  v.SalaryFrom,
-			SalaryTo:    v.SalaryTo,
-			Currency:    v.Currency,
+		row := entity.Vacancy{Title: cut(v.Title, 200), CompanyName: cut(v.Company, 200), City: cut(v.City, 100), Link: "https://hh.ru/vacancy/" + v.ID, Description: cut(d.Description, 10000)}
+		if v.Currency == "RUR" {
+			v.Currency = "RUB"
 		}
-
-		vacancies = append(vacancies, vacancy)
+		if len(v.Currency) == 3 && strings.Trim(v.Currency, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") == "" && (v.From != nil || v.To != nil) && (v.From == nil || *v.From >= 0) && (v.To == nil || *v.To >= 0) && (v.From == nil || v.To == nil || *v.From <= *v.To) {
+			row.SalaryFrom = v.From
+			row.SalaryTo = v.To
+			row.Currency = &v.Currency
+			row.SalaryGross = v.Gross
+		}
+		rows = append(rows, row)
 	}
-
-	return emit(vacancies)
+	if len(rows) > 0 {
+		return emit(rows)
+	}
+	return nil
+}
+func cut(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	return string(r[:min(len(r), n)])
 }

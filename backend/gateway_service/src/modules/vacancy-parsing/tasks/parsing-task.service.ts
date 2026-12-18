@@ -36,7 +36,7 @@ export class ParsingTaskService {
       ...task,
       ...updates,
       status,
-      startedAt: status === ParsingTaskStatus.RUNNING ? new Date() : task.startedAt,
+      startedAt: status === ParsingTaskStatus.RUNNING ? task.startedAt ?? new Date() : task.startedAt,
       completedAt:
         status === ParsingTaskStatus.COMPLETED || status === ParsingTaskStatus.FAILED
           ? new Date()

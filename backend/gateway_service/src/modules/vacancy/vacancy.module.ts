@@ -29,5 +29,6 @@ import { VacancyService } from './vacancy.service';
   ],
   controllers: [VacancyController],
   providers: [VacancyService, VacancyMapper],
+  exports: [VacancyService],
 })
 export class VacancyModule {}

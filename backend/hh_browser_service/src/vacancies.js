@@ -8,7 +8,7 @@ function onHh(url) {
   return url.protocol === 'https:' && !url.port && !url.username && !url.password && hhDomain.test(url.hostname);
 }
 
-async function checkPage(page, path) {
+export async function checkPage(page, path) {
   const url = new URL(page.url());
   const actual = url.pathname.replace(/\/$/, '');
   if (!onHh(url) || actual !== path || await page.locator(challenge).filter({ visible: true }).count()) {
@@ -17,13 +17,23 @@ async function checkPage(page, path) {
 }
 
 // Scrape vacancy list from search results
-export async function scrapeVacanciesList(page, { query = '', area = '', maxPages = 3, pageSize = 20 } = {}) {
+export async function scrapeVacanciesList(page, options = {}) {
+  const { vacancies } = await scrapePages(page, options);
+  return vacancies;
+}
+
+export async function scrapePublicPage(page, options) {
+  return scrapePages(page, { ...options, maxPages: 1 });
+}
+
+async function scrapePages(page, { startPage = 0, query = '', area = '', maxPages = 3, pageSize = 20 } = {}) {
   const allVacancies = [];
   
-  for (let pageNum = 0; pageNum < maxPages; pageNum++) {
+  let hasNext = false;
+  for (let pageNum = startPage; pageNum < startPage + maxPages; pageNum++) {
     // Build search URL
     const params = new URLSearchParams();
-    if (query) params.set('query', query);
+    if (query) params.set('text', query);
     if (area) params.set('area', area);
     params.set('page', String(pageNum));
     params.set('per_page', String(pageSize));
@@ -41,7 +51,7 @@ export async function scrapeVacanciesList(page, { query = '', area = '', maxPage
       const results = [];
       const links = document.querySelectorAll(linksSelector);
       
-      for (const link of Array.from(links).slice(0, 50)) { // Limit to first 50 per page
+      for (const link of Array.from(links)) {
         const href = link.getAttribute('href');
         if (!href) continue;
         
@@ -126,18 +136,20 @@ export async function scrapeVacanciesList(page, { query = '', area = '', maxPage
     allVacancies.push(...vacancies);
     
     // Check if there's a next page
-    const nextPageLink = await page.locator('a[data-qa="pager-next"], a[rel="next"]').first().isVisible().catch(() => false);
-    if (!nextPageLink) break;
+    hasNext = await page.locator('a[data-qa="pager-next"], a[rel="next"]').first().isVisible().catch(() => false);
+    if (!hasNext) break;
   }
   
-  return allVacancies;
+  return { vacancies: allVacancies, hasNext };
 }
 
 // Scrape single vacancy details
 export async function scrapeVacancyDetails(page, vacancyId) {
   const vacancyUrl = `${hhOrigin}/vacancy/${vacancyId}`;
   
-  await page.goto(vacancyUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+  const response = await page.goto(vacancyUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+  if ([404, 410].includes(response?.status())) return null;
+  if (response && !response.ok()) throw new Error('HH search page unavailable');
   await checkPage(page, `/vacancy/${vacancyId}`);
   
   const details = await page.evaluate(() => {
@@ -175,8 +187,8 @@ export async function scrapeVacancyDetails(page, vacancyId) {
     }
     
     // Extract description (full HTML or text)
-    const descEl = document.querySelector('[data-qa="vacancy-description"], [class*="vacancy-description"], [class*="description"]');
-    const description = descEl?.innerHTML || descEl?.textContent?.trim() || '';
+    const descEl = document.querySelector('[data-qa="vacancy-description"]') ?? document.querySelector('.vacancy-description');
+    const description = descEl?.innerText?.trim() || descEl?.textContent?.trim() || '';
     
     return {
       title,

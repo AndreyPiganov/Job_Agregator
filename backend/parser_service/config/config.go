@@ -10,27 +10,29 @@ import (
 )
 
 type Config struct {
-	Sources            []string
-	Query              string
-	HHArea             string
-	TrudvsemRegion     string
-	HHAccessToken      string
-	HHBrowserURL     string
-	HHBrowserToken   string
-	HHHTMLDelay        time.Duration
-	HHHTMLCooldown     time.Duration
-	HHHTMLMaxVacancies int
-	HTTPUserAgent      string
-	HTTPTimeout        time.Duration
-	RequestDelay       time.Duration
-	MaxPages           int
-	PageSize           int
-	VacancyGRPCURL     string
-	GRPCTimeout        time.Duration
-	Interval           time.Duration
-	SourceTimeout      time.Duration
-	BatchSize          int
-	LogLevel           slog.Level
+	QueueAddr, QueuePassword string
+	Hourly                   bool
+	Sources                  []string
+	Query                    string
+	HHArea                   string
+	TrudvsemRegion           string
+	HHAccessToken            string
+	HHBrowserURL             string
+	HHBrowserToken           string
+	HHHTMLDelay              time.Duration
+	HHHTMLCooldown           time.Duration
+	HHHTMLMaxVacancies       int
+	HTTPUserAgent            string
+	HTTPTimeout              time.Duration
+	RequestDelay             time.Duration
+	MaxPages                 int
+	PageSize                 int
+	VacancyGRPCURL           string
+	GRPCTimeout              time.Duration
+	Interval                 time.Duration
+	SourceTimeout            time.Duration
+	BatchSize                int
+	LogLevel                 slog.Level
 }
 
 func Load() (Config, error) {
@@ -96,7 +98,15 @@ func Load() (Config, error) {
 	if seen["hh_browser"] && (cfg.HHBrowserURL == "" || cfg.HHBrowserToken == "") {
 		return Config{}, fmt.Errorf("HH_BROWSER_URL and HH_BROWSER_TOKEN are required when hh_browser source is enabled")
 	}
-	if len(cfg.Sources) > 0 && cfg.HTTPUserAgent == "" {
+	if seen["hh_browser"] {
+		if len(cfg.Sources) != 1 {
+			return Config{}, fmt.Errorf("hh_browser requires a dedicated worker")
+		}
+		cfg.QueueAddr = value("PARSER_REDIS_ADDR", "localhost:6379")
+		cfg.QueuePassword = os.Getenv("REDIS_PASSWORD")
+		cfg.Hourly = value("HH_PARSING_HOURLY", "true") == "true"
+	}
+	if !seen["hh_browser"] && len(cfg.Sources) > 0 && cfg.HTTPUserAgent == "" {
 		return Config{}, fmt.Errorf("PARSER_HTTP_USER_AGENT is required when sources are enabled; include application name and contact")
 	}
 	if strings.ContainsAny(cfg.HTTPUserAgent+cfg.HHAccessToken, "\r\n") {

@@ -14,6 +14,7 @@ export interface ParsingTask {
   startedAt?: Date;
   completedAt?: Date;
   error?: string;
+  pages?: number;
   createdVacancies?: number;
   skippedVacancies?: number;
 }
