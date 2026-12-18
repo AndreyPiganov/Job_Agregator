@@ -13,6 +13,8 @@ import {
   type StartHhConnectionRequest,
   type VerifyHhConnectionRequest,
   type ResyncHhRequest,
+  type GetHhSessionRequest,
+  type GetHhSessionResponse,
 } from '../../generated/user/v1/applications';
 import { ApplicationService } from './services/application.service';
 
@@ -56,5 +58,8 @@ export class ApplicationsController {
   }
   async resyncHh(data: ResyncHhRequest) {
     return { connections: await this.applications.resyncHh(data.user_id) };
+  }
+  async getHhSession(data: GetHhSessionRequest): Promise<GetHhSessionResponse> {
+    return this.applications.getHhSession(data.user_id);
   }
 }

@@ -8,15 +8,24 @@ import (
 	"time"
 
 	"parser_service/internal/entity"
+	"parser_service/internal/source/hhbrowser"
 	"parser_service/internal/usecase"
 )
 
 type UseCase struct {
-	sources       []usecase.Source
-	writer        usecase.VacancyWriter
-	batchSize     int
-	sourceTimeout time.Duration
-	logger        *slog.Logger
+	sources          []usecase.Source
+	writer           usecase.VacancyWriter
+	batchSize        int
+	sourceTimeout    time.Duration
+	logger           *slog.Logger
+	
+	// HH Browser config (used when running with storage_state)
+	hhBrowserURL     string
+	hhBrowserToken   string
+	query            string
+	area             string
+	maxPages         int
+	pageSize         int
 }
 
 func New(sources []usecase.Source, writer usecase.VacancyWriter, batchSize int, sourceTimeout time.Duration, logger *slog.Logger) (*UseCase, error) {
@@ -26,7 +35,60 @@ func New(sources []usecase.Source, writer usecase.VacancyWriter, batchSize int, 
 	if sourceTimeout <= 0 {
 		return nil, fmt.Errorf("source timeout must be positive")
 	}
-	return &UseCase{sources: append([]usecase.Source(nil), sources...), writer: writer, batchSize: batchSize, sourceTimeout: sourceTimeout, logger: logger}, nil
+	return &UseCase{
+		sources:        append([]usecase.Source(nil), sources...),
+		writer:         writer,
+		batchSize:      batchSize,
+		sourceTimeout:  sourceTimeout,
+		logger:         logger,
+		hhBrowserURL:   "", // will be set via SetHHBrowserConfig
+		hhBrowserToken: "",
+		query:          "",
+		area:           "",
+		maxPages:       3,
+		pageSize:       20,
+	}, nil
+}
+
+// SetHHBrowserConfig sets configuration for hh_browser source.
+func (u *UseCase) SetHHBrowserConfig(url, token, query, area string, maxPages, pageSize int) {
+	u.hhBrowserURL = url
+	u.hhBrowserToken = token
+	u.query = query
+	u.area = area
+	u.maxPages = maxPages
+	u.pageSize = pageSize
+}
+
+// RunWithStorageState runs parsing using hh_browser with the provided storage_state.
+// This is used when gateway passes storage_state at parse time.
+func (u *UseCase) RunWithStorageState(ctx context.Context, storageState string) error {
+	if storageState == "" {
+		return fmt.Errorf("storage_state is required for hh_browser parsing")
+	}
+	if u.hhBrowserURL == "" || u.hhBrowserToken == "" {
+		return fmt.Errorf("hh_browser config not set")
+	}
+
+	source := hhbrowser.New(
+		u.hhBrowserURL,
+		u.hhBrowserToken,
+		storageState,
+		u.query,
+		u.area,
+		u.maxPages,
+		u.pageSize,
+		u.sourceTimeout,
+		u.logger,
+	)
+
+	count, err := u.importSource(ctx, source)
+	if err != nil {
+		return fmt.Errorf("hh_browser import: %w", err)
+	}
+	
+	u.logger.InfoContext(ctx, "hh_browser import completed", "submitted", count)
+	return nil
 }
 
 // RunOnce processes sources independently. A failed source does not block others.

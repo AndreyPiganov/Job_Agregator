@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package jobaggregator.user.v1;
 
+import "buf/validate/validate.proto";
+
 service ApplicationService {
   rpc GetWorkspace (GetWorkspaceRequest) returns (GetWorkspaceResponse);
   rpc UpdateSettings (UpdateSettingsRequest) returns (UpdateSettingsResponse);
@@ -16,6 +18,14 @@ service ApplicationService {
   rpc VerifyHhConnection (VerifyHhConnectionRequest) returns (VerifyHhConnectionResponse);
   // Переподтянуть резюме с hh.ru по уже сохранённой сессии.
   rpc ResyncHh (ResyncHhRequest) returns (ResyncHhResponse);
+  
+  // GetHhSession returns the stored browser session state for HH.ru parsing.
+  // This is used by gateway to trigger vacancy parsing via hh_browser_service.
+  rpc GetHhSession (GetHhSessionRequest) returns (GetHhSessionResponse);
+  
+  // ListHhConnectedUsers returns IDs of all users with active HH.ru connections.
+  // Used by scheduler to run automatic parsing for connected users.
+  rpc ListHhConnectedUsers (ListHhConnectedUsersRequest) returns (ListHhConnectedUsersResponse);
 }
 
 message GetWorkspaceRequest {
@@ -31,6 +41,8 @@ message ApplicationSettings {
   string mode = 6;
   string resume_id = 7;
   string hh_resume_id = 8;
+  // storage_state is the browser session state for HH.ru (internal use only).
+  optional string storage_state = 9;
 }
 
 message UpdateSettingsRequest {
@@ -175,3 +187,26 @@ message QueueVacancyResponse { ApplicationVacancy vacancy = 1; }
 message CreateConnectionCodeResponse { ApplicationConnectionCode code = 1; }
 message FinishHhConnectionResponse { ApplicationConnectionStatus connections = 1; }
 message DisconnectResponse { ApplicationConnectionStatus connections = 1; }
+
+message GetHhSessionRequest {
+  string user_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message GetHhSessionResponse {
+  // storage_state is the JSON-encoded browser session state. Empty if not connected.
+  string storage_state = 1;
+  
+  // connected indicates whether the user has an active HH session.
+  bool connected = 2;
+}
+
+
+message ListHhConnectedUsersRequest {
+  // Optional filter: only return users who were active within this many days.
+  // If not set, returns all connected users.
+  optional uint32 active_within_days = 1;
+}
+
+message ListHhConnectedUsersResponse {
+  repeated string user_ids = 1;
+}

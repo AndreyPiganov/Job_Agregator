@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { applyOnHh, inHhBrowser, resumeIdPattern, verifyAccount } from './hh.js';
 import { scrapeResumesList } from './resumes.js';
+import { scrapeVacanciesList, scrapeVacancyDetails } from './vacancies.js';
 import { sessions, startLogin, finishLogin } from './login.js';
 
 const token = process.env.HH_BROWSER_TOKEN;
@@ -25,7 +26,7 @@ async function handle(req, res) {
     res.end(JSON.stringify(data));
   };
   if (req.method === 'GET' && req.url === '/health') return respond(200, { status: 'ok' });
-  if (req.method !== 'POST' || !['/apply', '/verify', '/resumes', '/connect/start', '/connect/verify'].includes(req.url))
+  if (req.method !== 'POST' || !['/apply', '/verify', '/resumes', '/vacancies', '/connect/start', '/connect/verify'].includes(req.url))
     return respond(404, { error: 'Not found' });
   if (!timingSafeEqual(digest(req.headers.authorization ?? ''), signature))
     return respond(401, { error: 'Unauthorized' });
@@ -72,6 +73,38 @@ async function handle(req, res) {
     } catch (error) {
       log(`/connect/${starting ? 'start' : 'verify'}: ERROR ${error?.message ?? error}`);
       return respond(502, { error: 'Connection failed' });
+    } finally {
+      active--;
+    }
+  }
+
+
+  // --- /vacancies (парсинг вакансий) ---
+  if (req.url === '/vacancies') {
+    if (active >= 2) return respond(503, { error: 'Browser busy' });
+    
+    const query = typeof data.query === 'string' ? data.query.slice(0, 200) : '';
+    const area = typeof data.area === 'string' ? data.area.slice(0, 10) : '';
+    const maxPages = Math.min(Math.max(parseInt(data.max_pages, 10) || 3, 1), 10);
+    const pageSize = Math.min(Math.max(parseInt(data.per_page, 10) || 20, 1), 50);
+    
+    active++;
+    try {
+      if (!data.storage_state || typeof data.storage_state !== 'string') {
+        return respond(400, { error: 'Invalid session' });
+      }
+      
+      const vacancies = await inHhBrowser(data.storage_state, (page) => 
+        scrapeVacanciesList(page, { query, area, maxPages, pageSize })
+      );
+      
+      log(`/vacancies: scraped ${vacancies.length} vacancies`);
+      return respond(200, { vacancies, complete: true });
+    } catch (error) {
+      const reason = error?.name === 'TimeoutError' ? 'timeout' : 
+                     ['HH search page unavailable'].includes(error?.message) ? 'page_unavailable' : 'browser_error';
+      log('/vacancies: failed', reason);
+      return respond(502, { error: 'Browser operation failed', reason });
     } finally {
       active--;
     }

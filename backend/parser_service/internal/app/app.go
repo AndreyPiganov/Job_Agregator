@@ -9,6 +9,7 @@ import (
 	"parser_service/config"
 	"parser_service/internal/client/vacancy"
 	"parser_service/internal/source/hh"
+	"parser_service/internal/source/hhbrowser"
 	"parser_service/internal/source/hhhtml"
 	"parser_service/internal/source/httpjson"
 	"parser_service/internal/source/trudvsem"
@@ -31,6 +32,8 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		switch name {
 		case "hh":
 			sources = append(sources, hh.New(httpjson.New(cfg.HTTPTimeout, cfg.RequestDelay, cfg.HTTPUserAgent, cfg.HHAccessToken), "https://api.hh.ru", cfg.Query, cfg.HHArea, cfg.MaxPages, cfg.PageSize, logger))
+		case "hh_browser":
+			sources = append(sources, hhbrowser.New(cfg.HHBrowserURL, cfg.HHBrowserToken, "", cfg.Query, cfg.HHArea, cfg.MaxPages, cfg.PageSize, cfg.HTTPTimeout, logger))
 		case "hh_html":
 			sources = append(sources, hhhtml.New(hhhtml.Options{
 				UserAgent: cfg.HTTPUserAgent, Query: cfg.Query, Area: cfg.HHArea,
@@ -44,6 +47,16 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	worker, err := importer.New(sources, vacancy.New(connection, cfg.GRPCTimeout), cfg.BatchSize, cfg.SourceTimeout, logger)
 	if err != nil {
 		return err
+	}
+
+	// Set HH browser config if hh_browser source is enabled
+	if len(cfg.Sources) > 0 {
+		for _, name := range cfg.Sources {
+			if name == "hh_browser" {
+				worker.SetHHBrowserConfig(cfg.HHBrowserURL, cfg.HHBrowserToken, cfg.Query, cfg.HHArea, cfg.MaxPages, cfg.PageSize)
+				break
+			}
+		}
 	}
 	if len(sources) == 0 {
 		logger.Warn("no source adapters registered; parser is idle, no data will be fetched")

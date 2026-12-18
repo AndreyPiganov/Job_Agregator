@@ -15,6 +15,8 @@ type Config struct {
 	HHArea             string
 	TrudvsemRegion     string
 	HHAccessToken      string
+	HHBrowserURL     string
+	HHBrowserToken   string
 	HHHTMLDelay        time.Duration
 	HHHTMLCooldown     time.Duration
 	HHHTMLMaxVacancies int
@@ -75,13 +77,14 @@ func Load() (Config, error) {
 	}
 	cfg.Query, cfg.HHArea, cfg.TrudvsemRegion = value("PARSER_QUERY", ""), value("HH_AREA", ""), value("TRUDVSEM_REGION", "")
 	cfg.HHAccessToken, cfg.HTTPUserAgent = value("HH_ACCESS_TOKEN", ""), value("PARSER_HTTP_USER_AGENT", "")
+	cfg.HHBrowserURL, cfg.HHBrowserToken = value("HH_BROWSER_URL", ""), value("HH_BROWSER_TOKEN", "")
 	seen := map[string]bool{}
 	for _, name := range strings.Split(value("PARSER_SOURCES", ""), ",") {
 		name = strings.TrimSpace(name)
 		if name == "" || seen[name] {
 			continue
 		}
-		if name != "hh" && name != "hh_html" && name != "trudvsem" {
+		if name != "hh" && name != "hh_html" && name != "hh_browser" && name != "trudvsem" {
 			return Config{}, fmt.Errorf("unsupported parser source %q", name)
 		}
 		seen[name] = true
@@ -89,6 +92,9 @@ func Load() (Config, error) {
 	}
 	if seen["hh"] && seen["hh_html"] {
 		return Config{}, fmt.Errorf("enable only one HH adapter: hh or hh_html")
+	}
+	if seen["hh_browser"] && (cfg.HHBrowserURL == "" || cfg.HHBrowserToken == "") {
+		return Config{}, fmt.Errorf("HH_BROWSER_URL and HH_BROWSER_TOKEN are required when hh_browser source is enabled")
 	}
 	if len(cfg.Sources) > 0 && cfg.HTTPUserAgent == "" {
 		return Config{}, fmt.Errorf("PARSER_HTTP_USER_AGENT is required when sources are enabled; include application name and contact")

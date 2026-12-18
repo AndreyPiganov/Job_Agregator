@@ -9,6 +9,7 @@ import configuration from '../../config/configuration';
 import { validateEnvironment } from '../../config/environment.validation';
 import { createWinstonConfig } from '../../config/winston.config';
 import { VacancyModule } from '../vacancy/vacancy.module';
+import { VacancyParsingModule } from '../vacancy-parsing/vacancy-parsing.module';
 import { AuthModule } from '../auth/auth.module';
 import { UserModule } from '../user/user.module';
 import { AppController } from './app.controller';
@@ -30,6 +31,7 @@ import { AppService } from './app.service';
     AuthModule,
     UserModule,
     VacancyModule,
+    VacancyParsingModule,
   ],
   controllers: [AppController],
   providers: [
