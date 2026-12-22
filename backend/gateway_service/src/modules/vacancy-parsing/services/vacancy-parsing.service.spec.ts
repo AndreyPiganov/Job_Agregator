@@ -1,46 +1,39 @@
+import { ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { VacancyService } from '../../vacancy/vacancy.service';
-import { ParsingSchedulerService } from '../tasks/parsing-scheduler.service';
+import { createClient } from '@redis/client';
 import { VacancyParsingService } from './vacancy-parsing.service';
 
-jest.mock('@nestjs/schedule', () => ({
-  Cron: () => () => undefined,
-  CronExpression: { EVERY_HOUR: '0 0 * * * *' },
-}));
+jest.mock('@redis/client', () => ({ createClient: jest.fn() }));
 
-describe('Public HH import', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+describe('HH manual import queue', () => {
+  const db = { isReady: true, on: jest.fn(), eval: jest.fn(), zCard: jest.fn().mockResolvedValue(0), mGet: jest.fn() };
+  let service: VacancyParsingService;
+  beforeEach(() => {
+    jest.resetAllMocks();
+    (createClient as jest.Mock).mockReturnValue(db);
+    service = new VacancyParsingService(new ConfigService());
   });
 
-  it('shares hourly and manual work, saves pages and deduplicates links', async () => {
-    jest.useFakeTimers();
-    const config = new ConfigService({ HH_BROWSER_URL: 'http://browser', HH_BROWSER_TOKEN: 'test', HH_PARSING_HOURLY: 'true' });
-    const createBatch = jest.fn(async rows => rows);
-    const service = new VacancyParsingService(config, { createBatch } as unknown as VacancyService);
-    const cron = new ParsingSchedulerService(config, service);
-    const fetchPage = jest.spyOn(global, 'fetch').mockImplementation(async (_, init) => {
-      const { page } = JSON.parse(String(init?.body));
-      const ids = page === 0 ? [1, 2] : [2, 3];
-      const vacancies = ids.map(id => ({
-        title: 'QA', description: 'Testing', company_name: 'Test', link: 'https://hh.ru/vacancy/' + id,
-      }));
-      return Response.json({ vacancies, hasNext: page === 0, cardCount: ids.length });
+  it('submits a public query without credentials and scopes status to its owner', async () => {
+    db.eval.mockResolvedValue('ok');
+    const { taskId } = await service.start('u1', 'QA', '2');
+    const options = db.eval.mock.calls[0][1];
+    expect(JSON.parse(options.arguments[0])).toEqual({
+      ID: taskId,
+      Query: 'QA',
+      Area: '2',
+      Fresh: true,
+      Since: expect.any(Number),
     });
-    const scheduled = cron.handleCron();
-    const manual = service.run();
-    await jest.advanceTimersByTimeAsync(5000);
-    await scheduled;
-    expect(await manual).toEqual({ pages: 2, createdVacancies: 3, skippedVacancies: 1 });
-    expect(fetchPage).toHaveBeenCalledTimes(2);
-    expect(createBatch.mock.calls.map(([rows]) => rows.length)).toEqual([2, 1]);
-    expect(service.busy).toBe(false);
+    expect(options.keys).toContain('hh:jobs:u1');
+    db.mGet.mockResolvedValue(['u1', '{"status":"running","queued":20}', null, '1']);
+    await expect(service.status('u2', taskId)).rejects.toThrow(NotFoundException);
+    await expect(service.status('u1', taskId)).resolves.toMatchObject({ queued: 20 });
   });
 
-  it('leaves scheduling disabled when opted out', async () => {
-    const service = { run: jest.fn() };
-    await new ParsingSchedulerService(new ConfigService({ HH_PARSING_HOURLY: 'false' }), service as unknown as VacancyParsingService).handleCron();
-    expect(service.run).not.toHaveBeenCalled();
+  it('reports busy and offline instead of pretending to start work', async () => {
+    db.eval.mockResolvedValueOnce('busy').mockResolvedValueOnce('offline');
+    await expect(service.start('u')).rejects.toThrow(ConflictException);
+    await expect(service.start('u')).rejects.toThrow(ServiceUnavailableException);
   });
 });

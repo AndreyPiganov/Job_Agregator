@@ -65,6 +65,22 @@ services:
     networks:
       - job-network
 
+  parser_queue:
+    image: redis:7.4-alpine
+    profiles: ["parser"]
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-change-me}", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change-me}
+    volumes:
+      - parser-queue:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [job-network]
+
   parser_service:
     profiles: ["parser"]
     container_name: parser_service
@@ -75,9 +91,18 @@ services:
       dockerfile: Dockerfile
     environment:
       VACANCY_GRPC_URL: vacancy_service:50051
+      PARSER_REDIS_ADDR: parser_queue:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change-me}
+      HH_PARSING_HOURLY: ${HH_PARSING_HOURLY:-true}
+      HH_BROWSER_URL: http://hh_browser_service:3080
+      HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
       PARSER_GRPC_TIMEOUT: ${PARSER_GRPC_TIMEOUT:-10s}
       PARSER_INTERVAL: ${PARSER_INTERVAL:-30m}
       PARSER_SOURCE_TIMEOUT: ${PARSER_SOURCE_TIMEOUT:-5m}
+      PARSER_HABR_DETAIL_WORKERS: ${PARSER_HABR_DETAIL_WORKERS:-auto}
+      PARSER_HH_REQUEST_DELAY: ${PARSER_HH_REQUEST_DELAY:-5s}
+      PARSER_HH_DETAIL_WORKERS: ${PARSER_HH_DETAIL_WORKERS:-auto}
+      PARSER_HH_MAX_PENDING: ${PARSER_HH_MAX_PENDING:-3000}
       PARSER_BATCH_SIZE: ${PARSER_BATCH_SIZE:-100}
       PARSER_SOURCES: ${PARSER_SOURCES:-}
       PARSER_QUERY: ${PARSER_QUERY:-}
@@ -93,6 +118,8 @@ services:
       HH_HTML_MAX_VACANCIES: ${HH_HTML_MAX_VACANCIES:-20}
       TRUDVSEM_REGION: ${TRUDVSEM_REGION:-}
     depends_on:
+      parser_queue:
+        condition: service_healthy
       vacancy_service:
         condition: service_healthy
     logging:
@@ -193,9 +220,7 @@ services:
       - ./var/log/gateway_service:/var/log/gateway-service
     environment:
       LOG_DIR: /var/log/gateway-service
-      HH_PARSING_HOURLY: ${HH_PARSING_HOURLY:-true}
-      HH_BROWSER_URL: http://hh_browser_service:3080
-      HH_BROWSER_TOKEN: ${HH_BROWSER_TOKEN:-}
+      PARSER_REDIS_ADDR: parser_queue:6379
       APP_ENROLLMENT_TOKEN: ${APP_ENROLLMENT_TOKEN:-}
       PORT: "3000"
       AUTH_GRPC_URL: auth_service:5005
@@ -310,4 +335,5 @@ networks:
     driver: bridge
 
 volumes:
+  parser-queue:
   postgres:

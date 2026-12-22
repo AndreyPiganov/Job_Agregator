@@ -8,6 +8,7 @@ import (
 )
 
 type Plan struct {
+	CheckedQuery                     bool
 	ID                               string
 	Query                            string
 	Area                             string
@@ -63,26 +64,34 @@ func (p *Plan) Priority(c Card) int {
 	return t
 }
 
-// Keep the global query even when the visible region list is incomplete.
+// Only subdivide a fresh query if the newest results actually reach the
+// site's paging ceiling. A large daily total alone does not imply that.
 func (p *Plan) Advance(r Result) {
 	s := p.Segments[0]
 	p.Segments = p.Segments[1:]
 	p.Pages++
+	relevant := !s.Fresh || p.Since == 0 || slices.ContainsFunc(r.Cards, func(c Card) bool { return c.Published == 0 || c.Published >= p.Since })
+	if !relevant {
+		return
+	}
+	split := r.Total > r.Limit && ((!s.Fresh && s.Page == 0) || (s.Fresh && !r.Next))
 	more := []Segment{}
-	if s.Page == 0 && r.Total > r.Limit {
+	if split {
 		if len(s.Roles) > 1 {
 			for _, id := range s.Roles {
 				child := s
+				child.Page = 0
 				child.Roles = []string{id}
 				more = append(more, child)
 			}
 			p.Segments = append(more, p.Segments...)
 			return
 		}
-		if s.Area == "" {
+		if s.Area == "" && len(r.Areas) > 0 {
 			for _, area := range r.Areas {
 				if area != "" {
 					child := s
+					child.Page = 0
 					child.Area = area
 					more = append(more, child)
 				}
@@ -91,7 +100,7 @@ func (p *Plan) Advance(r Result) {
 			p.Overflow++
 		}
 	}
-	if r.Next && len(r.Cards) > 0 && (!s.Fresh || p.Since == 0 || slices.ContainsFunc(r.Cards, func(c Card) bool { return c.Published == 0 || c.Published >= p.Since })) {
+	if r.Next && len(r.Cards) > 0 {
 		s.Page++
 		more = append([]Segment{s}, more...)
 	}

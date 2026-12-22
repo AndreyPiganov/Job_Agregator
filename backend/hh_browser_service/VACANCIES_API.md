@@ -4,7 +4,15 @@
 
 Парсинг списка вакансий с hh.ru через браузер.
 
-### Запрос
+### Публичный поиск Go-парсера
+
+Для списка передайте `{"public_search":true,"page":0,"roles":["96"],"fresh":true}`. Параметры query и area необязательны, пустой регион оставляет глобальный поиск. Ответ содержит cards, groups, areas, next, total и limit. Для описаний передайте `{"public_search":true,"ids":["12345678"]}`. Ответ содержит details в порядке запроса. Оба режима требуют служебный Bearer-токен и создают пустой контекст браузера.
+
+Внутренний GET /health возвращает public_search_slots. Это общий лимит одновременных запросов public_search, включая страницы поиска и пакеты описаний. При насыщении сервис отвечает HTTP 503. Публичный поиск не использует два слота остальных операций.
+
+В ответе 502 на запрос публичных вакансий reason различает captcha, login_redirect, access_denied, unexpected_redirect, rate_limited, upstream_http, timeout и browser_error. Поле status — код страницы HH, 0 при отсутствии кода. При наличии Retry-After он передаётся парсеру в retryAfter.
+
+### Прежний формат запроса
 
 ```http
 POST /vacancies

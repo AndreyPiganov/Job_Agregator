@@ -10,6 +10,10 @@ import (
 )
 
 type Config struct {
+	HHRequestDelay           time.Duration
+	HabrDetailWorkers        int
+	HHDetailWorkers          int
+	HHMaxPending             int64
 	QueueAddr, QueuePassword string
 	Hourly                   bool
 	Sources                  []string
@@ -86,27 +90,54 @@ func Load() (Config, error) {
 		if name == "" || seen[name] {
 			continue
 		}
-		if name != "hh" && name != "hh_html" && name != "hh_browser" && name != "trudvsem" {
+		if name != "hh" && name != "hh_html" && name != "hh_browser" && name != "hh_hybrid" && name != "trudvsem" && name != "habr" {
 			return Config{}, fmt.Errorf("unsupported parser source %q", name)
 		}
 		seen[name] = true
 		cfg.Sources = append(cfg.Sources, name)
 	}
+	if workers := value("PARSER_HABR_DETAIL_WORKERS", "auto"); seen["habr"] && workers != "auto" {
+		cfg.HabrDetailWorkers, err = strconv.Atoi(workers)
+		if err != nil || cfg.HabrDetailWorkers < 1 || cfg.HabrDetailWorkers > 4 {
+			return Config{}, fmt.Errorf("PARSER_HABR_DETAIL_WORKERS must be auto or 1 to 4")
+		}
+	}
 	if seen["hh"] && seen["hh_html"] {
 		return Config{}, fmt.Errorf("enable only one HH adapter: hh or hh_html")
 	}
-	if seen["hh_browser"] && (cfg.HHBrowserURL == "" || cfg.HHBrowserToken == "") {
-		return Config{}, fmt.Errorf("HH_BROWSER_URL and HH_BROWSER_TOKEN are required when hh_browser source is enabled")
+	if seen["hh_hybrid"] {
+		cfg.HHRequestDelay, err = time.ParseDuration(value("PARSER_HH_REQUEST_DELAY", "5s"))
+		if err != nil || cfg.HHRequestDelay < time.Second {
+			return Config{}, fmt.Errorf("PARSER_HH_REQUEST_DELAY must be at least 1s")
+		}
+		cfg.HHRequestDelay = max(cfg.HHRequestDelay, cfg.RequestDelay)
 	}
-	if seen["hh_browser"] {
-		if len(cfg.Sources) != 1 {
-			return Config{}, fmt.Errorf("hh_browser requires a dedicated worker")
+	if seen["hh_browser"] && seen["hh_hybrid"] {
+		return Config{}, fmt.Errorf("enable only one HH queue worker")
+	}
+	queued := seen["hh_browser"] || seen["hh_hybrid"]
+	if queued && (cfg.HHBrowserURL == "" || cfg.HHBrowserToken == "") {
+		return Config{}, fmt.Errorf("HH_BROWSER_URL and HH_BROWSER_TOKEN are required for Playwright or hybrid mode")
+	}
+	if queued {
+		if seen["hh"] || seen["hh_html"] || seen["trudvsem"] {
+			return Config{}, fmt.Errorf("HH queue worker can only be combined with habr")
+		}
+		if workers := value("PARSER_HH_DETAIL_WORKERS", "auto"); workers != "auto" {
+			cfg.HHDetailWorkers, err = strconv.Atoi(workers)
+			if err != nil || cfg.HHDetailWorkers < 1 || cfg.HHDetailWorkers > 8 {
+				return Config{}, fmt.Errorf("PARSER_HH_DETAIL_WORKERS must be auto or 1 to 8")
+			}
+		}
+		cfg.HHMaxPending, err = strconv.ParseInt(value("PARSER_HH_MAX_PENDING", "3000"), 10, 64)
+		if err != nil || cfg.HHMaxPending < 200 {
+			return Config{}, fmt.Errorf("PARSER_HH_MAX_PENDING must be at least 200")
 		}
 		cfg.QueueAddr = value("PARSER_REDIS_ADDR", "localhost:6379")
 		cfg.QueuePassword = os.Getenv("REDIS_PASSWORD")
 		cfg.Hourly = value("HH_PARSING_HOURLY", "true") == "true"
 	}
-	if !seen["hh_browser"] && len(cfg.Sources) > 0 && cfg.HTTPUserAgent == "" {
+	if (seen["hh"] || seen["hh_html"] || seen["trudvsem"]) && cfg.HTTPUserAgent == "" {
 		return Config{}, fmt.Errorf("PARSER_HTTP_USER_AGENT is required when sources are enabled; include application name and contact")
 	}
 	if strings.ContainsAny(cfg.HTTPUserAgent+cfg.HHAccessToken, "\r\n") {

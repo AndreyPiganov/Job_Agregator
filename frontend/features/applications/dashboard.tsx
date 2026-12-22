@@ -89,20 +89,21 @@ export function Dashboard() {
         const task = await api<{
           status: string;
           pages?: number;
-          createdVacancies?: number;
+          queued?: number;
+          pendingDetails?: number;
           skippedVacancies?: number;
           error?: string;
         }>(`vacancies/parse/${startResult.taskId}`, 'GET');
         
         if (task.status === 'completed') {
-          setMessage(`Парсинг завершён: сохранено ${task.createdVacancies ?? 0}, пропущено: ${task.skippedVacancies ?? 0}`);
+          setMessage(`Поиск завершён. Добавлено в очередь ${task.queued ?? 0}. Всего ожидают загрузки описания — ${task.pendingDetails ?? 0}.`);
           await reload();
           break;
         } else if (task.status === 'failed') {
           setMessage(`Ошибка парсинга: ${task.error ?? 'неизвестная ошибка'}`);
           break;
         }
-        setMessage(`Обработано страниц: ${task.pages ?? 0} · Сохранено вакансий: ${task.createdVacancies ?? 0}`);
+        setMessage(`Страниц обработано — ${task.pages ?? 0} · Передано на загрузку — ${task.queued ?? 0}`);
         await new Promise(resolve => setTimeout(resolve, 5000));
       }
     } catch (error) {

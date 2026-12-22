@@ -5,13 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
-	"parser_service/internal/entity"
-	"parser_service/internal/usecase"
 	"strings"
 	"time"
+
+	"parser_service/internal/entity"
+	"parser_service/internal/source/hhhtml"
+	"parser_service/internal/usecase"
 )
 
 type Segment struct {
@@ -31,15 +32,21 @@ type Card struct {
 	From, To                           *float64
 	Gross                              *bool
 }
+type Detail struct {
+	ID, Description string
+	Restricted      bool
+}
 type Result struct {
 	Cards        []Card
 	Groups       []Group
 	Areas        []string
 	Total, Limit int
 	Next         bool
-	Details      []struct{ ID, Description string }
+	Details      []Detail
 }
 type Source struct {
+	direct     *hybrid
+	directory  bool
 	url, token string
 	client     *http.Client
 	segment    Segment
@@ -48,17 +55,39 @@ type Source struct {
 }
 
 var _ usecase.Source = (*Source)(nil)
-var ErrBlocked = errors.New("HH access paused")
+var ErrBlocked = hhhtml.ErrBlocked
 
 func New(url, token string) *Source {
 	return &Source{url: strings.TrimRight(url, "/") + "/vacancies", token: token, client: &http.Client{Timeout: 4 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
-func (s Source) Page(segment Segment) *Source { s.segment = segment; return &s }
-func (s Source) Batch(cards []Card) *Source   { s.cards = cards; return &s }
-func (*Source) Name() string                  { return "hh_browser" }
+func (s Source) Page(segment Segment) *Source      { s.segment = segment; return &s }
+func (s Source) Batch(cards []Card) *Source        { s.cards = cards; return &s }
+func (s Source) Directory(segment Segment) *Source { s.directory = true; return s.Page(segment) }
+func (s *Source) Name() string {
+	if s.direct != nil {
+		return "hh_hybrid"
+	}
+	return "hh_browser"
+}
 func (s *Source) Fetch(ctx context.Context, emit func([]entity.Vacancy) error) error {
+	s.Result = Result{}
+	var err error
+	if s.direct != nil {
+		err = s.fetchHTML(ctx)
+	} else {
+		err = s.fetchBrowser(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	return s.deliver(emit)
+}
+func (s *Source) browserOnce(ctx context.Context) error {
 	p := s.segment
-	body := map[string]any{"public_search": true, "query": p.Query, "area": p.Area, "page": p.Page, "roles": p.Roles, "fresh": p.Fresh}
+	body := map[string]any{"public_search": true, "query": p.Query, "area": p.Area, "page": p.Page, "fresh": p.Fresh}
+	if len(p.Roles) > 0 {
+		body["roles"] = p.Roles
+	}
 	if len(s.cards) > 0 {
 		ids := []string{}
 		for _, v := range s.cards {
@@ -78,20 +107,37 @@ func (s *Source) Fetch(ctx context.Context, emit func([]entity.Vacancy) error) e
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return err
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		reason := "network_error"
+		if errors.Is(err, context.DeadlineExceeded) {
+			reason = "timeout"
+		}
+		return &browserFailure{Reason: reason}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		var failure struct{ Reason string }
+		failure := browserFailure{}
 		_ = json.NewDecoder(io.LimitReader(resp.Body, 2048)).Decode(&failure)
-		if failure.Reason == "page_unavailable" || resp.StatusCode == 401 || resp.StatusCode == 403 {
-			return ErrBlocked
+		failure.HTTP = resp.StatusCode
+		if resp.StatusCode == 401 || resp.StatusCode == 403 {
+			failure.Reason = "access_denied"
 		}
-		return fmt.Errorf("browser HTTP %d", resp.StatusCode)
+		if resp.StatusCode == 503 {
+			failure.Reason = "browser_busy"
+		}
+		if failure.Reason == "" {
+			failure.Reason = "browser_error"
+		}
+		return &failure
 	}
 	if err = json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&s.Result); err != nil {
 		return err
 	}
+	return nil
+}
+func (s *Source) deliver(emit func([]entity.Vacancy) error) error {
 	if len(s.cards) == 0 {
 		if s.Result.Cards == nil || s.Result.Limit <= 0 {
 			return errors.New("invalid search page")
