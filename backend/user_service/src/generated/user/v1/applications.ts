@@ -5,11 +5,11 @@
 // source: user/v1/applications.proto
 
 /* eslint-disable */
-import { GrpcMethod, GrpcStreamMethod } from "@nestjs/microservices";
-import { Observable } from "rxjs";
-import { ResumeDetails } from "./user";
+import { GrpcMethod, GrpcStreamMethod } from '@nestjs/microservices';
+import { Observable } from 'rxjs';
+import { ResumeDetails } from './user';
 
-export const protobufPackage = "jobaggregator.user.v1";
+export const protobufPackage = 'jobaggregator.user.v1';
 
 export interface GetWorkspaceRequest {
   user_id: string;
@@ -24,6 +24,8 @@ export interface ApplicationSettings {
   mode: string;
   resume_id: string;
   hh_resume_id: string;
+  /** storage_state is the browser session state for HH.ru (internal use only). */
+  storage_state?: string | undefined;
 }
 
 export interface UpdateSettingsRequest {
@@ -215,7 +217,30 @@ export interface TelegramLoginResponse {
   connected: boolean;
 }
 
-export const JOBAGGREGATOR_USER_V1_PACKAGE_NAME = "jobaggregator.user.v1";
+export interface GetHhSessionRequest {
+  user_id: string;
+}
+
+export interface GetHhSessionResponse {
+  /** storage_state is the JSON-encoded browser session state. Empty if not connected. */
+  storage_state: string;
+  /** connected indicates whether the user has an active HH session. */
+  connected: boolean;
+}
+
+export interface ListHhConnectedUsersRequest {
+  /**
+   * Optional filter: only return users who were active within this many days.
+   * If not set, returns all connected users.
+   */
+  active_within_days?: number | undefined;
+}
+
+export interface ListHhConnectedUsersResponse {
+  user_ids: string[];
+}
+
+export const JOBAGGREGATOR_USER_V1_PACKAGE_NAME = 'jobaggregator.user.v1';
 
 export interface ApplicationServiceClient {
   telegramLogin(request: TelegramLoginRequest): Observable<TelegramLoginResponse>;
@@ -245,6 +270,20 @@ export interface ApplicationServiceClient {
   /** Переподтянуть резюме с hh.ru по уже сохранённой сессии. */
 
   resyncHh(request: ResyncHhRequest): Observable<ResyncHhResponse>;
+
+  /**
+   * GetHhSession returns the stored browser session state for HH.ru parsing.
+   * This is used by gateway to trigger vacancy parsing via hh_browser_service.
+   */
+
+  getHhSession(request: GetHhSessionRequest): Observable<GetHhSessionResponse>;
+
+  /**
+   * ListHhConnectedUsers returns IDs of all users with active HH.ru connections.
+   * Used by scheduler to run automatic parsing for connected users.
+   */
+
+  listHhConnectedUsers(request: ListHhConnectedUsersRequest): Observable<ListHhConnectedUsersResponse>;
 }
 
 export interface ApplicationServiceController {
@@ -299,35 +338,55 @@ export interface ApplicationServiceController {
   /** Переподтянуть резюме с hh.ru по уже сохранённой сессии. */
 
   resyncHh(request: ResyncHhRequest): Promise<ResyncHhResponse> | Observable<ResyncHhResponse> | ResyncHhResponse;
+
+  /**
+   * GetHhSession returns the stored browser session state for HH.ru parsing.
+   * This is used by gateway to trigger vacancy parsing via hh_browser_service.
+   */
+
+  getHhSession(
+    request: GetHhSessionRequest,
+  ): Promise<GetHhSessionResponse> | Observable<GetHhSessionResponse> | GetHhSessionResponse;
+
+  /**
+   * ListHhConnectedUsers returns IDs of all users with active HH.ru connections.
+   * Used by scheduler to run automatic parsing for connected users.
+   */
+
+  listHhConnectedUsers(
+    request: ListHhConnectedUsersRequest,
+  ): Promise<ListHhConnectedUsersResponse> | Observable<ListHhConnectedUsersResponse> | ListHhConnectedUsersResponse;
 }
 
 export function ApplicationServiceControllerMethods() {
   return function (constructor: Function) {
     const grpcMethods: string[] = [
-      "telegramLogin",
-      "getWorkspace",
-      "updateSettings",
-      "saveVacancy",
-      "draftVacancy",
-      "reviewVacancy",
-      "queueVacancy",
-      "createConnectionCode",
-      "finishHhConnection",
-      "disconnect",
-      "startHhConnection",
-      "verifyHhConnection",
-      "resyncHh",
+      'telegramLogin',
+      'getWorkspace',
+      'updateSettings',
+      'saveVacancy',
+      'draftVacancy',
+      'reviewVacancy',
+      'queueVacancy',
+      'createConnectionCode',
+      'finishHhConnection',
+      'disconnect',
+      'startHhConnection',
+      'verifyHhConnection',
+      'resyncHh',
+      'getHhSession',
+      'listHhConnectedUsers',
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
-      GrpcMethod("ApplicationService", method)(constructor.prototype[method], method, descriptor);
+      GrpcMethod('ApplicationService', method)(constructor.prototype[method], method, descriptor);
     }
     const grpcStreamMethods: string[] = [];
     for (const method of grpcStreamMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
-      GrpcStreamMethod("ApplicationService", method)(constructor.prototype[method], method, descriptor);
+      GrpcStreamMethod('ApplicationService', method)(constructor.prototype[method], method, descriptor);
     }
   };
 }
 
-export const APPLICATION_SERVICE_NAME = "ApplicationService";
+export const APPLICATION_SERVICE_NAME = 'ApplicationService';

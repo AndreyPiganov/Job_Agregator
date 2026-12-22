@@ -64,6 +64,8 @@ const registrationErrors: Record<number, string> = {
 };
 
 function target(path: string, method: string) {
+  if (path === 'vacancies/parse' && method === 'POST') return path;
+  if (/^vacancies\/parse\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(path) && method === 'GET') return path;
   if (path === 'session/me' && method === 'GET') return 'auth/me';
   if (path === 'applications' && method === 'GET') return 'users/me/applications';
   if (path === 'applications/telegram/login' && method === 'POST') return 'users/me/' + path;

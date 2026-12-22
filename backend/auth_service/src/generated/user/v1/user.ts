@@ -5,10 +5,10 @@
 // source: user/v1/user.proto
 
 /* eslint-disable */
-import { GrpcMethod, GrpcStreamMethod } from '@nestjs/microservices';
-import { Observable } from 'rxjs';
+import { GrpcMethod, GrpcStreamMethod } from "@nestjs/microservices";
+import { Observable } from "rxjs";
 
-export const protobufPackage = 'jobaggregator.user.v1';
+export const protobufPackage = "jobaggregator.user.v1";
 
 export interface CreateUserRequest {
   user_id: string;
@@ -22,7 +22,7 @@ export interface CreateUserResponse {
   created: boolean;
 }
 
-export const JOBAGGREGATOR_USER_V1_PACKAGE_NAME = 'jobaggregator.user.v1';
+export const JOBAGGREGATOR_USER_V1_PACKAGE_NAME = "jobaggregator.user.v1";
 
 /**
  * UserService creates the complete minimal user after auth_service creates an
@@ -46,17 +46,17 @@ export interface UserServiceController {
 
 export function UserServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ['createUser'];
+    const grpcMethods: string[] = ["createUser"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
-      GrpcMethod('UserService', method)(constructor.prototype[method], method, descriptor);
+      GrpcMethod("UserService", method)(constructor.prototype[method], method, descriptor);
     }
     const grpcStreamMethods: string[] = [];
     for (const method of grpcStreamMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
-      GrpcStreamMethod('UserService', method)(constructor.prototype[method], method, descriptor);
+      GrpcStreamMethod("UserService", method)(constructor.prototype[method], method, descriptor);
     }
   };
 }
 
-export const USER_SERVICE_NAME = 'UserService';
+export const USER_SERVICE_NAME = "UserService";

@@ -31,7 +31,7 @@ func TestInvalidConfig(t *testing.T) {
 		{"PARSER_INTERVAL", "0s"}, {"PARSER_INTERVAL", "no-duration"},
 		{"PARSER_SOURCE_TIMEOUT", "-1s"}, {"PARSER_GRPC_TIMEOUT", "0s"},
 		{"PARSER_BATCH_SIZE", "1001"}, {"PARSER_BATCH_SIZE", "0"}, {"PARSER_BATCH_SIZE", "abc"}, {"LOG_LEVEL", "unknown"},
-		{"PARSER_SOURCES", "habr"}, {"PARSER_SOURCES", "hh"}, {"PARSER_MAX_PAGES", "21"}, {"PARSER_PAGE_SIZE", "101"}, {"PARSER_REQUEST_DELAY", "0s"}, {"HH_AREA", "../1"},
+		{"PARSER_SOURCES", "unknown"}, {"PARSER_SOURCES", "hh"}, {"PARSER_MAX_PAGES", "21"}, {"PARSER_PAGE_SIZE", "101"}, {"PARSER_REQUEST_DELAY", "0s"}, {"HH_AREA", "../1"},
 		{"HH_HTML_REQUEST_DELAY", "4s"}, {"HH_HTML_COOLDOWN", "14m"}, {"HH_HTML_MAX_VACANCIES", "0"}, {"HH_HTML_MAX_VACANCIES", "101"},
 	} {
 		t.Run(test.key+"/"+test.value, func(t *testing.T) {
@@ -65,5 +65,66 @@ func TestEnabledSources(t *testing.T) {
 	cfg, err := Load()
 	if err != nil || len(cfg.Sources) != 1 || cfg.Sources[0] != "hh" {
 		t.Fatalf("got %+v, %v", cfg, err)
+	}
+}
+
+func TestBrowserWithHabr(t *testing.T) {
+	clearConfig(t)
+	t.Setenv("PARSER_SOURCES", "habr,hh_browser")
+	t.Setenv("HH_BROWSER_TOKEN", "test")
+	t.Setenv("HH_BROWSER_URL", "http://example.test")
+	t.Setenv("PARSER_HH_DETAIL_WORKERS", "2")
+	t.Setenv("PARSER_HH_MAX_PENDING", "3000")
+	cfg, err := Load()
+	if err != nil || cfg.HHDetailWorkers != 2 || cfg.HHMaxPending != 3000 || len(cfg.Sources) != 2 {
+		t.Fatal("invalid combined configuration", err)
+	}
+	t.Setenv("PARSER_HH_DETAIL_WORKERS", "auto")
+	if cfg, err := Load(); err != nil || cfg.HHDetailWorkers != 0 {
+		t.Fatal("expected auto", err)
+	}
+	t.Setenv("PARSER_HH_DETAIL_WORKERS", "9")
+	if _, err := Load(); err == nil {
+		t.Error("accepted too many workers")
+	}
+	t.Setenv("PARSER_HH_DETAIL_WORKERS", "1")
+	t.Setenv("PARSER_HH_MAX_PENDING", "100")
+	if _, err := Load(); err == nil {
+		t.Error("accepted too small queue")
+	}
+}
+
+func TestHabrWorkerLimit(t *testing.T) {
+	clearConfig(t)
+	t.Setenv("PARSER_SOURCES", "habr")
+	for _, value := range []string{"auto", "1", "4", "5", "0", "bad"} {
+		t.Setenv("PARSER_HABR_DETAIL_WORKERS", value)
+		_, err := Load()
+		valid := value == "auto" || value == "1" || value == "4"
+		if (err == nil) != valid {
+			t.Errorf("workers=%s error=%v", value, err)
+		}
+	}
+}
+
+func TestHybridWithHabr(t *testing.T) {
+	clearConfig(t)
+	t.Setenv("HH_BROWSER_TOKEN", "test")
+	t.Setenv("HH_BROWSER_URL", "http://browser.test")
+	t.Setenv("PARSER_SOURCES", "hh_hybrid,habr")
+	t.Setenv("PARSER_HH_REQUEST_DELAY", "0.1s")
+	if _, err := Load(); err == nil {
+		t.Fatal("invalid HH interval accepted")
+	}
+	t.Setenv("PARSER_HH_REQUEST_DELAY", "")
+	cfg, err := Load()
+	if err != nil || cfg.QueueAddr == "" || cfg.HHDetailWorkers != 0 || cfg.HHRequestDelay != 5*time.Second {
+		t.Fatal("hybrid setup", err)
+	}
+	for _, src := range []string{"hh_browser", "hh_html", "hh"} {
+		t.Setenv("PARSER_SOURCES", "hh_hybrid,"+src)
+		if _, err := Load(); err == nil {
+			t.Error("allowed duplicate source", src)
+		}
 	}
 }
