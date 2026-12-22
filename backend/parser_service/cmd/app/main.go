@@ -27,6 +27,7 @@ func run() error {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	slog.SetDefault(logger)
 	logger.Info("parser service starting")
 	if err := app.Run(ctx, cfg, logger); err != nil {
 		return err

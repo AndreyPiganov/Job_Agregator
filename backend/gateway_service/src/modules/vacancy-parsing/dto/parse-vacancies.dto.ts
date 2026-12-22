@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 export class ParseVacanciesDto {
   @ApiProperty({ description: 'Search query for vacancies', required: false })
@@ -11,5 +11,6 @@ export class ParseVacanciesDto {
   @ApiProperty({ description: 'Area/region ID', required: false })
   @IsOptional()
   @IsString()
+  @Matches(/^[0-9]{0,10}$/)
   area?: string;
 }

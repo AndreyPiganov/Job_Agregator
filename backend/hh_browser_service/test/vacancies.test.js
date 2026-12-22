@@ -27,3 +27,12 @@ test('reads the description text instead of metadata or HTML', async () => {
 test('missing description stays empty', async () => {
   assert.equal((await scrapeVacancyDetails(fixture(null), '123')).description, '');
 });
+
+test('public browser failures distinguish CAPTCHA, access denial and rate limit', async () => {
+  for (const [status, visible, reason] of [[403, 1, 'captcha'], [403, 0, 'access_denied'], [429, 0, 'rate_limited'], [503, 0, 'upstream_http']]) {
+    const page = fixture(null);
+    page.goto = async () => ({ status: () => status, ok: () => false });
+    page.locator = () => ({ filter: () => ({ count: async () => visible }) });
+    await assert.rejects(scrapeVacancyDetails(page, '123'), { publicReason: reason, status });
+  }
+});

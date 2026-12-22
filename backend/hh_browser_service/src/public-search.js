@@ -6,7 +6,7 @@ export function searchURL({ query, area, roles = [], page = 0, fresh }) {
   const p = url.searchParams;
   if (query) p.set('text', query);
   if (area) p.set('area', area);
-  for (const id of roles) p.append('professional_role', id);
+  for (const id of roles ?? []) p.append('professional_role', id);
   p.set('page', String(page));
   p.set('items_on_page', '100');
   p.set('order_by', 'publication_time');
@@ -42,13 +42,18 @@ export async function publicSearch(page, data) {
     const details = [];
     for (const id of data.ids) {
       if (details.length) await page.waitForTimeout(5000);
-      const item = await scrapeVacancyDetails(page, id);
-      details.push({ id, description: item?.description?.slice(0, 10000) ?? '' });
+      try {
+        const item = await scrapeVacancyDetails(page, id);
+        details.push({ id, description: item?.description?.slice(0, 10000) ?? '' });
+      } catch (error) {
+        if (error?.publicReason !== 'access_denied' || error.status !== 403 || error.retryAfter) throw error;
+        details.push({ id, restricted: true, description: '' });
+      }
     }
     return { details };
   }
   const response = await page.goto(searchURL(data), { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await checkPage(page, '/search/vacancy');
+  await checkPage(page, '/search/vacancy', response);
   if (!response?.ok()) throw new Error('HH search page unavailable');
   const raw = await page.locator('template#HH-Lux-InitialState').evaluate(t => t.content.textContent);
   return project(JSON.parse(raw));

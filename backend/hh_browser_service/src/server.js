@@ -1,3 +1,4 @@
+import { browserCapacity, createPublicPool } from './public-pool.js';
 import { publicSearch } from './public-search.js';
 import { createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -10,6 +11,7 @@ const token = process.env.HH_BROWSER_TOKEN;
 if (!token || token.length < 24) throw new Error('Set a random HH_BROWSER_TOKEN of at least 24 characters');
 const digest = (value) => createHash('sha256').update(value).digest();
 const signature = digest(`Bearer ${token}`);
+const publicPool = createPublicPool(browserCapacity());
 let active = 0;
 
 const log = (...args) => console.log(`[${new Date().toISOString()}] [server]`, ...args);
@@ -26,7 +28,7 @@ async function handle(req, res) {
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(data));
   };
-  if (req.method === 'GET' && req.url === '/health') return respond(200, { status: 'ok' });
+  if (req.method === 'GET' && req.url === '/health') return respond(200, { status: 'ok', public_search_slots: publicPool.limit });
   if (req.method !== 'POST' || !['/apply', '/verify', '/resumes', '/vacancies', '/connect/start', '/connect/verify'].includes(req.url))
     return respond(404, { error: 'Not found' });
   if (!timingSafeEqual(digest(req.headers.authorization ?? ''), signature))
@@ -82,16 +84,17 @@ async function handle(req, res) {
 
   // --- /vacancies (парсинг вакансий) ---
   if (req.url === '/vacancies') {
-    if (active >= 2) return respond(503, { error: 'Browser busy' });
-    
     const query = typeof data.query === 'string' ? data.query.slice(0, 200) : '';
     const area = typeof data.area === 'string' ? data.area.slice(0, 10) : '';
     const maxPages = Math.min(Math.max(parseInt(data.max_pages, 10) || 3, 1), 10);
     const pageSize = Math.min(Math.max(parseInt(data.per_page, 10) || 20, 1), 50);
     
-    active++;
+    const isPublic = data.public_search === true;
+    const release = isPublic ? publicPool.acquire() : null;
+    if (isPublic ? !release : active >= 2) return respond(503, { error: 'Browser busy' });
+    if (!isPublic) active++;
     try {
-      if (data.public_search === true) {
+      if (isPublic) {
         const ids = list => Array.isArray(list) && list.every(id => typeof id === 'string' && /^[0-9]{1,14}$/.test(id));
         if ((data.ids && (!ids(data.ids) || data.ids.length > 10)) ||
             (data.roles && (!ids(data.roles) || data.roles.length > 100)) ||
@@ -112,12 +115,14 @@ async function handle(req, res) {
       log(`/vacancies: scraped ${vacancies.length} vacancies`);
       return respond(200, { vacancies, complete: true });
     } catch (error) {
-      const reason = error?.name === 'TimeoutError' ? 'timeout' : 
-                     ['HH search page unavailable'].includes(error?.message) ? 'page_unavailable' : 'browser_error';
-      log('/vacancies: failed', reason);
-      return respond(502, { error: 'Browser operation failed', reason });
+      const reason = error?.publicReason ?? (error?.name === 'TimeoutError' ? 'timeout' :
+        error?.message === 'HH search page unavailable' ? 'page_unavailable' : 'browser_error');
+      const status = error?.status ?? 0;
+      log('/vacancies: failed', reason, 'upstreamStatus', status);
+      return respond(502, { error: 'Browser operation failed', reason, status, retryAfter: error?.retryAfter });
     } finally {
-      active--;
+      if (release) release();
+      else active--;
     }
   }
 

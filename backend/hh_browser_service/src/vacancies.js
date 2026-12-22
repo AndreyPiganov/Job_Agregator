@@ -8,11 +8,20 @@ function onHh(url) {
   return url.protocol === 'https:' && !url.port && !url.username && !url.password && hhDomain.test(url.hostname);
 }
 
-export async function checkPage(page, path) {
+export async function checkPage(page, path, response) {
   const url = new URL(page.url());
   const actual = url.pathname.replace(/\/$/, '');
-  if (!onHh(url) || actual !== path || await page.locator(challenge).filter({ visible: true }).count()) {
-    throw new Error('HH search page unavailable');
+  const status = response?.status?.() ?? 0;
+  let reason;
+  if (/captcha/i.test(actual) || await page.locator(challenge).filter({ visible: true }).count()) reason = 'captcha';
+  else if (/login/i.test(actual)) reason = 'login_redirect';
+  else if (status === 429) reason = 'rate_limited';
+  else if (!onHh(url) || actual !== path) reason = 'unexpected_redirect';
+  else if ([401, 403, 451].includes(status)) reason = 'access_denied';
+  else if (response && !response.ok()) reason = 'upstream_http';
+  if (reason) {
+    const retryAfter = response?.headers?.()['retry-after'];
+    throw Object.assign(new Error('HH search page unavailable'), { publicReason: reason, status, retryAfter });
   }
 }
 
@@ -149,8 +158,7 @@ export async function scrapeVacancyDetails(page, vacancyId) {
   
   const response = await page.goto(vacancyUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
   if ([404, 410].includes(response?.status())) return null;
-  if (response && !response.ok()) throw new Error('HH search page unavailable');
-  await checkPage(page, `/vacancy/${vacancyId}`);
+  await checkPage(page, `/vacancy/${vacancyId}`, response);
   
   const details = await page.evaluate(() => {
     // Extract title
