@@ -47,7 +47,7 @@ export function Brand() {
     </svg><span>Job<span>Aggregator</span></span></div>;
 }
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ labeled = false }: { labeled?: boolean }) {
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
@@ -67,5 +67,5 @@ export function ThemeSwitch() {
     document.documentElement.dataset.theme = theme;
     window.dispatchEvent(new Event('ja-theme'));
     try { localStorage.setItem('ja-theme', theme); } catch { /* Storage is optional. */ }
-  }}><Icon name={dark ? 'sun' : 'moon'} /></button>;
+  }}><Icon name={dark ? 'sun' : 'moon'} />{labeled && (dark ? 'Светлая тема' : 'Тёмная тема')}</button>;
 }

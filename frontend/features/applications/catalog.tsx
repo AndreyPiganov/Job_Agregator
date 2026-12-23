@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyMark, Tags } from './spectrum';
 import { useEffect, useState } from 'react';
 import { Icon } from './visuals';
 import { api } from './api';
@@ -64,7 +65,16 @@ function salaryLabel(row: CatalogVacancy) {
 const defaults = { q: '', city: '', min_salary: '', max_salary: '', period: '', currency: 'RUB', sort: 'date_desc', scope: '' };
 const periods = { '': 'Всё время', day: 'За сутки', '3_days': 'За 3 дня', week: 'За неделю' };
 
-export function VacancyCatalog({ savedLinks, prepare, refresh }: {
+// Show only technologies explicitly mentioned in the listing.
+const technologies = /(?<![\p{L}\d])(?:Node\.js|TypeScript|JavaScript|PostgreSQL|Kafka|Docker|Kubernetes|Python|Go(?:lang)?|Java|C\+\+|C#|PHP|React|Vue(?:\.js)?|Redis|SQL|Git|REST API|Linux|NestJS|Figma|Excel)(?![\p{L}\d])/giu;
+
+function vacancyTags(row: CatalogVacancy) {
+  const matches = (row.title + ' ' + row.description).match(technologies) ?? [];
+  return Array.from(new Map(matches.map(tag => [tag.toLowerCase(), tag])).values()).slice(0, 4);
+}
+
+export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
+  tabs: React.ReactNode;
   savedLinks: string[]; prepare: (row: CatalogVacancy) => void; refresh: number;
 }) {
   const [draft, setDraft] = useState(defaults);
@@ -127,6 +137,7 @@ export function VacancyCatalog({ savedLinks, prepare, refresh }: {
       </aside>
     </form>
     <div className="feed">
+      {tabs}
       <div className="actions spread">
         <span className="list-meta">{page > 1 ? 'Страница ' + page : 'Вакансии из каталога'}</span>
         <select className="compact" aria-label="Сортировка" value={filter.sort} onChange={(event) => {
@@ -148,16 +159,28 @@ export function VacancyCatalog({ savedLinks, prepare, refresh }: {
             const url = originalUrl(row.link);
             const id = hhId(url);
             const salary = salaryLabel(row);
+            const company = row.company?.name || sourceName(url);
             return <article className="card editor stack job" key={row.id}>
-              <div className="actions spread"><span className="company">{id ? <span className="hh-logo">hh</span> : <span className="tile"><Icon name="briefcase" size={17}/></span>}
-                {row.company?.name || sourceName(url)}</span><span className="list-meta">{sourceName(url)}</span></div>
-              <div className="actions spread"><h2>{row.title}</h2>{salary && <strong className="pay">{salary}</strong>}</div>
-              {row.city && <span className="list-meta"><Icon name="pin" size={15}/>{row.city}</span>}
-              {row.description && <details><summary>Описание вакансии</summary><p className="preserve">{row.description}</p></details>}
               <div className="actions spread">
-                {url && <a className="text-link" href={url.href} target="_blank" rel="noreferrer">Открыть источник <Icon name="open" size={15}/></a>}
+                <span className="company"><CompanyMark name={company}/>{company}
+                  {row.city && <small>· &nbsp;{row.city}</small>}</span>
                 {id && (saved.has(id) ? <span className="positive">В моих вакансиях</span> :
-                  <button className="secondary" type="button" onClick={() => prepare(row)}>Подготовить отклик <Icon name="arrow" size={16}/></button>)}
+                  <button className="icon-btn" type="button" title="Подготовить отклик"
+                    aria-label={'Подготовить отклик · ' + row.title} onClick={() => prepare(row)}><Icon name="bookmark" size={19}/></button>)}
+              </div>
+              <div className="actions spread"><h2>{row.title}</h2>{salary && <strong className="pay">{salary}</strong>}</div>
+              {url ? <a className="text-link" href={url.href} target="_blank" rel="noreferrer">{sourceName(url)} <Icon name="open" size={14}/></a>
+                : <span className="list-meta">{sourceName(url)}</span>}
+              <div className="job-info">
+                <Tags values={vacancyTags(row)}/>
+                <details>
+                  <summary>Подробнее <Icon name="arrow" size={16}/></summary>
+                  <p className="preserve">{row.description || 'Описание отсутствует'}</p>
+                  <div className="actions">
+                    {url && <a className="text-link" href={url.href} target="_blank" rel="noreferrer">Открыть источник <Icon name="open" size={15}/></a>}
+                    {id && !saved.has(id) && <button className="secondary" type="button" onClick={() => prepare(row)}>Подготовить отклик</button>}
+                  </div>
+                </details>
               </div>
             </article>;
           })}

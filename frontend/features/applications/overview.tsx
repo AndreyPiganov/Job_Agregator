@@ -1,5 +1,6 @@
 'use client';
 
+import { applicationCounts, CompanyMark, useSelectedResume } from './spectrum';
 import { useEffect, useState } from 'react';
 import { Icon } from './visuals';
 import { Landscape } from './landscape';
@@ -49,6 +50,41 @@ export function useMeetings(active: boolean) {
   return { meetings, save, available: Boolean(key), error };
 }
 
+function WeeklyActivity({ vacancies, now }: { vacancies: Vacancy[]; now: Date }) {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i);
+    return { key: dateKey(day), label: day.toLocaleDateString('ru-RU', { day:'numeric', month:'short' }), count: 0 };
+  });
+  for (const row of vacancies) {
+    if (row.state !== 'applied') continue;
+    const key = dateKey(new Date(row.updated_at));
+    const point = days.find(day => day.key === key);
+    if (point) point.count++;
+  }
+  const total = days.reduce((sum, day) => sum + day.count, 0);
+  const peak = Math.max(1, ...days.map(day => day.count));
+  const points = days.map((day, i) => ({ x: 12 + i * 60, y: 70 - day.count * 62 / peak }));
+  const curve = points.map(({ x, y }, i) => i
+    ? 'C' + (x - 30) + ' ' + points[i-1].y + ' ' + (x - 30) + ' ' + y + ' ' + x + ' ' + y
+    : 'M' + x + ' ' + y).join(' ');
+  return <section className="card activity">
+    <div className="actions spread"><h2>Отклики за неделю</h2><small>{days[0].label} — {days[6].label}</small></div>
+    <div><strong>{total}</strong> отправлено <small>по дате обновления</small></div>
+    <svg viewBox="0 0 384 80" role="img" aria-label={days.map(day => day.label + ' — ' + day.count).join(', ')}>
+      <defs><linearGradient id="activity-fill" x2="0" y2="1">
+        <stop stopColor="currentColor" stopOpacity=".24"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
+      </linearGradient></defs>
+      <path d="M10 8H374 M10 39H374 M10 70H374" stroke="var(--line)" strokeDasharray="2 4"/>
+      {total > 0 && <path d={curve + 'V78H12Z'} fill="url(#activity-fill)"/>}
+      <path d={curve} stroke="currentColor" strokeWidth="2" fill="none"/>
+      {points.map(({x,y}, i) => <circle key={x} cx={x} cy={y} r="3.5" stroke="currentColor" strokeWidth="1.6" fill="var(--panel)">
+        <title>{days[i].label} · {days[i].count}</title>
+      </circle>)}
+    </svg>
+    <div className="day-labels">{days.map(day => <span key={day.key}>{day.label}</span>)}</div>
+  </section>;
+}
+
 export function Overview({ workspace, ready, meetings, openRules, openVacancies, openRow, openDay, openGroup }: {
   workspace: Workspace; ready: boolean; meetings: Meeting[];
   openDay: (day: string) => void; openGroup: (group: 'saved' | 'drafts' | 'sent' | 'review') => void;
@@ -56,29 +92,31 @@ export function Overview({ workspace, ready, meetings, openRules, openVacancies,
 }) {
   const { vacancies, connections, settings } = workspace;
   const now = new Date();
-  const next = meetings.find((m) => new Date(m.date + 'T' + m.time) >= now);
+  const upcoming = meetings.filter(m => new Date(m.date + 'T' + m.time) >= now).slice(0, 2);
+  const resume = useSelectedResume(workspace);
   const attention = vacancies.filter((v) => ['review', 'failed', 'unknown'].includes(v.state));
   const recent = [...vacancies].sort((a,b) => b.updated_at.localeCompare(a.updated_at));
   const items = attention.length ? attention : recent;
   const stats = [
     ['bookmark', 'Мои вакансии', vacancies.length, 'saved'],
-    ['resumes', 'Черновики', vacancies.filter((v) => v.state === 'draft').length, 'drafts'],
-    ['applications', 'Отправлено', vacancies.filter((v) => v.state === 'applied').length, 'sent'],
-    ['clock', 'На проверку', attention.length, 'review'],
+    ...applicationCounts(vacancies),
   ] as const;
   return <div className="overview">
-    <section className="hero">
-      <Landscape />
-      <div>
-        <span className="hero-status"><i data-active={ready}/>{ready ? settings.mode === 'auto' ? 'Автоотклики включены' : 'Отправка по подтверждению' : 'Отправка выключена'}</span>
-        <h2>Поиск работы</h2>
-        <p>{settings.resume_id ? 'Резюме для анализа выбрано' : 'Выбери резюме для оценки вакансий'}</p>
-        <div className="actions"><a href="#vacancies" onClick={openVacancies}><Icon name="vacancies" size={17}/>Найти вакансии</a>
-          <a href="#platforms" onClick={openRules}>Правила откликов<Icon name="right" size={16}/></a></div>
-      </div>
-    </section>
-    <div className="metrics">{stats.map(([icon, title, total, target]) =>
-      <a key={title} className="card metric" href={target === 'saved' ? '#vacancies' : '#applications'} onClick={() => openGroup(target)}>
+    <div className="overview-grid highlights">
+      <section className="hero">
+        <Landscape />
+        <div>
+          <span className="hero-status"><i data-active={ready}/>{ready ? settings.mode === 'auto' ? 'Автоотклики включены' : 'Отправка по подтверждению' : 'Отправка выключена'}</span>
+          <h2>{resume?.title || 'Поиск работы'}</h2>
+          <p>{resume ? 'Выбранное резюме' : 'Выбери резюме для оценки вакансий'}</p>
+          <div className="actions"><a href="#vacancies" onClick={openVacancies}><Icon name="vacancies" size={17}/>Найти вакансии</a>
+            <a href="#platforms" onClick={openRules}>Правила откликов<Icon name="right" size={16}/></a></div>
+        </div>
+      </section>
+      <WeeklyActivity vacancies={vacancies} now={now}/>
+    </div>
+    <div className="metrics card">{stats.map(([icon, title, total, target]) =>
+      <a key={title} className="metric" href={target === 'saved' ? '#vacancies' : '#applications'} onClick={() => openGroup(target)}>
         <span className={'tile ' + icon}><Icon name={icon} size={21}/></span>
         <span>{title}<strong>{total}</strong></span>
       </a>)}</div>
@@ -96,23 +134,27 @@ export function Overview({ workspace, ready, meetings, openRules, openVacancies,
         <section className="card block">
           <div className="actions spread"><h2>{attention.length ? 'Требуют внимания' : 'Последние вакансии'}</h2><a href="#vacancies" onClick={openVacancies}>К ленте <Icon name="right" size={15}/></a></div>
           {items.length ? items.slice(0, 4).map((v) => <a className="line" href="#vacancies" key={v.id} onClick={() => openRow(v)}>
-            <Icon name="briefcase"/><span>{v.title}</span><span>{stages[v.state]}</span><Icon name="right" size={16}/></a>)
+            <CompanyMark name={v.title}/><span>{v.title}</span><span>{stages[v.state]}</span><Icon name="right" size={16}/></a>)
             : <p>Добавь вакансию из ленты или по ссылке с HH, чтобы подготовить первый отклик.</p>}
         </section>
       </div>
       <div className="stack">
         <section className="card block">
-          <div className="spread actions"><h2>Собеседования</h2><a href="#interviews" aria-label="Открыть календарь"><Icon name="interviews"/></a></div>
+          <div className="spread actions"><h2>Собеседования</h2><a href="#interviews" aria-label="Открыть календарь">Календарь <Icon name="right" size={15}/></a></div>
           <div className="week">{Array.from({ length: 7 }, (_, i) => {
-            const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-            return <a key={i} href="#interviews" onClick={() => openDay(dateKey(day))} data-event={meetings.some((m) => m.date === dateKey(day))}>
+            const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7 + i);
+            return <a key={i} aria-current={dateKey(now) === dateKey(day) ? 'date' : undefined} href="#interviews" onClick={() => openDay(dateKey(day))} data-event={meetings.some((m) => m.date === dateKey(day))}>
               {day.toLocaleDateString('ru-RU', { weekday: 'short' })}<strong>{day.getDate()}</strong></a>;
           })}</div>
-          <p>{next ? new Date(next.date + 'T' + next.time).toLocaleString('ru-RU', {day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'}) + ' · ' + next.title : 'Ближайших встреч пока нет'}</p>
-          <a className="text-link" href="#interviews">Открыть календарь <Icon name="arrow" size={16}/></a>
+          {upcoming.length ? upcoming.map(meeting => <a className="meeting" key={meeting.id}
+            href="#interviews" onClick={() => openDay(meeting.date)}>
+            <span>{meeting.time}<small>{meeting.date === dateKey(now) ? 'Сегодня' :
+              new Date(meeting.date + 'T' + meeting.time).toLocaleDateString('ru-RU', { day:'numeric', month:'short' })}</small></span>
+            <span>{meeting.title}</span><Icon name="right" size={15}/>
+          </a>) : <p>Ближайших встреч пока нет</p>}
         </section>
         <section className="card block">
-          <div className="actions spread"><h2>Резюме</h2><a href="#resumes" aria-label="Открыть резюме"><Icon name="right"/></a></div>
+          <div className="actions spread"><h2>Резюме</h2><a href="#resumes" aria-label="Открыть резюме">Все резюме <Icon name="right" size={15}/></a></div>
           <a className="line resume-line" href="#resumes"><span className="tile resumes"><Icon name="resumes"/></span>
             <span>{workspace.resumes?.find((r) => r.id === settings.hh_resume_id)?.title || 'Резюме для откликов'}
             <small>{settings.hh_resume_id ? 'Выбрано для HH' : 'Выбрать резюме'}</small></span></a>

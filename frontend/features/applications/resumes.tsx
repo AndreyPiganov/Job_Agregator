@@ -1,5 +1,6 @@
 'use client';
 
+import { Tags } from './spectrum';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { experienceSummary, importedHistory, localHistory, skillNames, splitResume, tenure, type History, type ResumePayload, structuredHistory, monthCountLabel } from './experience';
 import { Icon } from './visuals';
@@ -37,27 +38,27 @@ function ResumeCard({ entry, selected, open }: { entry: Entry; selected: boolean
   const experience = entry.item.details ? monthCountLabel(entry.item.total_experience_months ?? 0) : local
     ? experienceSummary(entry.item.about ?? '', entry.item.work_experiences)
     : experienceSummary(entry.item.description ?? '');
+  const skills = entry.item.details?.skills ?? (local ? entry.item.skills?.map(skill => skill.name) : []);
   return <button className="card resume-card" type="button" onClick={open} aria-haspopup="dialog">
-    {local ? <span className="tile"><Icon name="resumes" size={23}/></span> : <span className="hh-logo">hh</span>}
-    <span className="resume-card-body">
-      <span className="actions">
-        <strong>{entry.item.title}</strong>
-        {selected && <span className="pill"><Icon name="check" size={14}/>{local ? 'Для анализа' : 'Для откликов на HH'}</span>}
-      </span>
-      <span className="resume-meta">
-        {experience && <span className="career-summary"><Icon name="briefcase" size={15}/>{experience}</span>}
-        {local ? <>
-          <span>{updatedAt(entry.item.updated_at) || 'JobAggregator'}</span>
-          <span>Можно редактировать</span>
-        </> : <>
-          <span><Icon name="eye" size={16}/>Новые просмотры · {entry.item.views}</span>
-          <span><Icon name="messages" size={15}/>Приглашения · {entry.item.invitations}</span>
-          <span>Только просмотр</span>
-          {!hasExperience(entry.item) && <span>Опыт не загружен</span>}
-        </>}
+    <span className="resume-heading">
+      <span className="tile"><Icon name="resumes" size={23}/></span>
+      <span><strong>{entry.item.title}</strong>
+        <small>{local ? updatedAt(entry.item.updated_at) || 'JobAggregator' : 'Только просмотр'}</small>
       </span>
     </span>
-    <Icon name="right" size={21}/>
+    <span className="resume-meta">
+      {selected && <span className="positive"><Icon name="check" size={14}/>{local ? 'Для анализа' : 'Для откликов на HH'}</span>}
+      {local ? !selected && <span>Можно редактировать</span> : <>
+        <span><Icon name="eye" size={16}/>Новые просмотры · {entry.item.views}</span>
+        <span>Приглашения · {entry.item.invitations}</span>
+        {!hasExperience(entry.item) && <span>Опыт не загружен</span>}
+      </>}
+      {experience && <span>{experience}</span>}
+    </span>
+    <Tags values={(skills ?? []).slice(0, 4)}/>
+    <span className="resume-bottom">{local ? 'Моё резюме' : 'HeadHunter'}
+      <span>Открыть <Icon name="arrow" size={16}/></span>
+    </span>
   </button>;
 }
 
@@ -202,13 +203,16 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
   }
 
   return <div className="stack resume-page">
+    <header className="actions spread">
+      <h1>Резюме</h1>
+      <div className="resume-tools actions">
+        <button className="secondary" type="button" disabled={busy} onClick={() => open({ mode:'import' })}><Icon name="resumes" size={16}/>Импорт из файла</button>
+        <button type="button" disabled={busy} onClick={() => open({ mode:'new' })}><Icon name="plus" size={17}/>Создать резюме</button>
+      </div>
+    </header>
     <section className="resume-list" aria-label="Мои резюме">
       <div className="actions spread">
         <h2>Мои резюме {resumes && <small>{resumes.length}</small>}</h2>
-        <div className="actions">
-          <button className="secondary" type="button" disabled={busy} onClick={() => open({ mode:'import' })}><Icon name="resumes" size={16}/>Импорт из файла</button>
-          <button type="button" disabled={busy} onClick={() => open({ mode:'new' })}><Icon name="plus" size={17}/>Создать вручную</button>
-        </div>
       </div>
       {loadError ? <div className="notice stack">
         <p role="alert">{loadError}</p><button className="secondary" onClick={() => setRefresh((value) => value + 1)}>Повторить</button>
@@ -219,7 +223,7 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
     </section>
     <section className="resume-list" aria-label="Резюме на HeadHunter">
       <div className="actions spread">
-        <h2>Резюме на HeadHunter {workspace.connections.hh_connected && <small>{hhCount}</small>}</h2>
+        <h2><span className="hh-logo">hh</span> Резюме на HH {workspace.connections.hh_connected && <small>{hhCount}</small>}</h2>
         {workspace.connections.hh_connected && <button className="secondary" type="button" disabled={busy}
           onClick={() => void act(async () => {
             setNotice('');

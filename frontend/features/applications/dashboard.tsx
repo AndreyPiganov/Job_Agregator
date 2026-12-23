@@ -1,5 +1,6 @@
 'use client';
 
+import { Identity, SearchSummary } from './spectrum';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Brand, Icon, ThemeSwitch } from './visuals';
 import { Overview, Market, Calendar, useMeetings } from './overview';
@@ -280,6 +281,9 @@ export function Dashboard() {
     });
   }
 
+  const vacancyOptions = <SectionOptions options={vacancyTabs} active={vacancyTab} label="Виды вакансий"
+    change={(tab) => { setVacancyTab(tab); setSelected(''); closeForm(); }} />;
+
   return <div className="shell">
     <div className="mobile-bar"><button type="button" aria-expanded={menu} className="icon-btn"
       aria-label="Меню" onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} /></button><Brand /><ThemeSwitch /></div>
@@ -291,7 +295,6 @@ export function Dashboard() {
           <div key={id}>
             {id === 'today' && <small>Главное</small>}
             {id === 'resumes' && <small>Мой поиск</small>}
-            {id === 'settings' && <small>Аккаунт</small>}
             <a href={'#' + id} aria-current={view === id ? 'page' : undefined}
               onClick={() => {
                 setMenu(false);
@@ -306,31 +309,31 @@ export function Dashboard() {
             </a>
           </div>)}
       </nav>
+      <div className="theme-row"><ThemeSwitch labeled /></div>
       <div className="sidebar-footer">
-        <a href="#settings" aria-label="Мой профиль"><Icon name="user" /></a>
-        <span>Мой профиль</span><ThemeSwitch />
+        <a href="#settings" aria-label="Мой профиль"><Identity name={''} subtitle="Настройки аккаунта"/></a>
         <button className="icon-btn" type="button" title="Выйти" aria-label="Выйти" onClick={logout}><Icon name="logout" /></button>
       </div>
     </aside>
     <main className={'page view-' + view}>
-      <header className="page-header">
+      {view !== 'resumes' && <header className="page-header">
         <div><h1>{views[view]}</h1>
-          {view === 'today' ? <p className="date">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</p> : <p>{descriptions[view]}</p>}</div>
+          {view === 'today' ? <p className="date">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</p> : view !== 'vacancies' && <p>{descriptions[view]}</p>}</div>
         <div className="actions">
           {view === 'applications' && <ExportApplications workspace={workspace} />}
           {(view === 'vacancies' || view === 'applications' || view === 'today') &&
-            <button className="secondary" type="button" disabled={busy}
-              onClick={() => showCatalog ? setCatalogRefresh((value) => value + 1) : void act(reload)}><Icon name="refresh" size={16}/>Обновить</button>}
+            <button className="secondary refresh-list" type="button" aria-label="Обновить" disabled={busy}
+              onClick={() => showCatalog ? setCatalogRefresh((value) => value + 1) : void act(reload)}><Icon name="refresh" size={16}/><span>Обновить</span></button>}
           {view === 'vacancies' && <>
-            <button type="button" disabled={parsing} onClick={() => void parseVacancies()}>
+            <button className="secondary" type="button" disabled={parsing} onClick={() => void parseVacancies()}>
               <Icon name="refresh" size={16}/>{parsing ? 'Парсинг...' : 'Запустить парсинг'}
             </button>
-            <button type="button" onClick={() => adding ? closeForm() : startVacancy()}>
+            <button className="secondary" type="button" onClick={() => adding ? closeForm() : startVacancy()}>
               <Icon name={adding ? 'close' : 'plus'} size={17}/>{adding ? 'Закрыть форму' : 'Добавить вакансию'}
             </button>
           </>}
         </div>
-      </header>
+      </header>}
       {message && <p className="notice" role="alert">{message}</p>}
       {view === 'today' && <Overview workspace={workspace} ready={ready} meetings={calendar.meetings}
         openDay={setCalendarDay} openGroup={(group) => {
@@ -341,8 +344,7 @@ export function Dashboard() {
         openRow={(row) => { setSelected(row.id); setApplicationTab('all'); setVacancyTab('saved'); }} />}
       {view === 'interviews' && <Calendar {...calendar} initialDay={calendarDay} />}
       {view === 'market' && <Market />}
-      {view === 'vacancies' && <SectionOptions options={vacancyTabs} active={vacancyTab} label="Виды вакансий"
-        change={(tab) => { setVacancyTab(tab); closeForm(); }} />}
+      {view === 'vacancies' && !showCatalog && vacancyOptions}
       {view === 'applications' && <SectionOptions options={applicationTabs} active={applicationTab} label="Статусы откликов"
         change={(tab) => { setApplicationTab(tab); closeForm(); }} />}
       {view === 'platforms' && <>
@@ -369,8 +371,12 @@ export function Dashboard() {
       </div>}
       {view === 'resumes' && <ResumesPanel workspace={workspace} busy={busy} act={act} updateWorkspace={setWorkspace} />}
       {view === 'settings' && <AccountSettings {...panel} logout={logout} updateWorkspace={setWorkspace} />}
-      {showCatalog && <VacancyCatalog savedLinks={workspace.vacancies.map((row) => row.url)}
-        prepare={startVacancy} refresh={catalogRefresh} />}
+      {showCatalog && <div className="catalog-layout">
+        <VacancyCatalog savedLinks={workspace.vacancies.map((row) => row.url)}
+          tabs={vacancyOptions} prepare={startVacancy} refresh={catalogRefresh} />
+        <SearchSummary workspace={workspace} onGroup={setApplicationTab}
+          next={calendar.meetings.find(m => new Date(m.date + 'T' + m.time) >= new Date())} />
+      </div>}
       {showWorkspace && <>
         {adding && <VacancyForm key={editing?.id ?? catalogVacancy?.id ?? 'new'} vacancy={editing}
           catalogVacancy={catalogVacancy} save={add} busy={busy} />}
