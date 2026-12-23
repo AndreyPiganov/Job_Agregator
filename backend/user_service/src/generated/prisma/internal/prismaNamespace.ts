@@ -2501,6 +2501,7 @@ export const ApplicationSettingsScalarFieldEnum = {
   hhResumeId: 'hhResumeId',
   hhResumeIds: 'hhResumeIds',
   hhSession: 'hhSession',
+  habrSession: 'habrSession',
   hhCodeHash: 'hhCodeHash',
   hhCodeExpires: 'hhCodeExpires',
   telegramChatId: 'telegramChatId',

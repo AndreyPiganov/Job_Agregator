@@ -10,7 +10,7 @@ import { ResumesPanel } from './resumes';
 import { formats, stages, type Vacancy, type Workspace } from './types';
 import { AccountSettings } from './account-settings';
 import { OtherPlatforms, telegramCallback } from './platforms';
-import { ApplicationRules, ConnectionCard } from './settings';
+import { ApplicationRules, ConnectionCard, HabrConnectionCard } from './settings';
 
 const views = {
   today: 'Сегодня',
@@ -350,6 +350,7 @@ export function Dashboard() {
         {platformTab === 'rules' ? <div className="narrow"><ApplicationRules {...panel} /></div>
           : <div className="narrow stack">
             <ConnectionCard {...panel} provider="hh" />
+            <HabrConnectionCard {...panel} />
             <OtherPlatforms {...panel} />
           </div>}
       </>}

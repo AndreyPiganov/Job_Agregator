@@ -94,6 +94,8 @@ export interface ApplicationConnectionStatus {
   hh_resume_ids: string[];
   telegram_oidc_available: boolean;
   telegram_bot_available: boolean;
+  /** Активна ли привязка Habr Карьера (сохранена сессия браузера). */
+  habr_connected: boolean;
 }
 
 /** Резюме, подтянутое с hh.ru после привязки аккаунта. */
@@ -159,6 +161,27 @@ export interface VerifyHhConnectionRequest {
 }
 
 export interface VerifyHhConnectionResponse {
+  connections?: ApplicationConnectionStatus | undefined;
+}
+
+/** Привязка Habr Карьера: этап 1 — открыть форму входа, получить connect_id. */
+export interface StartHabrConnectionRequest {
+  user_id: string;
+}
+
+export interface StartHabrConnectionResponse {
+  connect_id: string;
+}
+
+/** Привязка Habr Карьера: этап 2 — ввести email и пароль. */
+export interface VerifyHabrConnectionRequest {
+  connect_id: string;
+  email: string;
+  password: string;
+  user_id: string;
+}
+
+export interface VerifyHabrConnectionResponse {
   connections?: ApplicationConnectionStatus | undefined;
 }
 
@@ -267,6 +290,12 @@ export interface ApplicationServiceClient {
 
   verifyHhConnection(request: VerifyHhConnectionRequest): Observable<VerifyHhConnectionResponse>;
 
+  /** Привязка Habr Карьера по email + пароль (без кода из СМС). */
+
+  startHabrConnection(request: StartHabrConnectionRequest): Observable<StartHabrConnectionResponse>;
+
+  verifyHabrConnection(request: VerifyHabrConnectionRequest): Observable<VerifyHabrConnectionResponse>;
+
   /** Переподтянуть резюме с hh.ru по уже сохранённой сессии. */
 
   resyncHh(request: ResyncHhRequest): Observable<ResyncHhResponse>;
@@ -335,6 +364,16 @@ export interface ApplicationServiceController {
     request: VerifyHhConnectionRequest,
   ): Promise<VerifyHhConnectionResponse> | Observable<VerifyHhConnectionResponse> | VerifyHhConnectionResponse;
 
+  /** Привязка Habr Карьера по email + пароль (без кода из СМС). */
+
+  startHabrConnection(
+    request: StartHabrConnectionRequest,
+  ): Promise<StartHabrConnectionResponse> | Observable<StartHabrConnectionResponse> | StartHabrConnectionResponse;
+
+  verifyHabrConnection(
+    request: VerifyHabrConnectionRequest,
+  ): Promise<VerifyHabrConnectionResponse> | Observable<VerifyHabrConnectionResponse> | VerifyHabrConnectionResponse;
+
   /** Переподтянуть резюме с hh.ru по уже сохранённой сессии. */
 
   resyncHh(request: ResyncHhRequest): Promise<ResyncHhResponse> | Observable<ResyncHhResponse> | ResyncHhResponse;
@@ -373,6 +412,8 @@ export function ApplicationServiceControllerMethods() {
       'disconnect',
       'startHhConnection',
       'verifyHhConnection',
+      'startHabrConnection',
+      'verifyHabrConnection',
       'resyncHh',
       'getHhSession',
       'listHhConnectedUsers',

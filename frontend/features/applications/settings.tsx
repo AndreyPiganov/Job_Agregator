@@ -91,6 +91,133 @@ export function ApplicationRules({ workspace, busy, act, reload }: WorkspacePane
   </section>;
 }
 
+// ── Habr Карьера connect flow (email + пароль, без кода из СМС) ──
+
+type HabrConnectState =
+  | { step: 'idle' }
+  | { step: 'form' }
+  | { step: 'start', connect_id: string };
+
+export function HabrConnectionCard({ workspace, busy, act, reload }: WorkspacePanelProps) {
+  const { connections } = workspace;
+  const connected = connections.habr_connected;
+  const [habrState, setHabrState] = useState<HabrConnectState>({ step: 'idle' });
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+
+  // Если привязка прошла — сбрасываем форму.
+  useEffect(() => {
+    if (connected && habrState.step !== 'idle') {
+      setHabrState({ step: 'idle' });
+      setEmail('');
+      setPassword('');
+    }
+  }, [connected, habrState.step]);
+
+  async function startHabrConnect() {
+    if (!email.trim()) return;
+    void act(async () => {
+      setMessage('');
+      try {
+        const result = await api<{ connect_id: string }>('applications/habr/connect/start', 'POST', {});
+        setHabrState({ step: 'start', connect_id: result.connect_id });
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : 'Не удалось начать привязку.');
+        setHabrState({ step: 'idle' });
+      }
+    });
+  }
+
+  async function verifyHabrConnect() {
+    if (!email.trim() || !password.trim() || habrState.step !== 'start') return;
+    void act(async () => {
+      setMessage('');
+      try {
+        await api('applications/habr/connect/verify', 'POST', {
+          connect_id: habrState.connect_id,
+          email,
+          password,
+        });
+        await reload();
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : 'Вход не подтверждён. Попробуй ещё раз.');
+      } finally {
+        setEmail('');
+        setPassword('');
+        setHabrState({ step: 'idle' });
+      }
+    });
+  }
+
+  async function disconnectHabr() {
+    void act(async () => {
+      setMessage('');
+      await api('applications/connections/habr', 'DELETE');
+      await reload();
+    });
+  }
+
+  return <section className="card editor stack">
+    <div className="actions spread">
+      <h2>Habr Карьера</h2>
+      <span className="pill">{connected ? 'Подключено' : 'Не подключено'}</span>
+    </div>
+    <p>Войди через свой аккаунт Habr (email и пароль), чтобы связать профиль Хабр Карьера с платформой.</p>
+
+    {connected && (
+      <button className="secondary" type="button" disabled={busy} onClick={() => void disconnectHabr()}>
+        Отключить Habr Карьеру
+      </button>
+    )}
+
+    {!connected && habrState.step === 'idle' && (
+      <button className="secondary" type="button" disabled={busy} onClick={() => setHabrState({ step: 'form' })}>
+        Подключить Habr Карьеру
+      </button>
+    )}
+
+    {!connected && habrState.step === 'form' && (
+      <div className="notice stack">
+        <label>Email
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com" maxLength={320} required autoComplete="email" />
+        </label>
+        <div className="actions">
+          <button type="button" disabled={busy || !email.trim()} onClick={startHabrConnect}>
+            Продолжить
+          </button>
+          <button className="secondary" type="button" disabled={busy}
+            onClick={() => { setHabrState({ step: 'idle' }); setEmail(''); }}>
+            Отмена
+          </button>
+        </div>
+      </div>
+    )}
+
+    {!connected && habrState.step === 'start' && (
+      <div className="notice stack">
+        <p>Введи пароль от аккаунта Habr для входа.</p>
+        <label>Пароль
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+            maxLength={200} required autoComplete="current-password" />
+        </label>
+        <div className="actions">
+          <button type="button" disabled={busy || !password.trim()} onClick={verifyHabrConnect}>
+            Войти
+          </button>
+          <button className="secondary" type="button" disabled={busy}
+            onClick={() => { setHabrState({ step: 'idle' }); setEmail(''); setPassword(''); }}>
+            Отмена
+          </button>
+        </div>
+      </div>
+    )}
+
+    {message && <p className="notice" role="status">{message}</p>}
+  </section>;
+}
+
 export function ConnectionCard({ workspace, busy, act, reload, provider, children }: WorkspacePanelProps & {
   provider: Provider;
   children?: React.ReactNode;

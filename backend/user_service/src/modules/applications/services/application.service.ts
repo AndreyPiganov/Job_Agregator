@@ -239,6 +239,9 @@ export class ApplicationService {
         }),
       );
     }
+    if (provider === 'habr') {
+      return this.connections(await this.repo.updateSettings(userId, { habrSession: null }));
+    }
     throw AppError.invalidArgument('Неизвестный провайдер.');
   }
 
@@ -277,6 +280,40 @@ export class ApplicationService {
     return this.connections(await this.repo.settings(userId));
   }
 
+  // --- Habr Карьера: привязка по email + пароль (без кода из СМС) ---
+
+  /** Этап 1: открыть форму входа Habr и получить connect_id. */
+  async startHabrConnection(userId: string): Promise<string> {
+    await this.repo.settings(userId);
+    if (!this.integrations.browserConfigured) {
+      throw AppError.failedPrecondition('Для подключения Habr Карьера настрой браузерный сервис и ключ сессий.');
+    }
+    return this.integrations.startHabrConnection(userId).catch(() => {
+      throw AppError.failedPrecondition('Не удалось начать привязку Habr Карьера. Попробуй позже.');
+    });
+  }
+
+  /** Этап 2: ввести email и пароль, сохранить сессию Habr. */
+  async verifyHabrConnection(connectId: string, email: string, password: string, userId: string): Promise<ApplicationConnectionStatus> {
+    if (!this.integrations.browserConfigured) {
+      throw AppError.failedPrecondition('Для подключения Habr Карьера настрой браузерный сервис и ключ сессий.');
+    }
+    if (!connectId || !email || !password || email.length > 320 || password.length > 200) {
+      throw AppError.invalidArgument('Некорректные данные подключения Habr Карьера.');
+    }
+    const result = await this.integrations.finishHabrConnection(connectId, email, password, userId).catch(() => {
+      throw AppError.failedPrecondition('Вход в Habr Карьеру не подтверждён или срок привязки истёк. Начни заново.');
+    });
+    await this.repo.saveHabrSession(userId, sealSession(userId, result.storage_state));
+    return this.connections(await this.repo.settings(userId));
+  }
+
+  /** Отключить аккаунт Habr Карьера (очистить сессию). */
+  async disconnectHabr(userId: string): Promise<ApplicationConnectionStatus> {
+    await this.repo.settings(userId);
+    return this.connections(await this.repo.updateSettings(userId, { habrSession: null }));
+  }
+
   // Import after linking is best effort. A manual refresh must report failures.
   private async syncHhResumes(userId: string, storageState: string, expectedSession?: string) {
     try {
@@ -310,6 +347,7 @@ export class ApplicationService {
     return {
       hh_connected: Boolean(settings.hhSession),
       hh_resume_ids: settings.hhResumeIds,
+      habr_connected: Boolean(settings.habrSession),
       telegram_connected: Boolean(settings.telegramChatId),
       telegram_oidc_available: Boolean(telegramConfig()),
       telegram_bot_available: Boolean(process.env.APPLICATION_TELEGRAM_BOT && process.env.APPLICATION_TELEGRAM_TOKEN),

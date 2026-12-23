@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -115,8 +116,8 @@ export class ApplicationLetterDto {
 }
 
 export class ApplicationProviderDto {
-  @ApiProperty({ enum: ['hh', 'telegram'] })
-  @IsIn(['hh', 'telegram'])
+  @ApiProperty({ enum: ['hh', 'telegram', 'habr'] })
+  @IsIn(['hh', 'telegram', 'habr'])
   provider!: string;
 }
 
@@ -160,4 +161,29 @@ export class TelegramLoginDto {
   @IsOptional()
   @Matches(/^[a-zA-Z0-9_-]{43}$/)
   state?: string;
+}
+
+// --- Habr Карьера: привязка по email + пароль ---
+
+export class StartHabrConnectionDto {
+  // Тело пустое: user_id берётся из JWT.
+}
+
+export class VerifyHabrConnectionDto {
+  @ApiProperty({ writeOnly: true })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  connect_id!: string;
+
+  @ApiProperty({ writeOnly: true, example: 'user@example.com' })
+  @IsEmail()
+  @MaxLength(320)
+  email!: string;
+
+  @ApiProperty({ writeOnly: true })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  password!: string;
 }

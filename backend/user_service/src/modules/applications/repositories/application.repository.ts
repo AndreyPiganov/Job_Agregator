@@ -26,6 +26,29 @@ export class ApplicationRepository {
     });
   }
 
+  // --- Habr Карьера: сохранение и чтение сессии браузера ---
+
+  saveHabrSession(userId: string, session: string) {
+    return this.db.applicationSettings.update({
+      where: { userId },
+      data: { habrSession: session },
+    });
+  }
+
+  getHabrSession(userId: string) {
+    return this.db.applicationSettings.findUnique({
+      where: { userId },
+      select: { habrSession: true },
+    });
+  }
+
+  clearHabrSession(userId: string) {
+    return this.db.applicationSettings.update({
+      where: { userId },
+      data: { habrSession: null },
+    });
+  }
+
   list(userId: string) {
     return this.db.applicationVacancy.findMany({ where: { userId }, orderBy: { updatedAt: 'desc' }, take: 100 });
   }

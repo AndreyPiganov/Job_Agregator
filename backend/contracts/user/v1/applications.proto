@@ -18,6 +18,9 @@ service ApplicationService {
   rpc Disconnect (DisconnectRequest) returns (DisconnectResponse);
   rpc StartHhConnection (StartHhConnectionRequest) returns (StartHhConnectionResponse);
   rpc VerifyHhConnection (VerifyHhConnectionRequest) returns (VerifyHhConnectionResponse);
+  // Привязка Habr Карьера по email + пароль (без кода из СМС).
+  rpc StartHabrConnection (StartHabrConnectionRequest) returns (StartHabrConnectionResponse);
+  rpc VerifyHabrConnection (VerifyHabrConnectionRequest) returns (VerifyHabrConnectionResponse);
   // Переподтянуть резюме с hh.ru по уже сохранённой сессии.
   rpc ResyncHh (ResyncHhRequest) returns (ResyncHhResponse);
 
@@ -113,6 +116,8 @@ message ApplicationConnectionStatus {
   repeated string hh_resume_ids = 4;
   bool telegram_oidc_available = 5;
   bool telegram_bot_available = 6;
+  // Активна ли привязка Habr Карьера (сохранена сессия браузера).
+  bool habr_connected = 7;
 }
 
 // Резюме, подтянутое с hh.ru после привязки аккаунта.
@@ -173,6 +178,27 @@ message VerifyHhConnectionRequest {
 }
 
 message VerifyHhConnectionResponse {
+  ApplicationConnectionStatus connections = 1;
+}
+
+// Привязка Habr Карьера: этап 1 — открыть форму входа, получить connect_id.
+message StartHabrConnectionRequest {
+  string user_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message StartHabrConnectionResponse {
+  string connect_id = 1;
+}
+
+// Привязка Habr Карьера: этап 2 — ввести email и пароль.
+message VerifyHabrConnectionRequest {
+  string connect_id = 1 [(buf.validate.field).string.min_len = 1];
+  string email = 2 [(buf.validate.field).string.email = true, (buf.validate.field).string.max_len = 320];
+  string password = 3 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 200];
+  string user_id = 4 [(buf.validate.field).string.uuid = true];
+}
+
+message VerifyHabrConnectionResponse {
   ApplicationConnectionStatus connections = 1;
 }
 

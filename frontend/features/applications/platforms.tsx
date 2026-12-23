@@ -46,14 +46,6 @@ export function OtherPlatforms({ workspace, busy, act }: WorkspacePanelProps) {
     </section>
     <section className="card editor stack">
       <div className="actions spread">
-        <h2 className="platform-name"><span className="platform-logo habr-mark" aria-hidden="true">Х</span>Хабр Карьера</h2>
-        <span className="pill">Внешняя площадка</span>
-      </div>
-      <p>Поиск IT-вакансий и профиль специалиста. Вход по логину и паролю доступен на сайте Хабра.</p>
-      <div className="actions"><a className="button-link secondary" href="https://career.habr.com/" target="_blank" rel="noreferrer">Перейти на Хабр Карьеру <Icon name="open" size={16}/></a></div>
-    </section>
-    <section className="card editor stack">
-      <div className="actions spread">
         <h2 className="platform-name"><span className="platform-logo geek-mark" aria-hidden="true">GJ</span>GeekJob</h2>
         <span className="pill">Внешняя площадка</span>
       </div>

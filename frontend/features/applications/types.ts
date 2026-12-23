@@ -45,7 +45,15 @@ export type HhResume = {
 export type Workspace = {
   settings: Settings;
   vacancies: Vacancy[];
-  connections: { hh_connected: boolean; telegram_connected: boolean; telegram_oidc_available?: boolean; telegram_bot_available?: boolean; live_enabled: boolean; hh_resume_ids: string[] };
+  connections: {
+    hh_connected: boolean;
+    telegram_connected: boolean;
+    telegram_oidc_available?: boolean;
+    telegram_bot_available?: boolean;
+    live_enabled: boolean;
+    hh_resume_ids: string[];
+    habr_connected: boolean;
+  };
   telegram_preferences?: { disabled_events: string[] };
   resumes?: HhResume[];
 };
