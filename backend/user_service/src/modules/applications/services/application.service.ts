@@ -352,6 +352,7 @@ export class ApplicationService {
       telegram_oidc_available: Boolean(telegramConfig()),
       telegram_bot_available: Boolean(process.env.APPLICATION_TELEGRAM_BOT && process.env.APPLICATION_TELEGRAM_TOKEN),
       live_enabled: this.integrations.liveEnabled,
+      ai_available: this.integrations.modelConfigured,
     };
   }
 

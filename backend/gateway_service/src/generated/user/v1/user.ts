@@ -138,6 +138,17 @@ export interface UpsertUserProfileRequest {
   languages: LanguageInput[];
   citizenship_codes: string[];
   contacts?: UserContactInput | undefined;
+  job_preferences?: JobPreferences | undefined;
+}
+
+export interface JobPreferences {
+  desired_salary_rub?: number | undefined;
+  replies: ReplyTemplate[];
+}
+
+export interface ReplyTemplate {
+  title: string;
+  text: string;
 }
 
 export interface UserContactInput {
@@ -170,6 +181,7 @@ export interface UserProfile {
   created_at?: Timestamp | undefined;
   updated_at?: Timestamp | undefined;
   contacts?: UserContact | undefined;
+  job_preferences?: JobPreferences | undefined;
 }
 
 export interface UserContact {

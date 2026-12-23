@@ -100,14 +100,15 @@ func (r *VacancyRepository) UpsertBatch(ctx context.Context, inputs []entity.Vac
 	return vacancies, nil
 }
 
-func (r *VacancyRepository) List(ctx context.Context, criteria repo.ListCriteria) ([]entity.Vacancy, error) {
+func (r *VacancyRepository) List(ctx context.Context, criteria repo.ListCriteria) ([]entity.Vacancy, int32, error) {
 	query, args := buildVacancyListQuery(criteria)
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("list vacancies by filter: %w", err)
+		return nil, 0, fmt.Errorf("list vacancies by filter: %w", err)
 	}
 	defer rows.Close()
 
+	var total int32
 	vacancies := make([]entity.Vacancy, 0)
 	for rows.Next() {
 		var vacancy db.Vacancy
@@ -128,15 +129,23 @@ func (r *VacancyRepository) List(ctx context.Context, criteria repo.ListCriteria
 			&vacancy.UpdatedAt,
 			&company.ID,
 			&company.Name,
+			&total,
 		); err != nil {
-			return nil, fmt.Errorf("scan filtered vacancy: %w", err)
+			return nil, 0, fmt.Errorf("scan filtered vacancy: %w", err)
 		}
 
 		vacancies = append(vacancies, vacancyFromJoinRow(vacancy, company))
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate filtered vacancies: %w", err)
+		return nil, 0, fmt.Errorf("iterate filtered vacancies: %w", err)
 	}
 
-	return vacancies, nil
+	// An empty page has no window row carrying the total.
+	if len(vacancies) == 0 && criteria.Offset > 0 {
+		filters := args[:len(args)-2]
+		if err := r.pool.QueryRow(ctx, "SELECT count(*) "+vacancyFilterSQL, filters...).Scan(&total); err != nil {
+			return nil, 0, fmt.Errorf("count vacancies outside page: %w", err)
+		}
+	}
+	return vacancies, total, nil
 }

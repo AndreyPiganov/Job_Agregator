@@ -19,6 +19,12 @@ export class VacancyMapper {
       min_salary: query.min_salary,
       max_salary: query.max_salary,
       currency: query.currency,
+      source: query.source,
+      work_format: query.work_format,
+      experience: query.experience,
+      employment: query.employment,
+      exclude: query.exclude?.trim(),
+      with_salary: query.with_salary === undefined ? undefined : query.with_salary === 'true',
       sort: this.sortToGrpc(query.sort),
       period: this.periodToGrpc(query.period),
     };

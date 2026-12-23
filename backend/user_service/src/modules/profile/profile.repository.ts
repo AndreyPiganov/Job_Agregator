@@ -18,6 +18,8 @@ export class ProfileRepository {
   upsert(data: ProfileWriteData) {
     return this.prisma.$transaction(async (transaction) => {
       const profileData = {
+        desiredSalaryRub: data.desiredSalaryRub,
+        replyTemplates: data.replyTemplates,
         firstName: data.firstName,
         lastName: data.lastName,
         middleName: data.middleName,

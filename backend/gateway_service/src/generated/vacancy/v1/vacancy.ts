@@ -60,6 +60,12 @@ export interface ListVacanciesRequest {
   period: VacancyPeriod;
   /** Salary comparisons without currency apply only to legacy, currency-unknown rows. */
   currency?: string | undefined;
+  source?: string | undefined;
+  work_format?: string | undefined;
+  experience?: string | undefined;
+  employment?: string | undefined;
+  exclude?: string | undefined;
+  with_salary?: boolean | undefined;
 }
 
 export interface ListVacanciesResponse {
@@ -96,6 +102,7 @@ export interface BatchCreateVacanciesResponse {
 export interface PageInfo {
   page: number;
   items_per_page: number;
+  total?: number | undefined;
 }
 
 export interface Company {

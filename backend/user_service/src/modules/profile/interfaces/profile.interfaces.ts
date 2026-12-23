@@ -4,6 +4,8 @@ import type { educationInclude, profileInclude } from '../constants/profile.cons
 
 export interface ProfileWriteData {
   userId: string;
+  desiredSalaryRub?: number | null;
+  replyTemplates?: { title: string; text: string }[];
   firstName: string;
   lastName: string;
   middleName: string | null;

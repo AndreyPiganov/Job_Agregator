@@ -4,6 +4,8 @@ import { Identity, SearchSummary } from './spectrum';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Brand, Icon, ThemeSwitch } from './visuals';
 import { Overview, Market, Calendar, useMeetings } from './overview';
+import { PersonalData, useProfileName } from './personal-data';
+import { Pagination } from './pagination';
 import { ExportApplications } from './account-settings';
 import { api, SessionExpired } from './api';
 import { VacancyCatalog, type CatalogVacancy } from './catalog';
@@ -25,7 +27,7 @@ const views = {
   settings: 'Настройки',
 };
 type View = keyof typeof views;
-const vacancyTabs = { feed: 'Общая лента', matched: 'Под резюме', saved: 'Мои вакансии' };
+const vacancyTabs = { feed: 'Общая лента', matched: 'Под резюме', saved: 'Мои вакансии', ai: 'ИИ-рекомендации' };
 const applicationTabs = { all: 'Все', drafts: 'Черновики', queue: 'В работе', sent: 'Отправленные', review: 'На проверку' };
 const platformTabs = { sources: 'Подключения', rules: 'Правила откликов' };
 const applicationGroups: Record<Exclude<keyof typeof applicationTabs, 'all'>, string[]> = {
@@ -42,7 +44,7 @@ const descriptions: Record<View, string> = {
   vacancies: 'Ищи предложения и сравнивай их с резюме.',
   applications: 'Следи за черновиками, отправкой и тем, что требует твоего внимания.',
   messages: 'Открывай диалоги с работодателями и подключай уведомления о приглашениях.',
-  resumes: 'Выбери резюме для анализа вакансий или открой оригинал с HH.',
+  resumes: 'Личные данные, контакты и резюме для поиска работы.',
   platforms: 'Управляй подключениями и правилами отправки откликов.',
   settings: 'Управляй своим аккаунтом и уведомлениями.',
 };
@@ -63,6 +65,7 @@ export function Dashboard() {
   const [catalogVacancy, setCatalogVacancy] = useState<CatalogVacancy>();
   const [showPassword, setShowPassword] = useState(false);
   const [menu, setMenu] = useState(false);
+  const profileName = useProfileName(Boolean(workspace));
   const calendar = useMeetings(Boolean(workspace));
   const [calendarDay, setCalendarDay] = useState('');
   const [registering, setRegistering] = useState(false);
@@ -221,7 +224,7 @@ export function Dashboard() {
   }
 
   const showCatalog = view === 'vacancies' && vacancyTab === 'feed';
-  const showWorkspace = view === 'applications' || (view === 'vacancies' && !showCatalog);
+  const showWorkspace = view === 'applications' || (view === 'vacancies' && !showCatalog && vacancyTab !== 'ai');
   const term = search.trim().toLocaleLowerCase('ru-RU');
   const visible = workspace.vacancies.filter((item) => {
     if (view === 'applications') {
@@ -237,7 +240,11 @@ export function Dashboard() {
     if (sort === 'match') return (right.score ?? -1) - (left.score ?? -1) || newest;
     return sort === 'oldest' ? -newest : newest;
   });
-  const vacancy = visible.find((item) => item.id === selected) ?? visible[0];
+  const pageSize = 10;
+  const selectedIndex = Math.max(0, visible.findIndex((item) => item.id === selected));
+  const listPage = Math.floor(selectedIndex / pageSize) + 1;
+  const shown = visible.slice((listPage - 1) * pageSize, listPage * pageSize);
+  const vacancy = visible[selectedIndex];
   const ready = workspace.connections.live_enabled && workspace.connections.hh_connected && workspace.settings.mode !== 'draft';
   const panel = { workspace, busy, act, reload };
 
@@ -311,7 +318,7 @@ export function Dashboard() {
       </nav>
       <div className="theme-row"><ThemeSwitch labeled /></div>
       <div className="sidebar-footer">
-        <a href="#settings" aria-label="Мой профиль"><Identity name={''} subtitle="Настройки аккаунта"/></a>
+        <a href="#settings" aria-label="Мой профиль"><Identity name={profileName} subtitle="Мой профиль"/></a>
         <button className="icon-btn" type="button" title="Выйти" aria-label="Выйти" onClick={logout}><Icon name="logout" /></button>
       </div>
     </aside>
@@ -346,7 +353,7 @@ export function Dashboard() {
       {view === 'market' && <Market />}
       {view === 'vacancies' && !showCatalog && vacancyOptions}
       {view === 'applications' && <SectionOptions options={applicationTabs} active={applicationTab} label="Статусы откликов"
-        change={(tab) => { setApplicationTab(tab); closeForm(); }} />}
+        change={(tab) => { setApplicationTab(tab); setSelected(''); closeForm(); }} />}
       {view === 'platforms' && <>
         <SectionOptions options={platformTabs} active={platformTab} label="Настройки площадок" change={setPlatformTab} />
         {platformTab === 'rules' ? <div className="narrow"><ApplicationRules {...panel} /></div>
@@ -357,6 +364,7 @@ export function Dashboard() {
           </div>}
       </>}
       {view === 'messages' && <div className="narrow stack">
+        {!workspace.connections.ai_available && <PersonalData ai={false} messages/>}
         <section className="card editor stack">
           <h2 className="hh-title"><span className="hh-logo">hh</span> Диалоги на hh.ru</h2>
           <p>Сообщения и анкеты доступны в личном кабинете HeadHunter. Синхронизация диалогов пока не подключена.</p>
@@ -371,6 +379,12 @@ export function Dashboard() {
       </div>}
       {view === 'resumes' && <ResumesPanel workspace={workspace} busy={busy} act={act} updateWorkspace={setWorkspace} />}
       {view === 'settings' && <AccountSettings {...panel} logout={logout} updateWorkspace={setWorkspace} />}
+      {view === 'vacancies' && vacancyTab === 'ai' && <section className="card zero">
+        <span className="tile"><Icon name="target" size={24}/></span>
+        <h2>ИИ-рекомендации <span className="pill">Скоро</span></h2>
+        <p>Здесь появится подборка вакансий по твоему опыту, навыкам и зарплатным ожиданиям.</p>
+        <button type="button" className="secondary" onClick={() => setVacancyTab('feed')}>Смотреть общую ленту</button>
+      </section>}
       {showCatalog && <div className="catalog-layout">
         <VacancyCatalog savedLinks={workspace.vacancies.map((row) => row.url)}
           tabs={vacancyOptions} prepare={startVacancy} refresh={catalogRefresh} />
@@ -381,12 +395,12 @@ export function Dashboard() {
         {adding && <VacancyForm key={editing?.id ?? catalogVacancy?.id ?? 'new'} vacancy={editing}
           catalogVacancy={catalogVacancy} save={add} busy={busy} />}
         <div className="card filter-bar">
-          <label>Название вакансии<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-          <label>Совпадение<select value={minimumScore} onChange={(event) => setMinimumScore(Number(event.target.value))}>
+          <label>Название вакансии<input type="search" value={search} onChange={(event) => { setSelected(''); setSearch(event.target.value); }} /></label>
+          <label>Совпадение<select value={minimumScore} onChange={(event) => { setSelected(''); setMinimumScore(Number(event.target.value)); }}>
             <option value={0}>Любое</option><option value={70}>От 70%</option>
             <option value={85}>От 85%</option><option value={95}>От 95%</option>
           </select></label>
-          <label>Сортировка<select value={sort} onChange={(event) => setSort(event.target.value)}>
+          <label>Сортировка<select value={sort} onChange={(event) => { setSelected(''); setSort(event.target.value); }}>
             <option value="newest">Сначала новые</option><option value="oldest">Сначала старые</option>
             <option value="match">По совпадению</option>
           </select></label>
@@ -403,12 +417,14 @@ export function Dashboard() {
               : view === 'vacancies' && vacancyTab === 'matched'
                 ? 'Здесь появятся добавленные вакансии, для которых рассчитано совпадение с резюме.'
                 : 'Список пока пуст.'}</p>}
-            {visible.map((row) => <button key={row.id} type="button" className="list-item"
+            {shown.map((row) => <button key={row.id} type="button" className="list-item"
               aria-pressed={vacancy?.id === row.id} onClick={() => setSelected(row.id)}>
               <span className="list-title">{row.title}</span>
               <span className="list-meta">{stages[row.state] ?? row.state}
                 {row.score !== undefined && <> · {row.score}/100</>}</span>
             </button>)}
+            <Pagination page={listPage} pages={Math.ceil(visible.length / pageSize)} label="Страницы списка"
+              move={n => setSelected(visible[(n - 1) * pageSize].id)}/>
           </div>
           {vacancy && <VacancyDetails key={vacancy.id + vacancy.updated_at} row={vacancy} ready={ready}
             busy={busy} act={act} reload={reload} edit={() => { setCatalogVacancy(undefined); setEditing(vacancy); setAdding(true); }} />}

@@ -1,9 +1,40 @@
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsInt, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
+import { IsIn, MaxLength, IsArray, IsInt, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { queryList } from './query-list.transform';
 
 export class ListVacanciesQuery {
+  @ApiPropertyOptional({ enum: ['hh', 'habr', 'geekjob'] })
+  @IsOptional()
+  @IsIn(['hh', 'habr', 'geekjob'])
+  source?: string;
+
+  @ApiPropertyOptional({ enum: ['remote', 'office', 'hybrid'] })
+  @IsOptional()
+  @IsIn(['remote', 'office', 'hybrid'])
+  work_format?: string;
+
+  @ApiPropertyOptional({ enum: ['none', '1_3', '3_6', '6_plus'] })
+  @IsOptional()
+  @IsIn(['none', '1_3', '3_6', '6_plus'])
+  experience?: string;
+
+  @ApiPropertyOptional({ enum: ['full', 'part', 'project', 'intern'] })
+  @IsOptional()
+  @IsIn(['full', 'part', 'project', 'intern'])
+  employment?: string;
+
+  @ApiPropertyOptional({ enum: ['true', 'false'] })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  with_salary?: string;
+
+  @ApiPropertyOptional({ maxLength: 200, description: 'Comma-separated phrases to exclude' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  exclude?: string;
+
   @ApiPropertyOptional({
     description:
       'Currency for salary filtering/sorting. Without it, salary comparisons include only legacy currency-unknown records.',

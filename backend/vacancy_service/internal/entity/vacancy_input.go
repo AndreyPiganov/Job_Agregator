@@ -13,7 +13,17 @@ type CreateVacancyInput struct {
 	Link        string
 }
 
+type CatalogFilters struct {
+	Source     string
+	WorkFormat string
+	Experience string
+	Employment string
+	Exclude    string
+	WithSalary bool
+}
+
 type ListVacanciesInput struct {
+	CatalogFilters
 	Page         int
 	ItemsPerPage int
 	Keyword      string
@@ -27,6 +37,7 @@ type ListVacanciesInput struct {
 }
 
 type ListVacanciesResult struct {
+	Total        int32
 	Vacancies    []Vacancy
 	Page         int
 	ItemsPerPage int

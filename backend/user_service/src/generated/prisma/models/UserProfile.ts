@@ -20,8 +20,18 @@ export type UserProfileModel = runtime.Types.Result.DefaultSelection<Prisma.$Use
 
 export type AggregateUserProfile = {
   _count: UserProfileCountAggregateOutputType | null
+  _avg: UserProfileAvgAggregateOutputType | null
+  _sum: UserProfileSumAggregateOutputType | null
   _min: UserProfileMinAggregateOutputType | null
   _max: UserProfileMaxAggregateOutputType | null
+}
+
+export type UserProfileAvgAggregateOutputType = {
+  desiredSalaryRub: number | null
+}
+
+export type UserProfileSumAggregateOutputType = {
+  desiredSalaryRub: number | null
 }
 
 export type UserProfileMinAggregateOutputType = {
@@ -34,6 +44,7 @@ export type UserProfileMinAggregateOutputType = {
   city: string | null
   photoUrl: string | null
   about: string | null
+  desiredSalaryRub: number | null
   relocationReadiness: $Enums.RelocationReadiness | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -49,6 +60,7 @@ export type UserProfileMaxAggregateOutputType = {
   city: string | null
   photoUrl: string | null
   about: string | null
+  desiredSalaryRub: number | null
   relocationReadiness: $Enums.RelocationReadiness | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -64,12 +76,22 @@ export type UserProfileCountAggregateOutputType = {
   city: number
   photoUrl: number
   about: number
+  desiredSalaryRub: number
+  replyTemplates: number
   relocationReadiness: number
   createdAt: number
   updatedAt: number
   _all: number
 }
 
+
+export type UserProfileAvgAggregateInputType = {
+  desiredSalaryRub?: true
+}
+
+export type UserProfileSumAggregateInputType = {
+  desiredSalaryRub?: true
+}
 
 export type UserProfileMinAggregateInputType = {
   userId?: true
@@ -81,6 +103,7 @@ export type UserProfileMinAggregateInputType = {
   city?: true
   photoUrl?: true
   about?: true
+  desiredSalaryRub?: true
   relocationReadiness?: true
   createdAt?: true
   updatedAt?: true
@@ -96,6 +119,7 @@ export type UserProfileMaxAggregateInputType = {
   city?: true
   photoUrl?: true
   about?: true
+  desiredSalaryRub?: true
   relocationReadiness?: true
   createdAt?: true
   updatedAt?: true
@@ -111,6 +135,8 @@ export type UserProfileCountAggregateInputType = {
   city?: true
   photoUrl?: true
   about?: true
+  desiredSalaryRub?: true
+  replyTemplates?: true
   relocationReadiness?: true
   createdAt?: true
   updatedAt?: true
@@ -155,6 +181,18 @@ export type UserProfileAggregateArgs<ExtArgs extends runtime.Types.Extensions.In
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: UserProfileAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: UserProfileSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: UserProfileMinAggregateInputType
@@ -185,6 +223,8 @@ export type UserProfileGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   _count?: UserProfileCountAggregateInputType | true
+  _avg?: UserProfileAvgAggregateInputType
+  _sum?: UserProfileSumAggregateInputType
   _min?: UserProfileMinAggregateInputType
   _max?: UserProfileMaxAggregateInputType
 }
@@ -199,10 +239,14 @@ export type UserProfileGroupByOutputType = {
   city: string | null
   photoUrl: string | null
   about: string | null
+  desiredSalaryRub: number | null
+  replyTemplates: runtime.JsonValue
   relocationReadiness: $Enums.RelocationReadiness | null
   createdAt: Date
   updatedAt: Date
   _count: UserProfileCountAggregateOutputType | null
+  _avg: UserProfileAvgAggregateOutputType | null
+  _sum: UserProfileSumAggregateOutputType | null
   _min: UserProfileMinAggregateOutputType | null
   _max: UserProfileMaxAggregateOutputType | null
 }
@@ -235,6 +279,8 @@ export type UserProfileWhereInput = {
   city?: Prisma.StringNullableFilter<"UserProfile"> | string | null
   photoUrl?: Prisma.StringNullableFilter<"UserProfile"> | string | null
   about?: Prisma.StringNullableFilter<"UserProfile"> | string | null
+  desiredSalaryRub?: Prisma.IntNullableFilter<"UserProfile"> | number | null
+  replyTemplates?: Prisma.JsonFilter<"UserProfile">
   relocationReadiness?: Prisma.EnumRelocationReadinessNullableFilter<"UserProfile"> | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFilter<"UserProfile"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"UserProfile"> | Date | string
@@ -255,6 +301,8 @@ export type UserProfileOrderByWithRelationInput = {
   city?: Prisma.SortOrderInput | Prisma.SortOrder
   photoUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   about?: Prisma.SortOrderInput | Prisma.SortOrder
+  desiredSalaryRub?: Prisma.SortOrderInput | Prisma.SortOrder
+  replyTemplates?: Prisma.SortOrder
   relocationReadiness?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -278,6 +326,8 @@ export type UserProfileWhereUniqueInput = Prisma.AtLeast<{
   city?: Prisma.StringNullableFilter<"UserProfile"> | string | null
   photoUrl?: Prisma.StringNullableFilter<"UserProfile"> | string | null
   about?: Prisma.StringNullableFilter<"UserProfile"> | string | null
+  desiredSalaryRub?: Prisma.IntNullableFilter<"UserProfile"> | number | null
+  replyTemplates?: Prisma.JsonFilter<"UserProfile">
   relocationReadiness?: Prisma.EnumRelocationReadinessNullableFilter<"UserProfile"> | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFilter<"UserProfile"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"UserProfile"> | Date | string
@@ -298,12 +348,16 @@ export type UserProfileOrderByWithAggregationInput = {
   city?: Prisma.SortOrderInput | Prisma.SortOrder
   photoUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   about?: Prisma.SortOrderInput | Prisma.SortOrder
+  desiredSalaryRub?: Prisma.SortOrderInput | Prisma.SortOrder
+  replyTemplates?: Prisma.SortOrder
   relocationReadiness?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.UserProfileCountOrderByAggregateInput
+  _avg?: Prisma.UserProfileAvgOrderByAggregateInput
   _max?: Prisma.UserProfileMaxOrderByAggregateInput
   _min?: Prisma.UserProfileMinOrderByAggregateInput
+  _sum?: Prisma.UserProfileSumOrderByAggregateInput
 }
 
 export type UserProfileScalarWhereWithAggregatesInput = {
@@ -319,6 +373,8 @@ export type UserProfileScalarWhereWithAggregatesInput = {
   city?: Prisma.StringNullableWithAggregatesFilter<"UserProfile"> | string | null
   photoUrl?: Prisma.StringNullableWithAggregatesFilter<"UserProfile"> | string | null
   about?: Prisma.StringNullableWithAggregatesFilter<"UserProfile"> | string | null
+  desiredSalaryRub?: Prisma.IntNullableWithAggregatesFilter<"UserProfile"> | number | null
+  replyTemplates?: Prisma.JsonWithAggregatesFilter<"UserProfile">
   relocationReadiness?: Prisma.EnumRelocationReadinessNullableWithAggregatesFilter<"UserProfile"> | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"UserProfile"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"UserProfile"> | Date | string
@@ -333,6 +389,8 @@ export type UserProfileCreateInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -353,6 +411,8 @@ export type UserProfileUncheckedCreateInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -371,6 +431,8 @@ export type UserProfileUpdateInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -391,6 +453,8 @@ export type UserProfileUncheckedUpdateInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -410,6 +474,8 @@ export type UserProfileCreateManyInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -424,6 +490,8 @@ export type UserProfileUpdateManyMutationInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -439,6 +507,8 @@ export type UserProfileUncheckedUpdateManyInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -459,9 +529,15 @@ export type UserProfileCountOrderByAggregateInput = {
   city?: Prisma.SortOrder
   photoUrl?: Prisma.SortOrder
   about?: Prisma.SortOrder
+  desiredSalaryRub?: Prisma.SortOrder
+  replyTemplates?: Prisma.SortOrder
   relocationReadiness?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type UserProfileAvgOrderByAggregateInput = {
+  desiredSalaryRub?: Prisma.SortOrder
 }
 
 export type UserProfileMaxOrderByAggregateInput = {
@@ -474,6 +550,7 @@ export type UserProfileMaxOrderByAggregateInput = {
   city?: Prisma.SortOrder
   photoUrl?: Prisma.SortOrder
   about?: Prisma.SortOrder
+  desiredSalaryRub?: Prisma.SortOrder
   relocationReadiness?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -489,9 +566,14 @@ export type UserProfileMinOrderByAggregateInput = {
   city?: Prisma.SortOrder
   photoUrl?: Prisma.SortOrder
   about?: Prisma.SortOrder
+  desiredSalaryRub?: Prisma.SortOrder
   relocationReadiness?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type UserProfileSumOrderByAggregateInput = {
+  desiredSalaryRub?: Prisma.SortOrder
 }
 
 export type UserProfileScalarRelationFilter = {
@@ -604,6 +686,8 @@ export type UserProfileCreateWithoutUserInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -622,6 +706,8 @@ export type UserProfileUncheckedCreateWithoutUserInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -656,6 +742,8 @@ export type UserProfileUpdateWithoutUserInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -674,6 +762,8 @@ export type UserProfileUncheckedUpdateWithoutUserInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -692,6 +782,8 @@ export type UserProfileCreateWithoutLanguagesInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -711,6 +803,8 @@ export type UserProfileUncheckedCreateWithoutLanguagesInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -744,6 +838,8 @@ export type UserProfileUpdateWithoutLanguagesInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -763,6 +859,8 @@ export type UserProfileUncheckedUpdateWithoutLanguagesInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -780,6 +878,8 @@ export type UserProfileCreateWithoutCitizenshipsInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -799,6 +899,8 @@ export type UserProfileUncheckedCreateWithoutCitizenshipsInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -832,6 +934,8 @@ export type UserProfileUpdateWithoutCitizenshipsInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -851,6 +955,8 @@ export type UserProfileUncheckedUpdateWithoutCitizenshipsInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -868,6 +974,8 @@ export type UserProfileCreateWithoutEducationsInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -887,6 +995,8 @@ export type UserProfileUncheckedCreateWithoutEducationsInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -920,6 +1030,8 @@ export type UserProfileUpdateWithoutEducationsInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -939,6 +1051,8 @@ export type UserProfileUncheckedUpdateWithoutEducationsInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -956,6 +1070,8 @@ export type UserProfileCreateWithoutExperiencesInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -975,6 +1091,8 @@ export type UserProfileUncheckedCreateWithoutExperiencesInput = {
   city?: string | null
   photoUrl?: string | null
   about?: string | null
+  desiredSalaryRub?: number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: $Enums.RelocationReadiness | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1008,6 +1126,8 @@ export type UserProfileUpdateWithoutExperiencesInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1027,6 +1147,8 @@ export type UserProfileUncheckedUpdateWithoutExperiencesInput = {
   city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   about?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  desiredSalaryRub?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  replyTemplates?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   relocationReadiness?: Prisma.NullableEnumRelocationReadinessFieldUpdateOperationsInput | $Enums.RelocationReadiness | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1103,6 +1225,8 @@ export type UserProfileSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   city?: boolean
   photoUrl?: boolean
   about?: boolean
+  desiredSalaryRub?: boolean
+  replyTemplates?: boolean
   relocationReadiness?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1124,6 +1248,8 @@ export type UserProfileSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   city?: boolean
   photoUrl?: boolean
   about?: boolean
+  desiredSalaryRub?: boolean
+  replyTemplates?: boolean
   relocationReadiness?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1140,6 +1266,8 @@ export type UserProfileSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   city?: boolean
   photoUrl?: boolean
   about?: boolean
+  desiredSalaryRub?: boolean
+  replyTemplates?: boolean
   relocationReadiness?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1156,12 +1284,14 @@ export type UserProfileSelectScalar = {
   city?: boolean
   photoUrl?: boolean
   about?: boolean
+  desiredSalaryRub?: boolean
+  replyTemplates?: boolean
   relocationReadiness?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type UserProfileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "firstName" | "lastName" | "middleName" | "birthDate" | "gender" | "city" | "photoUrl" | "about" | "relocationReadiness" | "createdAt" | "updatedAt", ExtArgs["result"]["userProfile"]>
+export type UserProfileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "firstName" | "lastName" | "middleName" | "birthDate" | "gender" | "city" | "photoUrl" | "about" | "desiredSalaryRub" | "replyTemplates" | "relocationReadiness" | "createdAt" | "updatedAt", ExtArgs["result"]["userProfile"]>
 export type UserProfileInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   languages?: boolean | Prisma.UserProfile$languagesArgs<ExtArgs>
@@ -1196,6 +1326,8 @@ export type $UserProfilePayload<ExtArgs extends runtime.Types.Extensions.Interna
     city: string | null
     photoUrl: string | null
     about: string | null
+    desiredSalaryRub: number | null
+    replyTemplates: runtime.JsonValue
     relocationReadiness: $Enums.RelocationReadiness | null
     createdAt: Date
     updatedAt: Date
@@ -1636,6 +1768,8 @@ export interface UserProfileFieldRefs {
   readonly city: Prisma.FieldRef<"UserProfile", 'String'>
   readonly photoUrl: Prisma.FieldRef<"UserProfile", 'String'>
   readonly about: Prisma.FieldRef<"UserProfile", 'String'>
+  readonly desiredSalaryRub: Prisma.FieldRef<"UserProfile", 'Int'>
+  readonly replyTemplates: Prisma.FieldRef<"UserProfile", 'Json'>
   readonly relocationReadiness: Prisma.FieldRef<"UserProfile", 'RelocationReadiness'>
   readonly createdAt: Prisma.FieldRef<"UserProfile", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"UserProfile", 'DateTime'>

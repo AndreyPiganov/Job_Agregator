@@ -53,6 +53,7 @@ func (s *Server) ListVacancies(ctx context.Context, request *vacancyv1.ListVacan
 		PageInfo: &vacancyv1.PageInfo{
 			Page:         int32(result.Page),
 			ItemsPerPage: int32(result.ItemsPerPage),
+			Total:        &result.Total,
 		},
 	}, nil
 }

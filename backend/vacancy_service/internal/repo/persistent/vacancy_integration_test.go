@@ -80,11 +80,26 @@ INSERT INTO "Vacancy" (title, description, "companyId", salary, link, city) VALU
 	}
 	minimum := 150.0
 	for _, test := range []struct{ currency, title string }{{"RUB", "RUB"}, {"USD", "USD"}, {"", "Legacy"}} {
-		rows, err := r.List(ctx, repo.ListCriteria{MinSalary: &minimum, Currency: test.currency, Sort: entity.VacancySortSalaryDesc, Limit: 10})
+		rows, _, err := r.List(ctx, repo.ListCriteria{MinSalary: &minimum, Currency: test.currency, Sort: entity.VacancySortSalaryDesc, Limit: 10})
 		if err != nil || len(rows) != 1 || rows[0].Title != test.title {
 			t.Fatalf("currency %s: %+v, %v", test.currency, rows, err)
 		}
 	}
+	inputs[0].Link = "https://spb.hh.ru/vacancy/123"
+	inputs[0].Description = "Удалённая работа, опыт от 1 до 3 лет, полная занятость"
+	if _, err := r.Upsert(ctx, inputs[0]); err != nil {
+		t.Fatal(err)
+	}
+	criteria := repo.ListCriteria{CatalogFilters: entity.CatalogFilters{Source: "hh", WorkFormat: "remote", Experience: "1_3", Employment: "full", WithSalary: true}, Limit: 1}
+	selected, n, err := r.List(ctx, criteria)
+	if err != nil || len(selected) != 1 || n != 1 {
+		t.Fatalf("filtered: %+v, %d %v", selected, n, err)
+	}
+	criteria.Exclude = "test, УДАЛЁННАЯ"
+	if _, n, err := r.List(ctx, criteria); err != nil || n != 0 {
+		t.Fatalf("excluded: %d %v", n, err)
+	}
+	inputs[0].Link = "https://example.com/rub"
 	// Re-import removes a formerly known salary without creating a duplicate.
 	inputs[0].SalaryFrom, inputs[0].SalaryTo, inputs[0].Currency, inputs[0].SalaryGross = nil, nil, nil, nil
 	updated, err := r.Upsert(ctx, inputs[0])
@@ -94,8 +109,15 @@ INSERT INTO "Vacancy" (title, description, "companyId", salary, link, city) VALU
 	if updated.ID != created[0].ID || updated.SalaryFrom != nil || updated.Currency != nil {
 		t.Fatalf("upsert failed: %+v", updated)
 	}
-	all, err := r.List(ctx, repo.ListCriteria{Limit: 10})
-	if err != nil || len(all) != 4 {
+	for _, offset := range []int{1, 4, 5, 6} {
+		page, n, err := r.List(ctx, repo.ListCriteria{Offset: offset, Limit: 2})
+		want := max(0, min(2, 5-offset))
+		if err != nil || n != 5 || len(page) != want {
+			t.Fatalf("offset %d: rows=%d, total=%d, err=%v", offset, len(page), n, err)
+		}
+	}
+	all, total, err := r.List(ctx, repo.ListCriteria{Limit: 10})
+	if err != nil || len(all) != 5 || total != 5 {
 		t.Fatalf("unexpected total %d, %v", len(all), err)
 	}
 }

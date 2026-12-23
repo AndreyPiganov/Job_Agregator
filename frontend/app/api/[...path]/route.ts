@@ -67,6 +67,7 @@ function target(path: string, method: string) {
   if (path === 'vacancies/parse' && method === 'POST') return path;
   if (/^vacancies\/parse\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(path) && method === 'GET') return path;
   if (path === 'session/me' && method === 'GET') return 'auth/me';
+  if (path === 'profile' && ['GET', 'PUT'].includes(method)) return 'users/me/profile';
   if (path === 'applications' && method === 'GET') return 'users/me/applications';
   if (path === 'applications/telegram/login' && method === 'POST') return 'users/me/' + path;
   if (path === 'resumes' && ['GET', 'POST'].includes(method)) return 'users/me/resumes';
@@ -161,7 +162,15 @@ async function listCatalog(input: URLSearchParams) {
     return json({ message: 'Проверь поисковый запрос и номер страницы' }, 400);
   }
 
-  const params = new URLSearchParams({ page: String(page), items_per_page: '24', sort: 'date_desc' });
+  const size = input.get('items_per_page') || '24';
+  const exclude = input.get('exclude')?.trim() ?? '';
+  if (!['12', '24', '48'].includes(size) || exclude.length > 200) return json({ message: 'Проверь параметры поиска.' }, 400);
+  const params = new URLSearchParams({ page: String(page), items_per_page: size, sort: 'date_desc' });
+  if (exclude) params.set('exclude', exclude);
+  for (const key of ['source', 'work_format', 'experience', 'employment', 'with_salary']) {
+    const value = input.get(key);
+    if (value) params.set(key, value);
+  }
   const sort = input.get('sort') || 'date_desc';
   const period = input.get('period');
   const city = input.get('city')?.trim();

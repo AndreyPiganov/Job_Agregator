@@ -3,6 +3,7 @@
 import { CompanyMark, Tags } from './spectrum';
 import { useEffect, useState } from 'react';
 import { Icon } from './visuals';
+import { Pagination } from './pagination';
 import { api } from './api';
 
 export type CatalogVacancy = {
@@ -20,7 +21,7 @@ export type CatalogVacancy = {
 
 type CatalogPage = {
   vacancies: CatalogVacancy[];
-  page_info: { page: number; items_per_page: number };
+  page_info: { page: number; items_per_page: number; total?: number };
 };
 
 const sourceNames: Record<string, string> = { 'hh.ru': 'HeadHunter', 'geekjob.ru': 'GeekJob', 'career.habr.com': 'Хабр Карьера', 't.me': 'Telegram' };
@@ -62,7 +63,13 @@ function salaryLabel(row: CatalogVacancy) {
   return amount && [amount, row.currency === 'RUB' ? '₽' : row.currency].filter(Boolean).join(' ');
 }
 
-const defaults = { q: '', city: '', min_salary: '', max_salary: '', period: '', currency: 'RUB', sort: 'date_desc', scope: '' };
+const options = {
+  source: { '': 'Все площадки', hh: 'HeadHunter', habr: 'Хабр Карьера', geekjob: 'GeekJob' },
+  work_format: { '': 'Любой', remote: 'Удалённо', office: 'В офисе', hybrid: 'Гибрид' },
+  experience: { '': 'Любой', none: 'Нет опыта', '1_3': '1–3 года', '3_6': '3–6 лет', '6_plus': 'От 6 лет' },
+  employment: { '': 'Любая', full: 'Полная', part: 'Частичная', project: 'Проект', intern: 'Стажировка' },
+};
+const defaults = { items_per_page: '24', source: '', work_format: '', employment: '', experience: '', exclude: '', with_salary: '', q: '', city: '', min_salary: '', max_salary: '', period: '', currency: 'RUB', sort: 'date_desc', scope: '' };
 const periods = { '': 'Всё время', day: 'За сутки', '3_days': 'За 3 дня', week: 'За неделю' };
 
 // Show only technologies explicitly mentioned in the listing.
@@ -90,9 +97,17 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
     setError('');
     const { scope, page, ...values } = filter;
     const params = new URLSearchParams({ ...values, page: String(page) });
-    if (scope) params.set('search_field', scope);
+    if (scope) for (const field of scope.split(',')) params.append('search_field', field);
+    for (const [key, value] of Object.entries(values)) if (!value) params.delete(key);
     void api<CatalogPage>('vacancies?' + params)
-      .then((data) => { if (active) setResult(data); })
+      .then((data) => {
+        if (!active) return;
+        if (page > 1 && !data.vacancies.length) {
+          const last = Math.ceil((data.page_info?.total ?? 0) / Number(values.items_per_page));
+          setFilter(current => ({ ...current, page: Math.max(1, Math.min(page - 1, last)) }));
+        }
+        else setResult(data);
+      })
       .catch((failure: Error) => { if (active) setError(failure.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -100,10 +115,24 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
 
   const saved = new Set(savedLinks.map((link) => hhId(originalUrl(link))));
   const rows = result?.vacancies ?? [];
-  const filtered = filter.q || filter.city || filter.min_salary || filter.max_salary || filter.period || filter.sort.startsWith('salary');
+  const total = result?.page_info?.total;
+  const pages = Math.min(10000, total === undefined
+    ? page + Number(rows.length === result?.page_info?.items_per_page)
+    : Math.ceil(total / Number(filter.items_per_page)));
+  const activeFilters = (Object.keys(defaults) as (keyof typeof defaults)[]).filter(key =>
+    !['currency', 'items_per_page', 'scope', 'sort'].includes(key) && filter[key] !== defaults[key]);
+  const filtered = activeFilters.length > 0 || filter.sort.startsWith('salary');
+  function label(key: keyof typeof defaults) {
+    if (key in options) return (options[key as keyof typeof options] as Record<string, string>)[filter[key]];
+    if (key === 'period') return periods[filter.period as keyof typeof periods];
+    if (key === 'min_salary' || key === 'max_salary') return (key === 'min_salary' ? 'от ' : 'до ') + filter[key] + ' ' + filter.currency;
+    if (key === 'with_salary') return 'С зарплатой';
+    if (key === 'exclude') return 'Без слов «' + filter[key] + '»';
+    return filter[key];
+  }
   function reset() { setDraft(defaults); setFilter({ ...defaults, page: 1 }); }
-  function move(delta: number) {
-    setFilter({ ...filter, page: page + delta });
+  function move(page: number) {
+    setFilter({ ...filter, page });
     window.scrollTo(0, 0);
   }
   return <section aria-label="Общая лента">
@@ -111,6 +140,7 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
       event.preventDefault();
       setFilter({ ...draft, page: 1 });
       setExpanded(false);
+      window.scrollTo(0, 0);
     }}>
       <div className="catalog-search">
         <div className="searchbox"><Icon name="vacancies" size={21}/><input aria-label="Поиск вакансий" type="search" value={draft.q}
@@ -120,10 +150,17 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
       </div>
       <aside className="card filters stack" data-open={expanded}>
         <div className="actions spread"><h2><Icon name="filters"/>Фильтры</h2><button className="plain" type="button" onClick={reset}>Сбросить</button></div>
+        <fieldset className="facet">
+          <legend>Площадка</legend>
+          <div className="facet-options">{Object.entries(options.source).map(([value,name]) =>
+            <button type="button" className="secondary" key={value} aria-pressed={draft.source === value}
+              onClick={() => setDraft({ ...draft, source:value })}>{value ? name : 'Все'}</button>)}</div>
+        </fieldset>
         <label>Где искать<select value={draft.scope} onChange={(e) => setDraft({ ...draft, scope:e.target.value })}>
-          <option value="">В названии и компании</option><option value="title">В названии</option>
+          <option value="">В названии и компании</option><option value="title,company_name,description">Везде</option><option value="title">В названии</option>
           <option value="company_name">В компании</option><option value="description">В описании</option></select></label>
-        <label>Город<input value={draft.city} maxLength={120} placeholder="Все города" onChange={(e) => setDraft({ ...draft, city:e.target.value })}/></label>
+        <label>Исключить слова<input value={draft.exclude} maxLength={200} placeholder="Через запятую" onChange={e => setDraft({ ...draft, exclude:e.target.value })}/></label>
+        <label>Города<input value={draft.city} maxLength={200} placeholder="Москва, Казань" onChange={(e) => setDraft({ ...draft, city:e.target.value })}/></label>
         <div><div className="actions spread"><strong>Зарплата</strong>
           <select className="compact" aria-label="Валюта" value={draft.currency} onChange={(e) => setDraft({ ...draft, currency:e.target.value })}>
             {['RUB','USD','EUR','KZT','BYN'].map((c) => <option key={c}>{c}</option>)}</select></div>
@@ -131,6 +168,15 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
             <input key={name} type="number" min={0} max={999999999} aria-label={i ? 'Зарплата до' : 'Зарплата от'} placeholder={i ? 'До' : 'От'}
               value={draft[name]} onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}/>)}</div>
         </div>
+        <label className="checkbox salary-toggle"><input type="checkbox" checked={!!draft.with_salary}
+          onChange={e => setDraft({ ...draft, with_salary:e.target.checked ? 'true' : '' })}/>Только с зарплатой</label>
+        {(['work_format', 'experience', 'employment'] as const).map((key,i) => <fieldset className="facet" key={key}>
+          <legend>{['Формат работы', 'Опыт работы', 'Занятость'][i]}</legend>
+          <div className="facet-options">{Object.entries(options[key]).map(([value,name]) =>
+            <button type="button" className="secondary" key={value} aria-pressed={draft[key] === value}
+              onClick={() => setDraft({ ...draft, [key]:value })}>{name}</button>)}</div>
+        </fieldset>)}
+        <small>Формат, опыт и занятость определяем по тексту вакансии.</small>
         <div><strong>Дата публикации</strong><div className="periods">{Object.entries(periods).map(([v,label]) =>
           <button key={v} type="button" aria-pressed={draft.period === v} onClick={() => setDraft({ ...draft, period:v })}>{label}</button>)}</div></div>
         <button className="secondary">Применить фильтры</button>
@@ -139,7 +185,13 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
     <div className="feed">
       {tabs}
       <div className="actions spread">
-        <span className="list-meta">{page > 1 ? 'Страница ' + page : 'Вакансии из каталога'}</span>
+        <strong aria-live="polite">{loading ? 'Поиск…' : error || total === undefined ? 'Вакансии' : 'Найдено · ' + total.toLocaleString('ru-RU')}</strong>
+        <div className="actions">
+        <select className="compact" aria-label="Вакансий на странице" value={filter.items_per_page} onChange={event => {
+          const size = event.target.value;
+          setDraft({ ...draft, items_per_page: size });
+          setFilter({ ...filter, items_per_page:size, page:1 });
+        }}>{[12,24,48].map(n => <option key={n} value={n}>По {n}</option>)}</select>
         <select className="compact" aria-label="Сортировка" value={filter.sort} onChange={(event) => {
           const sort = event.target.value;
           setDraft({ ...draft, sort });
@@ -148,7 +200,14 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
           <option value="date_desc">Сначала новые</option><option value="date_asc">Сначала старые</option>
           <option value="salary_desc">Сначала выше · {draft.currency}</option><option value="salary_asc">Сначала ниже · {draft.currency}</option>
         </select>
+        </div>
       </div>
+      {activeFilters.length > 0 && <div className="active-search actions">
+        {activeFilters.map(key => <button key={key} type="button" className="secondary" onClick={() => {
+          setDraft({ ...draft, [key]: defaults[key] });
+          setFilter({ ...filter, [key]: defaults[key], page:1 });
+        }}>{label(key)} <Icon name="close" size={14}/></button>)}
+      </div>}
       {loading ? <p role="status" className="empty">Загружаем вакансии…</p> : error ? <p className="notice" role="alert">{error}</p>
         : !rows.length ? <div className="zero card"><span className="tile"><Icon name="vacancies" size={26}/></span>
           <h2>{page > 1 ? 'Дальше вакансий нет' : filtered ? 'Ничего не найдено' : 'В каталоге пока нет вакансий'}</h2>
@@ -184,13 +243,7 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
               </div>
             </article>;
           })}
-      {(page > 1 || (!error && rows.length === result?.page_info?.items_per_page)) &&
-        <div className="actions spread" aria-label="Страницы ленты">
-          <button className="secondary" disabled={loading || page === 1} onClick={() => move(-1)}>Назад</button>
-          <span>{page}</span>
-          <button className="secondary" disabled={loading || Boolean(error) || page === 10000 || rows.length !== result?.page_info?.items_per_page}
-            onClick={() => move(1)}>Дальше</button>
-        </div>}
+      {!error && <Pagination label="Страницы ленты" page={page} pages={pages} move={move} disabled={loading}/>}
     </div>
   </section>;
 }

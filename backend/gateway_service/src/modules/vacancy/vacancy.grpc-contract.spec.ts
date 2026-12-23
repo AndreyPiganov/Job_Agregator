@@ -46,6 +46,12 @@ describe('Vacancy gRPC runtime contract', () => {
       min_salary: 100000,
       max_salary: 300000,
       currency: 'RUB',
+      work_format: 'remote',
+      source: 'hh',
+      exclude: 'стажёр',
+      experience: '1_3',
+      employment: 'full',
+      with_salary: true,
     };
 
     const decoded = method.requestDeserialize(method.requestSerialize(request));

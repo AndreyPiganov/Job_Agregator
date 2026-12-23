@@ -113,6 +113,7 @@ message ApplicationConnectionStatus {
   bool hh_connected = 1;
   bool telegram_connected = 2;
   bool live_enabled = 3;
+  optional bool ai_available = 8;
   repeated string hh_resume_ids = 4;
   bool telegram_oidc_available = 5;
   bool telegram_bot_available = 6;

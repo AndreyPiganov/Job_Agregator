@@ -3,6 +3,7 @@
 import { Tags } from './spectrum';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { experienceSummary, importedHistory, localHistory, skillNames, splitResume, tenure, type History, type ResumePayload, structuredHistory, monthCountLabel } from './experience';
+import { PersonalData } from './personal-data';
 import { Icon } from './visuals';
 import { api, SessionExpired } from './api';
 import { ResumeEditor, SkillTags } from './resume-editor';
@@ -210,6 +211,7 @@ export function ResumesPanel({ workspace, busy, act, updateWorkspace }: Props) {
         <button type="button" disabled={busy} onClick={() => open({ mode:'new' })}><Icon name="plus" size={17}/>Создать резюме</button>
       </div>
     </header>
+    <PersonalData ai={Boolean(workspace.connections.ai_available)}/>
     <section className="resume-list" aria-label="Мои резюме">
       <div className="actions spread">
         <h2>Мои резюме {resumes && <small>{resumes.length}</small>}</h2>

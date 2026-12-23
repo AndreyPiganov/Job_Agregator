@@ -73,8 +73,14 @@ export function AccountSettings({ workspace, busy, act, reload, updateWorkspace,
       <ExportApplications workspace={workspace} />
     </section>
     <section className="card editor stack">
-      <h2>Аккаунт Job Aggregator</h2>
+      <div className="actions spread"><h2>Аккаунт Job Aggregator</h2>
+        <span className="pill">{workspace.connections.ai_available ? 'ИИ подключён' : 'Без ИИ'}</span>
+      </div>
       <p>Вход по почте или телефону и паролю.</p>
+      <div className="actions spread">
+        <a href="#resumes">Личные данные и контакты</a>
+        <span className="list-meta">{workspace.connections.telegram_connected ? 'Telegram привязан' : 'Telegram не привязан'}</span>
+      </div>
       <div className="actions">
         <button type="button" className="secondary" disabled={busy} onClick={copyId}>Скопировать ID аккаунта</button>
         <button type="button" className="plain" disabled={busy} onClick={logout}>Выйти из аккаунта</button>

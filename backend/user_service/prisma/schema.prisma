@@ -113,6 +113,8 @@ model UserProfile {
   city                String?              @db.VarChar(120)
   photoUrl            String?              @map("photo_url") @db.VarChar(2048)
   about               String?              @db.Text
+  desiredSalaryRub    Int?                 @map("desired_salary_rub")
+  replyTemplates      Json                 @default("[]") @map("reply_templates")
   relocationReadiness RelocationReadiness? @map("relocation_readiness")
   createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)

@@ -11,6 +11,7 @@ import {
   IsString,
   IsUrl,
   Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -72,6 +73,36 @@ export class UserContactDto implements UserContactInput {
   @Matches(/^(?:[A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])$/)
   @MaxLength(39)
   github_username?: string;
+}
+
+export class ReplyTemplateDto {
+  @ApiProperty({ maxLength: 100 })
+  @IsString()
+  @Matches(/S/)
+  @MaxLength(100)
+  title!: string;
+
+  @ApiProperty({ maxLength: 3000 })
+  @IsString()
+  @Matches(/S/)
+  @MaxLength(3000)
+  text!: string;
+}
+
+export class JobPreferencesDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 999999999 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(999999999)
+  desired_salary_rub?: number;
+
+  @ApiProperty({ type: [ReplyTemplateDto], maxItems: 20 })
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ReplyTemplateDto)
+  replies!: ReplyTemplateDto[];
 }
 
 export class UpsertProfileDto implements Omit<UpsertUserProfileRequest, 'user_id'> {
@@ -149,6 +180,12 @@ export class UpsertProfileDto implements Omit<UpsertUserProfileRequest, 'user_id
   @ValidateNested()
   @Type(() => UserContactDto)
   contacts?: UserContactDto;
+
+  @ApiPropertyOptional({ type: JobPreferencesDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => JobPreferencesDto)
+  job_preferences?: JobPreferencesDto;
 }
 
 export class EducationDto implements EducationInput {

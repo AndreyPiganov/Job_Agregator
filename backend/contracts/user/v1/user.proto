@@ -128,6 +128,17 @@ message UpsertUserProfileRequest {
     }
   }];
   optional UserContactInput contacts = 13;
+  optional JobPreferences job_preferences = 14;
+}
+
+message JobPreferences {
+  optional int32 desired_salary_rub = 1 [(buf.validate.field).int32 = {gte: 1 lte: 999999999}];
+  repeated ReplyTemplate replies = 2 [(buf.validate.field).repeated.max_items = 20];
+}
+
+message ReplyTemplate {
+  string title = 1 [(buf.validate.field).string = {min_len: 1 max_len: 100 pattern: ".*\\S.*"}];
+  string text = 2 [(buf.validate.field).string = {min_len: 1 max_len: 3000 pattern: ".*\\S.*"}];
 }
 
 message UserContactInput {
@@ -180,6 +191,7 @@ message UserProfile {
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp updated_at = 16;
   optional UserContact contacts = 17;
+  optional JobPreferences job_preferences = 18;
 }
 
 message UserContact {

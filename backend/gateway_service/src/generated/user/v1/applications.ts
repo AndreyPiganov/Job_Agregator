@@ -91,6 +91,7 @@ export interface ApplicationConnectionStatus {
   hh_connected: boolean;
   telegram_connected: boolean;
   live_enabled: boolean;
+  ai_available?: boolean | undefined;
   hh_resume_ids: string[];
   telegram_oidc_available: boolean;
   telegram_bot_available: boolean;

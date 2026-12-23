@@ -51,6 +51,7 @@ export type Workspace = {
     telegram_oidc_available?: boolean;
     telegram_bot_available?: boolean;
     live_enabled: boolean;
+    ai_available?: boolean;
     hh_resume_ids: string[];
     habr_connected: boolean;
   };

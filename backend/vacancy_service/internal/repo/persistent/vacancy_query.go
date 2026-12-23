@@ -8,7 +8,69 @@ import (
 	"vacancy_service/internal/repo"
 )
 
-const vacancyListQueryPrefix = `
+var sourcePatterns = map[string]string{
+	"hh":      "^https?://([a-z0-9-]+[.])*hh[.]ru/",
+	"habr":    "^https?://career[.]habr[.]com/",
+	"geekjob": "^https?://(www[.])?geekjob[.]ru/",
+}
+
+var workPatterns = map[string]string{
+	"remote": "удал[её]н|дистанционн|remote|из дома",
+	"office": "в офисе|из офиса|офисный формат|на месте работодателя|on[- ]?site",
+	"hybrid": "гибрид|hybrid",
+}
+
+var experiencePatterns = map[string]string{
+	"none":   "без опыта|опыт (работы )?не требуется|стаж[её]р|no experience",
+	"1_3":    "(от )?1 *(до|[-–—]) *3 *(год|лет)|от 1 года|от 2 лет",
+	"3_6":    "(от )?3 *(до|[-–—]) *6 *лет|от [345] лет",
+	"6_plus": "(более|от|свыше) [6-9] лет|6[+] лет",
+}
+
+var employmentPatterns = map[string]string{
+	"full":    "полная занятость|(^|[^[:alpha:]])полный (рабочий )?день|full[- ]?time",
+	"part":    "частичн(ая|ую) занятость|неполный (рабочий )?день|подработк|part[- ]?time",
+	"project": "проектн(ая|ую) (работ|занятость)|разовое задание|freelance",
+	"intern":  "стажировк|стаж[её]р|internship",
+}
+
+const vacancyFilterSQL = `
+FROM "Vacancy" vacancy
+JOIN "Company" company ON company.id = vacancy."companyId"
+WHERE (NOT $1::boolean OR COALESCE(vacancy.salary_to, vacancy.salary) >= $2::double precision
+       OR (vacancy.salary_to IS NULL AND vacancy.salary IS NULL AND vacancy.salary_from IS NOT NULL))
+  AND (NOT $3::boolean OR COALESCE(vacancy.salary_from, vacancy.salary) <= $4::double precision
+       OR (vacancy.salary_from IS NULL AND vacancy.salary IS NULL AND vacancy.salary_to IS NOT NULL))
+  AND (NOT $5::boolean OR lower(vacancy.city) = ANY($6::text[]))
+  AND (
+      $7::text = ''
+      OR ($8::boolean AND vacancy.title ILIKE '%' || $7 || '%')
+      OR ($9::boolean AND vacancy.description ILIKE '%' || $7 || '%')
+      OR ($10::boolean AND company.name ILIKE '%' || $7 || '%')
+  )
+  AND (NOT $11::boolean OR vacancy."createdAt" >= $12::timestamp)
+  AND ($13::text = '' OR vacancy.salary_currency = $13)
+  AND (NOT $14::boolean OR vacancy.salary_currency IS NOT DISTINCT FROM NULLIF($13::text, ''))
+  AND (NOT $15::boolean OR COALESCE(vacancy.salary, vacancy.salary_from, vacancy.salary_to) IS NOT NULL)
+  AND ($16::text = '' OR vacancy.link ~* $16)
+  AND ($17::text = '' OR vacancy.title || ' ' || vacancy.description ~* $17)
+  AND ($18::text = '' OR vacancy.title || ' ' || vacancy.description ~* $18)
+  AND ($19::text = '' OR vacancy.title || ' ' || vacancy.description ~* $19)
+  AND NOT EXISTS (
+      SELECT 1 FROM unnest($20::text[]) AS omitted(term)
+      WHERE strpos(lower(vacancy.title || ' ' || company.name || ' ' || vacancy.description), term) > 0
+  )
+`
+
+// Paginate narrow rows so the window count does not materialize full descriptions.
+func vacancyPageSQL(order string) string {
+	return `
+WITH matches AS (
+    SELECT vacancy.id, count(*) OVER () AS total
+    ` + vacancyFilterSQL + `
+    ORDER BY ` + order + `
+    LIMIT $21 OFFSET $22
+)
 SELECT
     vacancy.id,
     vacancy.title,
@@ -24,24 +86,13 @@ SELECT
     vacancy."createdAt",
     vacancy."updatedAt",
     company.id,
-    company.name
-FROM "Vacancy" vacancy
+    company.name,
+    matches.total
+FROM matches
+JOIN "Vacancy" vacancy ON vacancy.id = matches.id
 JOIN "Company" company ON company.id = vacancy."companyId"
-WHERE (NOT $1::boolean OR COALESCE(vacancy.salary_to, vacancy.salary) >= $2::double precision
-       OR (vacancy.salary_to IS NULL AND vacancy.salary IS NULL AND vacancy.salary_from IS NOT NULL))
-  AND (NOT $3::boolean OR COALESCE(vacancy.salary_from, vacancy.salary) <= $4::double precision
-       OR (vacancy.salary_from IS NULL AND vacancy.salary IS NULL AND vacancy.salary_to IS NOT NULL))
-  AND (NOT $5::boolean OR lower(vacancy.city) = ANY($6::text[]))
-  AND (
-      $7::text = ''
-      OR ($8::boolean AND vacancy.title ILIKE '%' || $7 || '%')
-      OR ($9::boolean AND vacancy.description ILIKE '%' || $7 || '%')
-      OR ($10::boolean AND company.name ILIKE '%' || $7 || '%')
-  )
-  AND (NOT $11::boolean OR vacancy."createdAt" >= $12::timestamp)
-  AND ($15::text = '' OR vacancy.salary_currency = $15)
-  AND (NOT $16::boolean OR vacancy.salary_currency IS NOT DISTINCT FROM NULLIF($15::text, ''))
-ORDER BY `
+ORDER BY ` + order
+}
 
 type vacancyFilterQueryParams struct {
 	hasMinSalary        bool
@@ -58,8 +109,13 @@ type vacancyFilterQueryParams struct {
 
 func buildVacancyListQuery(criteria repo.ListCriteria) (string, []any) {
 	params := newVacancyFilterQueryParams(criteria)
-	query := vacancyListQueryPrefix + vacancyOrderBy(criteria.Sort) + `
-LIMIT $13 OFFSET $14`
+	query := vacancyPageSQL(vacancyOrderBy(criteria.Sort))
+	var omitted []string
+	for _, term := range strings.Split(criteria.Exclude, ",") {
+		if term = strings.TrimSpace(term); term != "" {
+			omitted = append(omitted, strings.ToLower(term))
+		}
+	}
 	args := []any{
 		params.hasMinSalary,
 		params.minSalary,
@@ -73,10 +129,16 @@ LIMIT $13 OFFSET $14`
 		params.searchByCompanyName,
 		params.hasCreatedAfter,
 		params.createdAfter,
-		criteria.Limit,
-		criteria.Offset,
 		criteria.Currency,
 		params.hasMinSalary || params.hasMaxSalary || criteria.Sort == entity.VacancySortSalaryAsc || criteria.Sort == entity.VacancySortSalaryDesc,
+		criteria.WithSalary,
+		sourcePatterns[criteria.Source],
+		workPatterns[criteria.WorkFormat],
+		experiencePatterns[criteria.Experience],
+		employmentPatterns[criteria.Employment],
+		omitted,
+		criteria.Limit,
+		criteria.Offset,
 	}
 	return query, args
 }

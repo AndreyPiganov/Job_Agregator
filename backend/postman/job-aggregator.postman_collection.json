@@ -188,7 +188,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"first_name\": \"Иван\",\n  \"last_name\": \"Петров\",\n  \"middle_name\": \"Сергеевич\",\n  \"birth_date\": \"1995-05-20\",\n  \"gender\": 1,\n  \"city\": \"Москва\",\n  \"about\": \"Профиль для проверки API\",\n  \"relocation_readiness\": 2,\n  \"languages\": [{ \"code\": \"ru\", \"proficiency\": 6 }],\n  \"citizenship_codes\": [\"RU\"],\n  \"contacts\": {\n    \"email\": \"{{email}}\",\n    \"telegram_username\": \"postman_user\",\n    \"github_username\": \"postman-user\"\n  }\n}",
+              "raw": "{\n  \"first_name\": \"Иван\",\n  \"last_name\": \"Петров\",\n  \"middle_name\": \"Сергеевич\",\n  \"birth_date\": \"1995-05-20\",\n  \"gender\": 1,\n  \"city\": \"Москва\",\n  \"about\": \"Профиль для проверки API\",\n  \"relocation_readiness\": 2,\n  \"languages\": [\n    {\n      \"code\": \"ru\",\n      \"proficiency\": 6\n    }\n  ],\n  \"citizenship_codes\": [\n    \"RU\"\n  ],\n  \"contacts\": {\n    \"email\": \"{{email}}\",\n    \"telegram_username\": \"postman_user\",\n    \"github_username\": \"postman-user\"\n  },\n  \"job_preferences\": {\n    \"desired_salary_rub\": 150000,\n    \"replies\": [\n      {\n        \"title\": \"Знакомство\",\n        \"text\": \"Здравствуйте! Меня зовут {имя}.\"\n      }\n    ]\n  }\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": "{{base_url}}/api/v1/users/me/profile"
@@ -348,7 +348,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base_url}}/api/v1/vacancies/filter?q=Backend&search_field=title&city=Moscow&currency=RUB&min_salary=100000&sort=salary_desc&period=week&page=1&items_per_page=25"
+            "url": "{{base_url}}/api/v1/vacancies/filter?q=Backend&search_field=title&city=Moscow&currency=RUB&min_salary=100000&sort=salary_desc&with_salary=true&work_format=remote&experience=1_3&employment=full&source=hh&exclude=intern&period=week&page=1&items_per_page=25"
           }
         },
         {

@@ -22,6 +22,12 @@ func ListInputFromProto(request *vacancyv1.ListVacanciesRequest) entity.ListVaca
 	}
 	input.Keyword = strings.TrimSpace(request.GetKeyword())
 	input.Currency = request.GetCurrency()
+	input.Source = request.GetSource()
+	input.WorkFormat = request.GetWorkFormat()
+	input.Experience = request.GetExperience()
+	input.Employment = request.GetEmployment()
+	input.Exclude = request.GetExclude()
+	input.WithSalary = request.GetWithSalary()
 	input.Cities = citiesFromProto(request.GetCities())
 	input.SearchFields = searchFieldsFromProto(request.GetSearchFields())
 

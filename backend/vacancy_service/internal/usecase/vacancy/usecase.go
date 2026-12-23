@@ -27,15 +27,16 @@ func (s *UseCase) GetByID(ctx context.Context, id int64) (entity.Vacancy, error)
 func (s *UseCase) List(ctx context.Context, input entity.ListVacanciesInput) (entity.ListVacanciesResult, error) {
 	page, itemsPerPage := normalizePagination(input.Page, input.ItemsPerPage)
 	criteria := repo.ListCriteria{
-		Keyword:      input.Keyword,
-		Cities:       append([]string(nil), input.Cities...),
-		SearchFields: append([]entity.VacancySearchField(nil), input.SearchFields...),
-		MinSalary:    input.MinSalary,
-		MaxSalary:    input.MaxSalary,
-		Currency:     input.Currency,
-		Sort:         input.Sort,
-		Offset:       (page - 1) * itemsPerPage,
-		Limit:        itemsPerPage,
+		CatalogFilters: input.CatalogFilters,
+		Keyword:        input.Keyword,
+		Cities:         append([]string(nil), input.Cities...),
+		SearchFields:   append([]entity.VacancySearchField(nil), input.SearchFields...),
+		MinSalary:      input.MinSalary,
+		MaxSalary:      input.MaxSalary,
+		Currency:       input.Currency,
+		Sort:           input.Sort,
+		Offset:         (page - 1) * itemsPerPage,
+		Limit:          itemsPerPage,
 	}
 	if criteria.Keyword != "" && len(criteria.SearchFields) == 0 {
 		criteria.SearchFields = []entity.VacancySearchField{
@@ -52,12 +53,13 @@ func (s *UseCase) List(ctx context.Context, input entity.ListVacanciesInput) (en
 		criteria.CreatedAfter = &createdAfter
 	}
 
-	vacancies, err := s.repository.List(ctx, criteria)
+	vacancies, total, err := s.repository.List(ctx, criteria)
 	if err != nil {
 		return entity.ListVacanciesResult{}, err
 	}
 	return entity.ListVacanciesResult{
 		Vacancies:    vacancies,
+		Total:        total,
 		Page:         page,
 		ItemsPerPage: itemsPerPage,
 	}, nil

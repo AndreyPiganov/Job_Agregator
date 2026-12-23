@@ -27,6 +27,13 @@ export class ProfileMapper {
   toWriteData(request: UpsertUserProfileRequest): ProfileWriteData {
     return {
       userId: request.user_id,
+      ...(request.job_preferences && {
+        desiredSalaryRub: request.job_preferences.desired_salary_rub ?? null,
+        replyTemplates: (request.job_preferences.replies ?? []).map(({ title, text }) => ({
+          title: title.trim(),
+          text: text.trim(),
+        })),
+      }),
       firstName: canonicalizeText(request.first_name),
       lastName: canonicalizeText(request.last_name),
       middleName: canonicalizeOptionalText(request.middle_name),
@@ -80,6 +87,20 @@ export class ProfileMapper {
   toGrpc(profile: ProfileRecord): UserProfile {
     return {
       user_id: profile.userId,
+      job_preferences: {
+        desired_salary_rub: profile.desiredSalaryRub ?? undefined,
+        replies: Array.isArray(profile.replyTemplates)
+          ? profile.replyTemplates.flatMap((item) =>
+              item &&
+              typeof item === 'object' &&
+              !Array.isArray(item) &&
+              typeof item.title === 'string' &&
+              typeof item.text === 'string'
+                ? [{ title: item.title, text: item.text }]
+                : [],
+            )
+          : [],
+      },
       first_name: profile.firstName,
       last_name: profile.lastName,
       middle_name: profile.middleName ?? undefined,

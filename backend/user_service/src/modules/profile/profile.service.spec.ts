@@ -8,6 +8,25 @@ describe('ProfileService contacts', () => {
   const userId = '018f1f4e-7b5a-7c2d-8f31-f30e74d4d101';
   const now = new Date('2026-08-25T12:00:00.000Z');
 
+  it('round-trips job preferences and leaves them untouched for legacy writes', () => {
+    const mapper = new ProfileMapper(new UserEnumMapper());
+    const profile = { user_id: userId, first_name: 'Иван', last_name: 'Иванов', languages: [], citizenship_codes: [] };
+    const job = { desired_salary_rub: 120000, replies: [{ title: 'График', text: 'Пн–Пт' }] };
+    expect(mapper.toWriteData(profile)).not.toHaveProperty('replyTemplates');
+    const data = mapper.toWriteData({ ...profile, job_preferences: job });
+    expect(
+      mapper.toGrpc({
+        ...profileRecord(null),
+        desiredSalaryRub: data.desiredSalaryRub!,
+        replyTemplates: data.replyTemplates!,
+      }).job_preferences,
+    ).toEqual(job);
+    expect(mapper.toWriteData({ ...profile, job_preferences: { replies: [] } })).toMatchObject({
+      desiredSalaryRub: null,
+      replyTemplates: [],
+    });
+  });
+
   it('canonicalizes voluntary contacts and returns them with the profile', async () => {
     const profiles: jest.Mocked<Pick<ProfileRepository, 'findByUserId' | 'upsert'>> = {
       findByUserId: jest.fn().mockResolvedValue(profileRecord(null)),
@@ -113,6 +132,8 @@ describe('ProfileService contacts', () => {
       photoUrl: null,
       about: null,
       relocationReadiness: null,
+      desiredSalaryRub: null,
+      replyTemplates: [],
       createdAt: now,
       updatedAt: now,
       user: {

@@ -73,6 +73,12 @@ message ListVacanciesRequest {
   VacancyPeriod period = 9 [(buf.validate.field).enum.defined_only = true];
   // Salary comparisons without currency apply only to legacy, currency-unknown rows.
   optional string currency = 10 [(buf.validate.field).string.pattern = "^[A-Z]{3}$"];
+  optional string source = 11 [(buf.validate.field).string = {in: ["hh", "habr", "geekjob"]}];
+  optional string work_format = 12 [(buf.validate.field).string = {in: ["remote", "office", "hybrid"]}];
+  optional string experience = 13 [(buf.validate.field).string = {in: ["none", "1_3", "3_6", "6_plus"]}];
+  optional string employment = 14 [(buf.validate.field).string = {in: ["full", "part", "project", "intern"]}];
+  optional string exclude = 15 [(buf.validate.field).string.max_len = 200];
+  optional bool with_salary = 16;
 }
 
 message ListVacanciesResponse {
@@ -147,6 +153,7 @@ message BatchCreateVacanciesResponse {
 message PageInfo {
   int32 page = 1;
   int32 items_per_page = 2;
+  optional int32 total = 3;
 }
 
 enum VacancySearchField {
