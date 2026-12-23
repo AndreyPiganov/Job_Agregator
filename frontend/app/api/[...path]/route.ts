@@ -75,6 +75,7 @@ function target(path: string, method: string) {
   if (/^applications\/(settings|notifications|resume)$/.test(path) && method === 'PUT') return 'users/me/' + path;
   if (path === 'applications/resync-hh' && method === 'POST') return 'users/me/' + path;
   if (path === 'applications/vacancies' && method === 'POST') return 'users/me/' + path;
+  if (path === 'applications/connections/habr' && method === 'DELETE') return 'users/me/' + path;
   if (/^applications\/connections\/(hh|telegram)$/.test(path) && ['POST', 'DELETE'].includes(method)) return 'users/me/' + path;
   if (/^applications\/hh\/connect\/(start|verify)$/.test(path) && method === 'POST') return 'users/me/' + path;
   if (/^applications\/vacancies\/[a-f0-9-]{36}\/(draft|submit)$/.test(path) && method === 'POST') return 'users/me/' + path;
