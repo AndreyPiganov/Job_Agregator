@@ -272,7 +272,6 @@ select.compact { background:var(--bg); width:auto; padding:6px; border:none; fon
   .catalog-search { gap:6px }
   .job { padding:17px }
   .job h2 { font-size:18px }
-  .job-info .secondary { width:100% }
   .catalog-search > button:first-of-type { min-width:0 }
   .catalog-search button { padding:8px 12px }
   .searchbox input[type=search] { padding-left:36px }
@@ -572,19 +571,26 @@ body:has(.resume-dialog[open]) { overflow:hidden }
 .feed .section-options { margin:0; gap:3px }
 .feed .section-options button { font-size:13px; padding:8px 10px }
 .feed > .actions { font-size:13px; color:var(--muted) }
-.job { padding:18px 20px 21px; gap:13px; overflow-wrap:anywhere }
+.job { position:relative; isolation:isolate; padding:18px 20px 21px; gap:13px; overflow-wrap:anywhere }
 .job h2 { flex:1 1 205px; font-size:19px }
 .job .company { flex:1; gap:11px; flex-wrap:wrap; font-weight:660 }
 .job .pay { color:var(--ink); font-size:17px; font-weight:700 }
 .job .company small { font-weight:520; font-size:13px }
-.job > .text-link { justify-self:start; color:var(--sub); font-weight:540 }
+.job[inert] { opacity:.55 }
+.job .icon-btn { position:relative; z-index:1 }
+.job:has(.job-open:hover),.job:focus-within { border-color:var(--accent) }
 .job-info { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
-.job-info details { margin-left:auto }
-.job-info summary { list-style:none; color:var(--accent); font-weight:650; font-size:13px; cursor:pointer }
-.job-info summary:hover { text-decoration:underline }
-.job-info details[open] { width:100% }
-.job-info details[open] summary svg { transform:rotate(-90deg) }
-.job-info .preserve { margin:15px 0; color:var(--ink) }
+.job-open,.job-open:hover {
+  padding:0; min-height:28px; margin-left:auto; gap:4px; color:var(--accent);
+  background:transparent; font-weight:650; font-size:13px;
+}
+.job-open::after { content:""; position:absolute; inset:0; border-radius:17px }
+.job-open:hover { text-decoration:underline }
+.vacancy-preview { overflow-wrap:anywhere }
+.vacancy-preview .company { flex-wrap:wrap }
+.vacancy-salary { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap }
+.vacancy-salary strong { font-size:19px }
+.filters .salary-error { display:block; margin-top:6px; color:var(--warn) }
 .search-summary { gap:20px; font-size:13px; color:var(--sub) }
 .search-summary .card { gap:13px; padding:20px }
 .search-summary > .card:first-child { background:var(--lavender); border-color:transparent }
@@ -617,7 +623,7 @@ body:has(.resume-dialog[open]) { overflow:hidden }
 .resume-bottom span { color:var(--accent); font-size:14px }
 .tags { display:flex; flex-wrap:wrap; gap:8px }
 .tags > span,.skill-tags li { display:flex; align-items:center; background:var(--lavender); color:var(--violet); border-radius:6px; padding:4px 8px; font-size:13px; font-weight:550; overflow-wrap:anywhere }
-.job .tags > span { background:var(--soft); color:var(--sub) }
+.job .tags > span,.vacancy-preview .tags > span { background:var(--soft); color:var(--sub) }
 
 @media(max-width:1300px) {
   .catalog-layout { grid-template-columns:minmax(0,1fr) }

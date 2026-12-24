@@ -447,7 +447,7 @@ export function Dashboard() {
             <Pagination page={listPage} pages={Math.ceil(visible.length / pageSize)} label="Страницы списка"
               move={n => setSelected(visible[(n - 1) * pageSize].id)}/>
           </div>
-          {vacancy && <VacancyDetails key={vacancy.id + vacancy.updated_at} row={vacancy} ready={ready}
+          {vacancy && <VacancyDetails key={vacancy.id + vacancy.updated_at} row={vacancy} ready={ready} sourceBelow={view === 'vacancies'}
             busy={busy} act={act} reload={reload} edit={() => { setCatalogVacancy(undefined); setEditing(vacancy); setAdding(true); }} />}
         </div>}
       </>}
@@ -486,10 +486,12 @@ function VacancyForm({ vacancy, catalogVacancy, busy, save }: {
   </form>;
 }
 
-function VacancyDetails({ row, ready, busy, act, reload, edit }: {
+function VacancyDetails({ row, ready, busy, act, reload, edit, sourceBelow }: {
+  sourceBelow: boolean;
   row: Vacancy; ready: boolean; busy: boolean; act: (action: () => Promise<void>) => Promise<void>;
   reload: () => Promise<void>; edit: () => void;
 }) {
+  const source = <a href={row.url} target="_blank" rel="noreferrer">Открыть на hh.ru <Icon name="open" size={15}/></a>;
   const [letter, setLetter] = useState(row.cover_letter);
   const editable = ['new', 'draft', 'review', 'failed'].includes(row.state);
   const prefix = 'applications/vacancies/' + row.id;
@@ -511,7 +513,7 @@ function VacancyDetails({ row, ready, busy, act, reload, edit }: {
     </div>
     <div className="actions spread">
       <span className="pill stage" data-state={row.state}>{stages[row.state] ?? row.state}</span>
-      <a href={row.url} target="_blank" rel="noreferrer">Открыть на hh.ru <Icon name="open" size={15}/></a>
+      {!sourceBelow && source}
     </div>
     {row.reason && <p className="notice">{row.reason}</p>}
     {row.gaps.length > 0 && <div><h3>Пробелы</h3><ul>{row.gaps.map((gap, i) => <li key={i}>{gap}</li>)}</ul></div>}
@@ -530,5 +532,6 @@ function VacancyDetails({ row, ready, busy, act, reload, edit }: {
       })}>Проанализировать</button>
       {ready && <button disabled={busy || !letter.trim()} onClick={() => updateLetter(true)}>Отправить отклик</button>}
     </div>}
+    {sourceBelow && <footer>{source}</footer>}
   </article>;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { CompanyMark, Tags } from './spectrum';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './visuals';
 import { Pagination } from './pagination';
 import { api } from './api';
@@ -17,6 +17,7 @@ export type CatalogVacancy = {
   salary_from?: number;
   salary_to?: number;
   currency?: string;
+  salary_gross?: boolean;
 };
 
 type CatalogPage = {
@@ -70,6 +71,7 @@ const options = {
   employment: { '': 'Любая', full: 'Полная', part: 'Частичная', project: 'Проект', intern: 'Стажировка' },
 };
 const defaults = { items_per_page: '24', source: '', work_format: '', employment: '', experience: '', exclude: '', with_salary: '', q: '', city: '', min_salary: '', max_salary: '', period: '', currency: 'RUB', sort: 'date_desc', scope: '' };
+const filterKeys = Object.keys(defaults) as (keyof typeof defaults)[];
 const periods = { '': 'Всё время', day: 'За сутки', '3_days': 'За 3 дня', week: 'За неделю' };
 
 // Show only technologies explicitly mentioned in the listing.
@@ -77,7 +79,67 @@ const technologies = /(?<![\p{L}\d])(?:Node\.js|TypeScript|JavaScript|PostgreSQL
 
 function vacancyTags(row: CatalogVacancy) {
   const matches = (row.title + ' ' + row.description).match(technologies) ?? [];
-  return Array.from(new Map(matches.map(tag => [tag.toLowerCase(), tag])).values()).slice(0, 4);
+  return Array.from(new Map(matches.map(tag => [tag.toLowerCase(), tag])).values());
+}
+
+function VacancyPreview({ row, saved, prepare, close }: {
+  row: CatalogVacancy; saved: ReadonlySet<string | undefined>; prepare: () => void; close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const backdrop = useRef(false);
+  const url = originalUrl(row.link);
+  const id = hhId(url);
+  const salary = salaryLabel(row);
+  const company = row.company?.name || sourceName(url);
+
+  useEffect(() => { dialog.current?.showModal(); }, []);
+
+  return <dialog ref={dialog} className="resume-dialog vacancy-preview" aria-labelledby="vacancy-heading"
+    onClose={close}
+    onPointerDown={event => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      backdrop.current = event.target === event.currentTarget && event.button === 0 &&
+        (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom);
+    }}
+    onClick={event => {
+      if (backdrop.current && event.target === event.currentTarget) event.currentTarget.close();
+      backdrop.current = false;
+    }}>
+    <header className="actions spread">
+      <span>Вакансия</span>
+      <button className="icon-btn" type="button" aria-label="Закрыть вакансию" onClick={() => dialog.current?.close()}>
+        <Icon name="close"/>
+      </button>
+    </header>
+    <div className="resume-paper">
+      <h2 id="vacancy-heading">{row.title}</h2>
+      {salary && <div className="vacancy-salary"><strong>{salary}</strong>
+        {typeof row.salary_gross === 'boolean' && <small>{row.salary_gross ? 'до вычета налогов' : 'на руки'}</small>}
+      </div>}
+      <div className="company"><CompanyMark name={company}/>{company}{row.city && <small>· {row.city}</small>}</div>
+      <Tags values={vacancyTags(row)}/>
+      <h3>Описание вакансии</h3>
+      <p className="preserve">{row.description?.trim() || 'Описание пока недоступно.'}</p>
+    </div>
+    <footer>
+      <div className="actions spread">
+        {url ? <a className="text-link" href={url.href} target="_blank" rel="noopener noreferrer">
+          Открыть на {sourceName(url)} <Icon name="open" size={15}/>
+        </a> : <small>Ссылка на источник недоступна</small>}
+        {id && (saved.has(id) ? <span className="positive">В моих вакансиях</span> :
+          <button type="button" onClick={prepare}>Подготовить отклик</button>)}
+      </div>
+    </footer>
+  </dialog>;
+}
+
+function salaryError({ min_salary, max_salary }: typeof defaults) {
+  if ([min_salary, max_salary].some(value => !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 999999999)) {
+    return 'Укажи целую сумму от 0 до 999 999 999.';
+  }
+  if (min_salary && max_salary && Number(min_salary) > Number(max_salary)) {
+    return 'Зарплата «от» больше зарплаты «до».';
+  }
 }
 
 export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
@@ -90,7 +152,12 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const [preview, setPreview] = useState<CatalogVacancy>();
+  const pending = useRef<number | undefined>(undefined);
   const { page } = filter;
+  const salaryWarning = salaryError(draft);
+  useEffect(() => () => window.clearTimeout(pending.current), []);
+
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -113,13 +180,13 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
     return () => { active = false; };
   }, [filter, refresh]);
 
-  const saved = new Set(savedLinks.map((link) => hhId(originalUrl(link))));
+  const saved = new Set(savedLinks.map(link => hhId(originalUrl(link))));
   const rows = result?.vacancies ?? [];
   const total = result?.page_info?.total;
   const pages = Math.min(10000, total === undefined
     ? page + Number(rows.length === result?.page_info?.items_per_page)
     : Math.ceil(total / Number(filter.items_per_page)));
-  const activeFilters = (Object.keys(defaults) as (keyof typeof defaults)[]).filter(key =>
+  const activeFilters = filterKeys.filter(key =>
     !['currency', 'items_per_page', 'scope', 'sort'].includes(key) && filter[key] !== defaults[key]);
   const filtered = activeFilters.length > 0 || filter.sort.startsWith('salary');
   function label(key: keyof typeof defaults) {
@@ -130,7 +197,23 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
     if (key === 'exclude') return 'Без слов «' + filter[key] + '»';
     return filter[key];
   }
-  function reset() { setDraft(defaults); setFilter({ ...defaults, page: 1 }); }
+  function change(patch: Partial<typeof defaults>, delay = false) {
+    window.clearTimeout(pending.current);
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    function apply() {
+      const values = salaryError(next) ? { ...next, min_salary: '', max_salary: '' } : next;
+      setFilter(current => {
+        if (!error && current.page === 1 && filterKeys.every(key => current[key] === values[key])) {
+          return current;
+        }
+        return { ...values, page: 1 };
+      });
+    }
+    if (delay) pending.current = window.setTimeout(apply, 350);
+    else apply();
+  }
+  function reset() { change(defaults); }
   function move(page: number) {
     setFilter({ ...filter, page });
     window.scrollTo(0, 0);
@@ -138,13 +221,13 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
   return <section aria-label="Общая лента">
     <form className="catalog" role="search" onSubmit={(event) => {
       event.preventDefault();
-      setFilter({ ...draft, page: 1 });
+      change({});
       setExpanded(false);
       window.scrollTo(0, 0);
     }}>
       <div className="catalog-search">
         <div className="searchbox"><Icon name="vacancies" size={21}/><input aria-label="Поиск вакансий" type="search" value={draft.q}
-          maxLength={200} onChange={(e) => setDraft({ ...draft, q: e.target.value })} placeholder="Поиск вакансий" /></div>
+          maxLength={200} onChange={(e) => change({ q: e.target.value }, true)} placeholder="Поиск вакансий" /></div>
         <button>Найти</button>
         <button className="secondary mobile-filter" type="button" aria-label="Фильтры" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}><Icon name="filters"/></button>
       </div>
@@ -154,32 +237,36 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
           <legend>Площадка</legend>
           <div className="facet-options">{Object.entries(options.source).map(([value,name]) =>
             <button type="button" className="secondary" key={value} aria-pressed={draft.source === value}
-              onClick={() => setDraft({ ...draft, source:value })}>{value ? name : 'Все'}</button>)}</div>
+              onClick={() => change({ source: value })}>{value ? name : 'Все'}</button>)}</div>
         </fieldset>
-        <label>Где искать<select value={draft.scope} onChange={(e) => setDraft({ ...draft, scope:e.target.value })}>
+        <label>Где искать<select value={draft.scope} onChange={(e) => change({ scope: e.target.value })}>
           <option value="">В названии и компании</option><option value="title,company_name,description">Везде</option><option value="title">В названии</option>
           <option value="company_name">В компании</option><option value="description">В описании</option></select></label>
-        <label>Исключить слова<input value={draft.exclude} maxLength={200} placeholder="Через запятую" onChange={e => setDraft({ ...draft, exclude:e.target.value })}/></label>
-        <label>Города<input value={draft.city} maxLength={200} placeholder="Москва, Казань" onChange={(e) => setDraft({ ...draft, city:e.target.value })}/></label>
+        <label>Исключить слова<input value={draft.exclude} maxLength={200} placeholder="Через запятую" onChange={e => change({ exclude: e.target.value }, true)}/></label>
+        <label>Города<input value={draft.city} maxLength={200} placeholder="Москва, Казань" onChange={(e) => change({ city: e.target.value }, true)}/></label>
         <div><div className="actions spread"><strong>Зарплата</strong>
-          <select className="compact" aria-label="Валюта" value={draft.currency} onChange={(e) => setDraft({ ...draft, currency:e.target.value })}>
+          <select className="compact" aria-label="Валюта" value={draft.currency} onChange={(e) => change({ currency: e.target.value })}>
             {['RUB','USD','EUR','KZT','BYN'].map((c) => <option key={c}>{c}</option>)}</select></div>
           <div className="fields">{(['min_salary','max_salary'] as const).map((name,i) =>
             <input key={name} type="number" min={0} max={999999999} aria-label={i ? 'Зарплата до' : 'Зарплата от'} placeholder={i ? 'До' : 'От'}
-              value={draft[name]} onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}/>)}</div>
+              value={draft[name]} onChange={(e) => change({ [name]: e.target.value }, true)}/>)}</div>
+          {salaryWarning && <small className="salary-error" role="alert">{salaryWarning} Фильтр по сумме отключён.</small>}
         </div>
         <label className="checkbox salary-toggle"><input type="checkbox" checked={!!draft.with_salary}
-          onChange={e => setDraft({ ...draft, with_salary:e.target.checked ? 'true' : '' })}/>Только с зарплатой</label>
+          onChange={e => change({ with_salary: e.target.checked ? 'true' : '' })}/>Только с зарплатой</label>
         {(['work_format', 'experience', 'employment'] as const).map((key,i) => <fieldset className="facet" key={key}>
           <legend>{['Формат работы', 'Опыт работы', 'Занятость'][i]}</legend>
           <div className="facet-options">{Object.entries(options[key]).map(([value,name]) =>
             <button type="button" className="secondary" key={value} aria-pressed={draft[key] === value}
-              onClick={() => setDraft({ ...draft, [key]:value })}>{name}</button>)}</div>
+              onClick={() => change({ [key]: value })}>{name}</button>)}</div>
         </fieldset>)}
         <small>Формат, опыт и занятость определяем по тексту вакансии.</small>
         <div><strong>Дата публикации</strong><div className="periods">{Object.entries(periods).map(([v,label]) =>
-          <button key={v} type="button" aria-pressed={draft.period === v} onClick={() => setDraft({ ...draft, period:v })}>{label}</button>)}</div></div>
-        <button className="secondary">Применить фильтры</button>
+          <button key={v} type="button" aria-pressed={draft.period === v} onClick={() => change({ period: v })}>{label}</button>)}</div></div>
+        <button className="mobile-filter" type="button" onClick={() => {
+          setExpanded(false);
+          window.scrollTo(0, 0);
+        }}>К вакансиям <Icon name="arrow" size={16}/></button>
       </aside>
     </form>
     <div className="feed">
@@ -187,28 +274,17 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
       <div className="actions spread">
         <strong aria-live="polite">{loading ? 'Поиск…' : error || total === undefined ? 'Вакансии' : 'Найдено · ' + total.toLocaleString('ru-RU')}</strong>
         <div className="actions">
-        <select className="compact" aria-label="Вакансий на странице" value={filter.items_per_page} onChange={event => {
-          const size = event.target.value;
-          setDraft({ ...draft, items_per_page: size });
-          setFilter({ ...filter, items_per_page:size, page:1 });
-        }}>{[12,24,48].map(n => <option key={n} value={n}>По {n}</option>)}</select>
-        <select className="compact" aria-label="Сортировка" value={filter.sort} onChange={(event) => {
-          const sort = event.target.value;
-          setDraft({ ...draft, sort });
-          setFilter({ ...filter, sort, currency: draft.currency, page: 1 });
-        }}>
+        <select className="compact" aria-label="Вакансий на странице" value={draft.items_per_page} onChange={event => change({ items_per_page: event.target.value })}>{[12,24,48].map(n => <option key={n} value={n}>По {n}</option>)}</select>
+        <select className="compact" aria-label="Сортировка" value={draft.sort} onChange={event => change({ sort: event.target.value })}>
           <option value="date_desc">Сначала новые</option><option value="date_asc">Сначала старые</option>
           <option value="salary_desc">Сначала выше · {draft.currency}</option><option value="salary_asc">Сначала ниже · {draft.currency}</option>
         </select>
         </div>
       </div>
       {activeFilters.length > 0 && <div className="active-search actions">
-        {activeFilters.map(key => <button key={key} type="button" className="secondary" onClick={() => {
-          setDraft({ ...draft, [key]: defaults[key] });
-          setFilter({ ...filter, [key]: defaults[key], page:1 });
-        }}>{label(key)} <Icon name="close" size={14}/></button>)}
+        {activeFilters.map(key => <button key={key} type="button" className="secondary" onClick={() => change({ [key]: defaults[key] })}>{label(key)} <Icon name="close" size={14}/></button>)}
       </div>}
-      {loading ? <p role="status" className="empty">Загружаем вакансии…</p> : error ? <p className="notice" role="alert">{error}</p>
+      {loading && !rows.length ? <p role="status" className="empty">Загружаем вакансии…</p> : error ? <p className="notice" role="alert">{error}</p>
         : !rows.length ? <div className="zero card"><span className="tile"><Icon name="vacancies" size={26}/></span>
           <h2>{page > 1 ? 'Дальше вакансий нет' : filtered ? 'Ничего не найдено' : 'В каталоге пока нет вакансий'}</h2>
           <p>{filtered ? 'Измени запрос или сбрось фильтры.' : 'Можно добавить вакансию по ссылке с HH и подготовить отклик.'}</p>
@@ -219,7 +295,7 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
             const id = hhId(url);
             const salary = salaryLabel(row);
             const company = row.company?.name || sourceName(url);
-            return <article className="card editor stack job" key={row.id}>
+            return <article className="card editor stack job" key={row.id} inert={loading}>
               <div className="actions spread">
                 <span className="company"><CompanyMark name={company}/>{company}
                   {row.city && <small>· &nbsp;{row.city}</small>}</span>
@@ -228,22 +304,19 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
                     aria-label={'Подготовить отклик · ' + row.title} onClick={() => prepare(row)}><Icon name="bookmark" size={19}/></button>)}
               </div>
               <div className="actions spread"><h2>{row.title}</h2>{salary && <strong className="pay">{salary}</strong>}</div>
-              {url ? <a className="text-link" href={url.href} target="_blank" rel="noreferrer">{sourceName(url)} <Icon name="open" size={14}/></a>
-                : <span className="list-meta">{sourceName(url)}</span>}
+              <span className="list-meta">{sourceName(url)}</span>
               <div className="job-info">
-                <Tags values={vacancyTags(row)}/>
-                <details>
-                  <summary>Подробнее <Icon name="arrow" size={16}/></summary>
-                  <p className="preserve">{row.description || 'Описание отсутствует'}</p>
-                  <div className="actions">
-                    {url && <a className="text-link" href={url.href} target="_blank" rel="noreferrer">Открыть источник <Icon name="open" size={15}/></a>}
-                    {id && !saved.has(id) && <button className="secondary" type="button" onClick={() => prepare(row)}>Подготовить отклик</button>}
-                  </div>
-                </details>
+                <Tags values={vacancyTags(row).slice(0, 4)}/>
+                <button type="button" className="job-open" aria-haspopup="dialog"
+                  aria-label={'Подробнее · ' + row.title} onClick={() => setPreview(row)}>
+                  Подробнее <Icon name="arrow" size={16}/>
+                </button>
               </div>
             </article>;
           })}
       {!error && <Pagination label="Страницы ленты" page={page} pages={pages} move={move} disabled={loading}/>}
     </div>
+    {preview && <VacancyPreview row={preview} saved={saved}
+      prepare={() => prepare(preview)} close={() => setPreview(undefined)}/>}
   </section>;
 }
