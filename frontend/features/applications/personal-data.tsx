@@ -93,7 +93,7 @@ function Replies({ profile, save, busy, readonly }: {
           <button type="button" className="secondary" disabled={missing} onClick={async () => {
             try { await navigator.clipboard.writeText(text); setCopied('Ответ скопирован'); }
             catch { setCopied('Выдели текст ответа и скопируй вручную.'); }
-          }}>Копировать</button>
+          }}>{readonly && <Icon name="copy" size={16}/>}Копировать</button>
           {!readonly && <>
             <button type="button" className="plain" disabled={busy || !!edit} onClick={() => setEdit({ index, reply })}>Изменить</button>
             <button type="button" className="plain" disabled={busy || !!edit} onClick={() => {
@@ -104,7 +104,7 @@ function Replies({ profile, save, busy, readonly }: {
       </div>;
     })}
     {copied && <span role="status">{copied}</span>}
-    {readonly ? <a href="#resumes">Настроить ответы</a> : edit ?
+    {readonly ? null : edit ?
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
         const next = replies.slice();
@@ -188,6 +188,10 @@ export function PersonalData({ ai, messages = false }: { ai: boolean; messages?:
     ['Дата рождения', profile.birth_date && new Date(profile.birth_date).toLocaleDateString('ru-RU', { timeZone:'UTC', day:'numeric', month:'long', year:'numeric' })],
   ];
   return <section className="card editor stack personal-card">
+    {messages && <div className="actions spread">
+      <h2>Готовые ответы <span className="list-meta">{profile.job_preferences?.replies?.length ?? 0}</span></h2>
+      <a href="#resumes">Настроить <Icon name="edit" size={15}/></a>
+    </div>}
     {!messages && <>
       <div className="actions spread">
         <Identity name={displayName(profile)} subtitle="Личные данные для всех резюме"/>
@@ -198,7 +202,8 @@ export function PersonalData({ ai, messages = false }: { ai: boolean; messages?:
         <dl className="personal-grid">{entries.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value || 'Не указано'}</dd></div>)}</dl>
       </>}
     </>}
-    {!ai && !editing && <details className="reply-panel" open={messages || undefined}>
+    {messages && <Replies profile={profile} busy={busy} save={save} readonly/>}
+    {!messages && !ai && !editing && <details className="reply-panel">
       <summary>Готовые ответы работодателям <span className="pill">{profile.job_preferences?.replies?.length ?? 0}</span></summary>
       <Replies key={revision} profile={profile} busy={busy} save={save} readonly={messages}/>
     </details>}

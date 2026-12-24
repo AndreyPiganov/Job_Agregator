@@ -1,6 +1,7 @@
 'use client';
 
 import { type FormEvent, useState } from 'react';
+import { Identity } from './spectrum';
 import { Icon } from './visuals';
 import { api } from './api';
 import { ConnectionCard } from './settings';
@@ -13,8 +14,8 @@ const notifications = [
   { id: 'invitation', title: 'Приглашения на HH', description: 'Когда приглашение поступило в подключённую почту HeadHunter.' },
 ];
 
-export function AccountSettings({ workspace, busy, act, reload, updateWorkspace, logout }: WorkspacePanelProps & {
-  updateWorkspace: (workspace: Workspace) => void; logout: () => void;
+export function AccountSettings({ name, workspace, busy, act, reload, updateWorkspace, logout }: WorkspacePanelProps & {
+  name: string; updateWorkspace: (workspace: Workspace) => void; logout: () => void;
 }) {
   const disabledEvents = workspace.telegram_preferences?.disabled_events ?? [];
   const [disabled, setDisabled] = useState(disabledEvents);
@@ -46,48 +47,52 @@ export function AccountSettings({ workspace, busy, act, reload, updateWorkspace,
     });
   }
 
-  return <div className="narrow stack">
-    <ConnectionCard {...{ workspace, busy, act, reload }} provider="telegram">
-      <form className="stack" onSubmit={save}>
-        <fieldset className="notification-fields">
-          <legend>События</legend>
-          {notifications.map(({ id, title, description }) => <label className="notification-option" key={id}>
-            <span>{title}<small>{description}</small></span>
-            <input type="checkbox" checked={!disabled.includes(id)} disabled={busy}
-              onChange={(event) => {
-                const on = event.target.checked;
-                setDisabled((current) => on ? current.filter((value) => value !== id) : [...current, id]);
-                setSaved(false);
-              }} />
-          </label>)}
-        </fieldset>
-        <div className="actions">
-          <button type="submit" disabled={busy || !changed}>Сохранить уведомления</button>
-          {saved && <span role="status">Настройки сохранены</span>}
+  return <div className="section-grid account-layout">
+    <div className="stack">
+      <ConnectionCard {...{ workspace, busy, act, reload }} provider="telegram">
+        <form className="stack" onSubmit={save}>
+          <fieldset className="notification-fields">
+            <legend>События</legend>
+            {notifications.map(({ id, title, description }) => <label className="notification-option" key={id}>
+              <span>{title}<small>{description}</small></span>
+              <input type="checkbox" checked={!disabled.includes(id)} disabled={busy}
+                onChange={(event) => {
+                  const on = event.target.checked;
+                  setDisabled((current) => on ? current.filter((value) => value !== id) : [...current, id]);
+                  setSaved(false);
+                }} />
+            </label>)}
+          </fieldset>
+          <div className="actions">
+            <button type="submit" disabled={busy || !changed}>Сохранить уведомления</button>
+            {saved && <span role="status">Настройки сохранены</span>}
+          </div>
+        </form>
+      </ConnectionCard>
+    </div>
+    <div className="stack">
+      <section className="card editor stack">
+        <div className="actions spread"><Identity name={name} subtitle="Мой аккаунт"/>
+          <span className="pill">{workspace.connections.ai_available ? 'ИИ подключён' : 'Без ИИ'}</span>
         </div>
-      </form>
-    </ConnectionCard>
-    <section className="card editor stack">
-      <h2>Интеграции</h2>
-      <p>В CSV попадут отклики из последних 100 карточек панели, включая черновики.</p>
-      <ExportApplications workspace={workspace} />
-    </section>
-    <section className="card editor stack">
-      <div className="actions spread"><h2>Аккаунт Job Aggregator</h2>
-        <span className="pill">{workspace.connections.ai_available ? 'ИИ подключён' : 'Без ИИ'}</span>
-      </div>
-      <p>Вход по почте или телефону и паролю.</p>
-      <div className="actions spread">
-        <a href="#resumes">Личные данные и контакты</a>
-        <span className="list-meta">{workspace.connections.telegram_connected ? 'Telegram привязан' : 'Telegram не привязан'}</span>
-      </div>
-      <div className="actions">
-        <button type="button" className="secondary" disabled={busy} onClick={copyId}>Скопировать ID аккаунта</button>
-        <button type="button" className="plain" disabled={busy} onClick={logout}>Выйти из аккаунта</button>
-      </div>
-      {identity && <code>{identity}</code>}
-      {copyStatus && <p role="status">{copyStatus}</p>}
-    </section>
+        <p>Вход по почте или телефону и паролю.</p>
+        <div className="actions spread">
+          <a href="#resumes">Личные данные и контакты <Icon name="right" size={16}/></a>
+          <span className="list-meta">{workspace.connections.telegram_connected ? 'Telegram привязан' : 'Telegram не привязан'}</span>
+        </div>
+        <div className="stack account-actions">
+          <button type="button" className="plain" disabled={busy} onClick={copyId}><Icon name="copy" size={17}/>Скопировать ID аккаунта</button>
+          <button type="button" className="plain" disabled={busy} onClick={logout}><Icon name="logout" size={17}/>Выйти из аккаунта</button>
+        </div>
+        {identity && <code>{identity}</code>}
+        {copyStatus && <p role="status">{copyStatus}</p>}
+      </section>
+      <section className="card editor stack">
+        <h2>Интеграции</h2>
+        <p>В CSV попадут отклики из последних 100 карточек панели, включая черновики.</p>
+        <ExportApplications workspace={workspace} />
+      </section>
+    </div>
   </div>;
 }
 

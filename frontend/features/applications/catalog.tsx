@@ -26,7 +26,7 @@ type CatalogPage = {
 
 const sourceNames: Record<string, string> = { 'hh.ru': 'HeadHunter', 'geekjob.ru': 'GeekJob', 'career.habr.com': 'Хабр Карьера', 't.me': 'Telegram' };
 
-function originalUrl(link: string) {
+export function originalUrl(link: string) {
   try {
     const url = new URL(link);
     if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) return url;

@@ -28,7 +28,7 @@ const views = {
 };
 type View = keyof typeof views;
 const vacancyTabs = { feed: 'Общая лента', matched: 'Под резюме', saved: 'Мои вакансии', ai: 'ИИ-рекомендации' };
-const applicationTabs = { all: 'Все', drafts: 'Черновики', queue: 'В работе', sent: 'Отправленные', review: 'На проверку' };
+const applicationTabs = { all: 'Все', drafts: 'Черновики', queue: 'В работе', sent: 'Отправлено', review: 'На проверку' };
 const platformTabs = { sources: 'Подключения', rules: 'Правила откликов' };
 const applicationGroups: Record<Exclude<keyof typeof applicationTabs, 'all'>, string[]> = {
   drafts: ['draft'],
@@ -37,17 +37,36 @@ const applicationGroups: Record<Exclude<keyof typeof applicationTabs, 'all'>, st
   review: ['review', 'unknown', 'failed'],
 };
 const applicationStates = new Set(Object.values(applicationGroups).flat());
-const descriptions: Record<View, string> = {
-  today: '',
-  market: 'Зарплаты в свежих вакансиях каталога.',
-  interviews: 'Личный календарь встреч. Сохраняется в этом браузере.',
-  vacancies: 'Ищи предложения и сравнивай их с резюме.',
-  applications: 'Следи за черновиками, отправкой и тем, что требует твоего внимания.',
-  messages: 'Открывай диалоги с работодателями и подключай уведомления о приглашениях.',
-  resumes: 'Личные данные, контакты и резюме для поиска работы.',
-  platforms: 'Управляй подключениями и правилами отправки откликов.',
-  settings: 'Управляй своим аккаунтом и уведомлениями.',
-};
+const statusIcons = { all: 'platforms', drafts: 'resumes', queue: 'clock', sent: 'applications', review: 'attention' } as const;
+
+function inGroup(item: Vacancy, group: keyof typeof applicationTabs) {
+  return group === 'all' ? applicationStates.has(item.state) : applicationGroups[group].includes(item.state);
+}
+
+function ApplicationTabs({ rows, active, change }: {
+  rows: Vacancy[]; active: keyof typeof applicationTabs; change: (tab: keyof typeof applicationTabs) => void;
+}) {
+  return <div className="card metrics application-tabs" role="group" aria-label="Статусы откликов">
+    {(Object.keys(applicationTabs) as (keyof typeof applicationTabs)[]).map(key =>
+      <button key={key} className="metric" type="button" aria-pressed={active === key} onClick={() => change(key)}>
+        <span className={'tile ' + statusIcons[key]}><Icon name={statusIcons[key]} size={17}/></span>
+        <span>{applicationTabs[key]}<strong>{rows.filter(row => inGroup(row, key)).length}</strong></span>
+      </button>)}
+  </div>;
+}
+
+function RulesSummary({ settings, edit }: { settings: Workspace['settings']; edit: () => void }) {
+  return <aside className="card editor stack rules-summary">
+    <h2 className="actions"><span className="tile"><Icon name="filters"/></span>Правила откликов</h2>
+    <dl>
+      <div><dt>Режим</dt><dd>{settings.mode === 'draft' ? 'Черновики' : settings.mode === 'auto' ? 'Автоматически' : 'С подтверждением'}</dd></div>
+      <div><dt>Совпадение</dt><dd>от {settings.minimum_match}%</dd></div>
+      <div><dt>Зарплата</dt><dd>{settings.minimum_salary_rub ? 'от ' + settings.minimum_salary_rub.toLocaleString('ru-RU') + ' ₽' : 'Любая'}</dd></div>
+      <div><dt>Лимит в день</dt><dd>{settings.daily_limit}</dd></div>
+    </dl>
+    <button type="button" className="secondary" onClick={edit}>Изменить правила <Icon name="right" size={16}/></button>
+  </aside>;
+}
 
 export function Dashboard() {
   const [workspace, setWorkspace] = useState<Workspace | null | undefined>();
@@ -227,12 +246,7 @@ export function Dashboard() {
   const showWorkspace = view === 'applications' || (view === 'vacancies' && !showCatalog && vacancyTab !== 'ai');
   const term = search.trim().toLocaleLowerCase('ru-RU');
   const visible = workspace.vacancies.filter((item) => {
-    if (view === 'applications') {
-      const inGroup = applicationTab === 'all'
-        ? applicationStates.has(item.state)
-        : applicationGroups[applicationTab].includes(item.state);
-      if (!inGroup) return false;
-    }
+    if (view === 'applications' && !inGroup(item, applicationTab)) return false;
     if (view === 'vacancies' && vacancyTab === 'matched' && item.score === undefined) return false;
     return item.title.toLocaleLowerCase('ru-RU').includes(term) && (item.score ?? 0) >= minimumScore;
   }).sort((left, right) => {
@@ -240,7 +254,7 @@ export function Dashboard() {
     if (sort === 'match') return (right.score ?? -1) - (left.score ?? -1) || newest;
     return sort === 'oldest' ? -newest : newest;
   });
-  const pageSize = 10;
+  const pageSize = view === 'applications' ? 6 : 10;
   const selectedIndex = Math.max(0, visible.findIndex((item) => item.id === selected));
   const listPage = Math.floor(selectedIndex / pageSize) + 1;
   const shown = visible.slice((listPage - 1) * pageSize, listPage * pageSize);
@@ -323,9 +337,9 @@ export function Dashboard() {
       </div>
     </aside>
     <main className={'page view-' + view}>
-      {view !== 'resumes' && <header className="page-header">
+      {view !== 'resumes' && view !== 'interviews' && <header className="page-header">
         <div><h1>{views[view]}</h1>
-          {view === 'today' ? <p className="date">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</p> : view !== 'vacancies' && <p>{descriptions[view]}</p>}</div>
+          {view === 'today' && <p className="date">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}</div>
         <div className="actions">
           {view === 'applications' && <ExportApplications workspace={workspace} />}
           {(view === 'vacancies' || view === 'applications' || view === 'today') &&
@@ -352,33 +366,38 @@ export function Dashboard() {
       {view === 'interviews' && <Calendar {...calendar} initialDay={calendarDay} />}
       {view === 'market' && <Market />}
       {view === 'vacancies' && !showCatalog && vacancyOptions}
-      {view === 'applications' && <SectionOptions options={applicationTabs} active={applicationTab} label="Статусы откликов"
+      {view === 'applications' && <ApplicationTabs rows={workspace.vacancies} active={applicationTab}
         change={(tab) => { setApplicationTab(tab); setSelected(''); closeForm(); }} />}
       {view === 'platforms' && <>
-        <SectionOptions options={platformTabs} active={platformTab} label="Настройки площадок" change={setPlatformTab} />
-        {platformTab === 'rules' ? <div className="narrow"><ApplicationRules {...panel} /></div>
-          : <div className="narrow stack">
+        {platformTab === 'rules' ? <div className="rules-editor">
+          <SectionOptions options={platformTabs} active={platformTab} label="Настройки площадок" change={setPlatformTab} />
+          <ApplicationRules {...panel} />
+        </div> : <div className="section-grid">
+          <section className="card editor source-list">
+            <h2>Подключения</h2>
             <ConnectionCard {...panel} provider="hh" />
-            <HabrConnectionCard {...panel} />
+            <div className="habr-source"><HabrConnectionCard {...panel} /></div>
             <OtherPlatforms {...panel} />
-          </div>}
+          </section>
+          <RulesSummary settings={workspace.settings} edit={() => setPlatformTab('rules')} />
+        </div>}
       </>}
-      {view === 'messages' && <div className="narrow stack">
+      {view === 'messages' && <div className={workspace.connections.ai_available ? 'section-grid channels-only' : 'section-grid channels'}>
         {!workspace.connections.ai_available && <PersonalData ai={false} messages/>}
         <section className="card editor stack">
           <h2 className="hh-title"><span className="hh-logo">hh</span> Диалоги на hh.ru</h2>
           <p>Сообщения и анкеты доступны в личном кабинете HeadHunter. Синхронизация диалогов пока не подключена.</p>
           <div className="actions"><a className="button-link" href="https://hh.ru/applicant/negotiations"
-            target="_blank" rel="noreferrer">Открыть переписку на hh.ru</a></div>
+            target="_blank" rel="noreferrer">Открыть переписку <Icon name="open" size={16}/></a></div>
         </section>
         <section className="card editor stack">
           <h2 className="hh-title"><span className="tg-logo"><Icon name="applications"/></span>Приглашения</h2>
           <p>Приглашения из подключённой почты HH можно получать в Telegram.</p>
-          <div className="actions"><a href="#settings">Уведомления в Telegram</a></div>
+          <div className="actions"><a href="#settings">Настроить уведомления <Icon name="right" size={16}/></a></div>
         </section>
       </div>}
       {view === 'resumes' && <ResumesPanel workspace={workspace} busy={busy} act={act} updateWorkspace={setWorkspace} />}
-      {view === 'settings' && <AccountSettings {...panel} logout={logout} updateWorkspace={setWorkspace} />}
+      {view === 'settings' && <AccountSettings name={profileName} {...panel} logout={logout} updateWorkspace={setWorkspace} />}
       {view === 'vacancies' && vacancyTab === 'ai' && <section className="card zero">
         <span className="tile"><Icon name="target" size={24}/></span>
         <h2>ИИ-рекомендации <span className="pill">Скоро</span></h2>
@@ -394,13 +413,13 @@ export function Dashboard() {
       {showWorkspace && <>
         {adding && <VacancyForm key={editing?.id ?? catalogVacancy?.id ?? 'new'} vacancy={editing}
           catalogVacancy={catalogVacancy} save={add} busy={busy} />}
-        <div className="card filter-bar">
-          <label>Название вакансии<input type="search" value={search} onChange={(event) => { setSelected(''); setSearch(event.target.value); }} /></label>
-          <label>Совпадение<select value={minimumScore} onChange={(event) => { setSelected(''); setMinimumScore(Number(event.target.value)); }}>
-            <option value={0}>Любое</option><option value={70}>От 70%</option>
+        <div className={view === 'applications' ? 'filter-bar application-filters' : 'card filter-bar'}>
+          <label><span>Название вакансии</span>{view === 'applications' && <Icon name="vacancies"/>}<input type="search" placeholder={view === 'applications' ? 'Название вакансии' : undefined} value={search} onChange={(event) => { setSelected(''); setSearch(event.target.value); }} /></label>
+          <label><span>Совпадение</span><select value={minimumScore} onChange={(event) => { setSelected(''); setMinimumScore(Number(event.target.value)); }}>
+            <option value={0}>{view === 'applications' ? 'Любое совпадение' : 'Любое'}</option><option value={70}>От 70%</option>
             <option value={85}>От 85%</option><option value={95}>От 95%</option>
           </select></label>
-          <label>Сортировка<select value={sort} onChange={(event) => { setSelected(''); setSort(event.target.value); }}>
+          <label><span>Сортировка</span><select value={sort} onChange={(event) => { setSelected(''); setSort(event.target.value); }}>
             <option value="newest">Сначала новые</option><option value="oldest">Сначала старые</option>
             <option value="match">По совпадению</option>
           </select></label>
@@ -419,9 +438,11 @@ export function Dashboard() {
                 : 'Список пока пуст.'}</p>}
             {shown.map((row) => <button key={row.id} type="button" className="list-item"
               aria-pressed={vacancy?.id === row.id} onClick={() => setSelected(row.id)}>
-              <span className="list-title">{row.title}</span>
-              <span className="list-meta">{stages[row.state] ?? row.state}
-                {row.score !== undefined && <> · {row.score}/100</>}</span>
+              <span className="list-title"><span>{row.title}</span>
+                {view === 'applications' && <time dateTime={row.updated_at}>{new Date(row.updated_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}</time>}
+              </span>
+              <span className="list-meta"><span className="stage" data-state={row.state}>{stages[row.state] ?? row.state}</span>
+                {row.score !== undefined && (view === 'applications' ? <span>{row.score}%</span> : <> · {row.score}/100</>)}</span>
             </button>)}
             <Pagination page={listPage} pages={Math.ceil(visible.length / pageSize)} label="Страницы списка"
               move={n => setSelected(visible[(n - 1) * pageSize].id)}/>
@@ -480,24 +501,34 @@ function VacancyDetails({ row, ready, busy, act, reload, edit }: {
     });
   };
   return <article className="card detail stack">
-    <div className="actions spread"><span className="pill">{stages[row.state] ?? row.state}</span>
-      {row.score !== undefined && <span className="match">{row.score}<small>/100</small></span>}</div>
-    <h2>{row.title}</h2>
-    <p>{[formats[row.work_format], row.salary_max_rub && `до ${row.salary_max_rub.toLocaleString('ru-RU')} ₽`].filter(Boolean).join(' · ')}</p>
-    <a href={row.url} target="_blank" rel="noreferrer">Открыть на HeadHunter</a>
+    <div className="letter-heading">
+      <span className="hh-logo">hh</span>
+      <div><h2>{row.title}</h2>
+        <p>{[formats[row.work_format], row.salary_max_rub && 'до ' + row.salary_max_rub.toLocaleString('ru-RU') + ' ₽'].filter(Boolean).join(' · ')}</p>
+      </div>
+      {row.score !== undefined && <span className="score-ring" aria-label={'Совпадение ' + row.score + '%'}
+        style={{ backgroundImage: 'conic-gradient(var(--green) ' + row.score + '%, var(--soft) 0)' }}><strong>{row.score}%</strong></span>}
+    </div>
+    <div className="actions spread">
+      <span className="pill stage" data-state={row.state}>{stages[row.state] ?? row.state}</span>
+      <a href={row.url} target="_blank" rel="noreferrer">Открыть на hh.ru <Icon name="open" size={15}/></a>
+    </div>
     {row.reason && <p className="notice">{row.reason}</p>}
     {row.gaps.length > 0 && <div><h3>Пробелы</h3><ul>{row.gaps.map((gap, i) => <li key={i}>{gap}</li>)}</ul></div>}
     {row.description && <details><summary>Описание вакансии</summary><p className="preserve">{row.description}</p></details>}
-    <label>Сопроводительное<textarea rows={8} maxLength={3000} readOnly={!editable} value={letter}
-      onChange={(event) => setLetter(event.target.value)} /></label>
+    <div className="actions spread">
+      <label htmlFor="cover-letter">Сопроводительное письмо</label>
+      {editable && <button className="plain" onClick={edit}>Изменить карточку <Icon name="edit" size={15}/></button>}
+    </div>
+    <textarea id="cover-letter" rows={7} maxLength={3000} readOnly={!editable} value={letter}
+      onChange={(event) => setLetter(event.target.value)} />
     {editable && <div className="actions">
+      <button className={ready ? 'secondary' : undefined} disabled={busy || !letter.trim()} onClick={() => updateLetter(false)}>Сохранить письмо</button>
       <button className="secondary" disabled={busy} onClick={() => void act(async () => {
         await api(prefix + '/draft', 'POST');
         await reload();
       })}>Проанализировать</button>
-      <button className="secondary" disabled={busy || !letter.trim()} onClick={() => updateLetter(false)}>Сохранить письмо</button>
       {ready && <button disabled={busy || !letter.trim()} onClick={() => updateLetter(true)}>Отправить отклик</button>}
-      <button className="plain" onClick={edit}>Изменить карточку</button>
     </div>}
   </article>;
 }

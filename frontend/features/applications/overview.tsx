@@ -6,7 +6,7 @@ import { Icon } from './visuals';
 import { Landscape } from './landscape';
 import { api } from './api';
 import { stages, type Vacancy, type Workspace } from './types';
-import type { CatalogVacancy } from './catalog';
+import { originalUrl, type CatalogVacancy } from './catalog';
 
 type Meeting = { id: string; title: string; date: string; time: string };
 function dateKey(day: Date) {
@@ -171,45 +171,135 @@ export function Calendar({ meetings, available, save, error, initialDay }: Retur
   const day = new Date(selected + 'T12:00');
   const month = (delta: number, date = 1) => new Date(day.getFullYear(), day.getMonth() + delta, date);
   const offset = (month(0).getDay() + 6) % 7;
-  return <div className="stack">
-    <section className="card editor stack">
-      <div className="actions spread">
-        <div className="actions"><button aria-label="Предыдущий месяц" className="icon-btn" onClick={() => setSelected(dateKey(month(-1)))}><Icon name="left"/></button>
-          <h2 className="date">{day.toLocaleDateString('ru-RU',{ month: 'long', year: 'numeric' })}</h2>
-          <button aria-label="Следующий месяц" className="icon-btn" onClick={() => setSelected(dateKey(month(1)))}><Icon name="right"/></button></div>
-        <div className="actions"><button className="secondary" onClick={() => setSelected(today)}>Сегодня</button>
-          <button disabled={!available} onClick={() => setEditor({ id: '', date: selected, time: '12:00', title: '' })}><Icon name="plus"/>Добавить встречу</button></div>
+  const agenda = meetings.filter(meeting => meeting.date === selected);
+  const now = new Date();
+  const upcoming = meetings.filter(meeting => meeting.date !== selected &&
+    new Date(meeting.date + 'T' + meeting.time) >= now).slice(0, 5);
+  return <>
+    <header className="page-header">
+      <h1>Собеседования</h1>
+      <button aria-label="Добавить встречу" disabled={!available}
+        onClick={() => setEditor({ id: '', date: selected, time: '12:00', title: '' })}>
+        <Icon name="plus"/><span>Добавить встречу</span>
+      </button>
+    </header>
+    <div className="section-grid">
+      <section className="card editor stack">
+        <div className="actions spread">
+          <div className="actions"><button aria-label="Предыдущий месяц" className="icon-btn" onClick={() => setSelected(dateKey(month(-1)))}><Icon name="left"/></button>
+            <h2 className="date">{day.toLocaleDateString('ru-RU',{ month: 'long', year: 'numeric' })}</h2>
+            <button aria-label="Следующий месяц" className="icon-btn" onClick={() => setSelected(dateKey(month(1)))}><Icon name="right"/></button></div>
+          <button className="secondary" onClick={() => setSelected(today)}>Сегодня</button>
+        </div>
+        <div className="month">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d) => <span key={d}>{d}</span>)}
+          {Array.from({ length: month(1,0).getDate() }, (_,i) => {
+            const date = dateKey(month(0,i+1));
+            return <button key={date} style={i ? undefined : {gridColumnStart: offset+1}} aria-pressed={date === selected}
+              data-event={meetings.some((m) => m.date === date)} onClick={() => setSelected(date)}>{i+1}</button>;
+          })}</div>
+        <small>Встречи сохраняются в этом браузере.</small>
+      </section>
+      <div className="stack">
+        {error && <p className="notice" role="alert">{error}</p>}
+        {editor && <form key={editor.id} className="card editor stack" onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const entry = { id: editor.id || crypto.randomUUID(), title: String(data.get('title')).trim(),
+            date: String(data.get('date')), time: String(data.get('time')) };
+          if (entry.title && save([...meetings.filter((m) => m.id !== entry.id), entry])) {
+            setEditor(undefined);
+            setSelected(entry.date);
+          }
+        }}>
+          <label>Компания и этап<input autoFocus name="title" defaultValue={editor.title} required pattern=".*\S.*" maxLength={150} /></label>
+          <div className="fields"><label>Дата<input type="date" name="date" defaultValue={editor.date} required/></label>
+            <label>Время<input name="time" type="time" defaultValue={editor.time} required/></label></div>
+          <div className="actions"><button>Сохранить</button><button type="button" className="secondary" onClick={() => setEditor(undefined)}>Отмена</button></div>
+        </form>}
+        <section className="card editor stack" aria-live="polite">
+          <h2>{today === selected && 'Сегодня, '}{day.toLocaleDateString('ru-RU', { day:'numeric', month:'long' })}</h2>
+          {!agenda.length && <p>На этот день встреч нет.</p>}
+          {agenda.map(m => <div className="agenda-item" key={m.id}>
+            <time>{m.time}</time><strong>{m.title}</strong>
+            <div className="actions">
+              <button className="icon-btn" aria-label={'Изменить встречу ' + m.title} onClick={() => setEditor(m)}><Icon name="edit" size={17}/></button>
+              <button className="icon-btn" aria-label={'Удалить встречу ' + m.title} onClick={() => {
+                if (window.confirm('Удалить встречу?') && save(meetings.filter(item => item.id !== m.id)) && editor?.id === m.id) setEditor(undefined);
+              }}><Icon name="trash" size={17}/></button>
+            </div>
+          </div>)}
+        </section>
+        {upcoming.length > 0 && <section className="card editor next-meetings">
+          <h2>Ближайшие встречи</h2>
+          {upcoming.map(m => <button key={m.id} className="plain agenda-item" onClick={() => setSelected(m.date)}>
+            <time dateTime={m.date + 'T' + m.time}>{m.time}
+              <small>{new Date(m.date + 'T12:00').toLocaleDateString('ru-RU', { day:'numeric', month:'short' })}</small>
+            </time>
+            <strong>{m.title}</strong><Icon name="right" size={16}/>
+          </button>)}
+        </section>}
       </div>
-      <div className="month">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d) => <span key={d}>{d}</span>)}
-        {Array.from({ length: month(1,0).getDate() }, (_,i) => {
-          const date = dateKey(month(0,i+1));
-          return <button key={date} style={i ? undefined : {gridColumnStart: offset+1}} aria-pressed={date === selected}
-            data-event={meetings.some((m) => m.date === date)} onClick={() => setSelected(date)}>{i+1}</button>;
-        })}</div>
-      {error && <p role="alert">{error}</p>}
-      {editor && <form key={editor.id} className="stack notice" onSubmit={(event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        const entry = { id: editor.id || crypto.randomUUID(), title: String(data.get('title')).trim(),
-          date: String(data.get('date')), time: String(data.get('time')) };
-        if (entry.title && save([...meetings.filter((m) => m.id !== entry.id), entry])) {
-          setEditor(undefined);
-          setSelected(entry.date);
-        }
-      }}>
-        <label>Компания и этап<input name="title" defaultValue={editor.title} required pattern=".*\S.*" maxLength={150} /></label>
-        <div className="fields"><label>Дата<input type="date" name="date" defaultValue={editor.date} required/></label>
-          <label>Время<input name="time" type="time" defaultValue={editor.time} required/></label></div>
-        <div className="actions"><button>Сохранить</button><button type="button" className="secondary" onClick={() => setEditor(undefined)}>Отмена</button></div>
-      </form>}
-      <h3>{day.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})}</h3>
-      {!meetings.some((m) => m.date === selected) && <p>На этот день встреч нет.</p>}
-      {meetings.filter((m) => m.date === selected).map((m) => <div key={m.id} className="actions spread">
-        <strong>{m.time} · {m.title}</strong><div className="actions"><button className="secondary" onClick={() => setEditor(m)}>Изменить</button>
-          <button className="plain" onClick={() => { if (window.confirm('Удалить встречу?') && save(meetings.filter((item) => item.id !== m.id))) setEditor(undefined); }}>Удалить</button></div>
-      </div>)}
-    </section>
-  </div>;
+    </div>
+  </>;
+}
+
+const salaryRanges = [
+  { min: 0, label: 'до 100' }, { min: 100000, label: '100 – 149' },
+  { min: 150000, label: '150 – 199' }, { min: 200000, label: '200 – 249' },
+  { min: 250000, label: '250 – 299' }, { min: 300000, label: 'от 300' },
+];
+
+function SalaryOverview({ rows }: { rows: CatalogVacancy[] }) {
+  const sample = rows.filter(row => row.currency === 'RUB').slice(0, 24)
+    .map(row => ({ row, amount: row.salary_from || row.salary || row.salary_to || 0 }))
+    .filter(item => item.amount > 0).sort((a, b) => a.amount - b.amount);
+  if (!sample.length) return <section className="card zero">
+    <Icon name="market" size={32}/><h2>Пока нет данных о зарплатах</h2><p>Попробуй другой запрос или убери город.</p>
+  </section>;
+
+  const middle = Math.floor(sample.length / 2);
+  const median = Math.round((sample[middle].amount + sample[Math.floor((sample.length - 1) / 2)].amount) / 2);
+  const bars = salaryRanges.map(({ min, label }, index) => {
+    const max = salaryRanges[index + 1]?.min ?? Infinity;
+    return { label, highlighted: median >= min && median < max,
+      count: sample.filter(({ amount }) => amount >= min && amount < max).length };
+  });
+  const peak = Math.max(...bars.map(bar => bar.count));
+  const rubles = (value: number) => value.toLocaleString('ru-RU') + ' ₽';
+  return <>
+    <div className="card market-stats">
+      <span>Вакансии<strong>{sample.length}</strong></span>
+      <span>Минимум<strong>{rubles(sample[0].amount)}</strong></span>
+      <span className="median">Медиана<strong>{rubles(median)}</strong></span>
+      <span>Максимум<strong>{rubles(sample[sample.length - 1].amount)}</strong></span>
+    </div>
+    <div className="section-grid">
+      <section className="card editor salary-chart">
+        <h2>Распределение зарплат</h2>
+        <div className="actions spread"><small>Зарплата, тыс. ₽</small><small>Вакансии</small></div>
+        {bars.map(bar => <div key={bar.label} className="salary-bar" data-highlight={bar.highlighted}>
+          <span>{bar.label}</span>
+          <span className="bar-track"><span style={{ width: (100 * bar.count / peak) + '%' }}/></span>
+          <strong>{bar.count}</strong>
+        </div>)}
+        <small>Диапазон медианы — {bars.find(bar => bar.highlighted)?.label} тыс. ₽</small>
+      </section>
+      <section className="card editor salary-sample">
+        <h2>Вакансии в выборке</h2>
+        {sample.slice(-5).reverse().map(({ row, amount }) => {
+          const url = originalUrl(row.link);
+          const prefix = row.salary_from ? 'от ' : row.salary ? '' : 'до ';
+          return <div key={row.id}>
+            <span>{url ? <a href={url.href} target="_blank" rel="noreferrer">{row.title}</a> : row.title}
+              {row.city && <small>{row.city}</small>}</span>
+            <strong>{prefix}{rubles(amount)}</strong>
+          </div>;
+        })}
+        <a href="#vacancies">Смотреть вакансии <Icon name="right" size={16}/></a>
+      </section>
+    </div>
+    <small>До 24 последних вакансий с зарплатой. Берём нижнюю границу, а если её нет — точную сумму или верхнюю границу. Налоги не пересчитываем.</small>
+  </>;
 }
 
 export function Market() {
@@ -219,29 +309,21 @@ export function Market() {
   useEffect(() => {
     let current = true;
     setStatus('Загружаем данные…');
-    void api<{vacancies: CatalogVacancy[]}>('vacancies?' + new URLSearchParams({ ...filter, search_field: 'title', min_salary:'1', currency:'RUB' }))
+    void api<{vacancies: CatalogVacancy[]}>('vacancies?' + new URLSearchParams({ ...filter, search_field: 'title', items_per_page: '24', sort: 'date_desc', min_salary:'1', currency:'RUB' }))
       .then(({vacancies}) => { if (current) { setRows(vacancies); setStatus(''); } })
       .catch(() => { if (current) setStatus('Не удалось загрузить данные. Повтори поиск.'); });
     return () => { current = false; };
   }, [filter]);
-  const values = rows.filter((r) => r.currency === 'RUB').map((r) => r.salary_from || r.salary || r.salary_to || 0).filter(Boolean).sort((a,b) => a-b);
-  const median = Math.round(((values[Math.floor(values.length/2)] || 0) + (values[Math.ceil(values.length/2)-1] || 0))/2);
   return <div className="stack">
     <form className="card filter-bar" onSubmit={(event) => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       setFilter({q: String(data.get('q')), city: String(data.get('city'))});
     }}>
-      <label>Профессия<input name="q" maxLength={200} placeholder="Например, разработчик"/></label>
-      <label>Город<input name="city" maxLength={120} placeholder="Все города"/></label><button>Показать</button>
+      <label><Icon name="vacancies"/><input name="q" aria-label="Профессия" maxLength={200} placeholder="Профессия"/></label>
+      <label><Icon name="pin"/><input name="city" aria-label="Город" maxLength={120} placeholder="Город"/></label>
+      <button>Показать</button>
     </form>
-    <section className="card editor stack"><h2>Зарплаты в рублях</h2>
-      <p>До 24 последних вакансий с зарплатой. Берём нижнюю границу, а если её нет — точную сумму или верхнюю границу. Суммы до и после налогов не пересчитываем.</p>
-      {status ? <p role="status">{status}</p> : values.length ?
-        <><div className="market-stats">{[['Вакансии', values.length],['Минимум', values[0]], ['Медиана', median], ['Максимум', values.at(-1)]].map(([label, amount]) =>
-          <span key={label}>{label}<strong>{amount?.toLocaleString('ru-RU')}</strong></span>)}</div>
-          <div className="bars">{values.map((n,i) => <span key={i} style={{height: n / values[values.length-1] * 100 + '%'}} title={n.toLocaleString('ru-RU') + ' ₽'}/>)}</div></>
-        : <div className="zero"><Icon name="market" size={32}/><h3>Пока нет данных о зарплатах</h3><p>Попробуй другой запрос или убери город.</p></div>}
-    </section>
+    {status ? <p role="status">{status}</p> : <SalaryOverview rows={rows}/>}
   </div>;
 }

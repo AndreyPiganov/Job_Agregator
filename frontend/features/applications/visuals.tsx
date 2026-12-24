@@ -3,6 +3,10 @@
 import { useEffect, useState } from 'react';
 
 const paths = {
+  attention: 'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 7v6m0 3v.1',
+  copy: 'M9 8h10q2 0 2 2v9q0 2-2 2H10q-2 0-2-2V10q0-2 1-2ZM15 5V4q0-1-2-1H5q-2 0-2 2v8q0 2 2 2',
+  edit: 'M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4',
+  trash: 'M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7',
   today: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z',
   vacancies: 'M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 1 0 0 15ZM16 16l5 5',
   applications: 'm3 10 18-7-7 18-3-8-8-3Zm8 3L21 3',
