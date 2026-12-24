@@ -10,7 +10,7 @@ export function telegramCallback() {
   const state = params.get('state');
   if (!state || (!params.has('code') && !params.has('error')) || !sessionStorage.getItem(stateKey)) return;
   const expected = sessionStorage.getItem(stateKey);
-  history.replaceState(history.state, '', '/#platforms');
+  history.replaceState(history.state, '', '/#settings');
   if (state !== expected) return Promise.reject(new Error('Не удалось подтвердить запрос Telegram.'));
   sessionStorage.removeItem(stateKey);
   const code = params.get('code');
@@ -18,8 +18,8 @@ export function telegramCallback() {
   return api(endpoint, 'POST', { state, code });
 }
 
-export function OtherPlatforms({ workspace, busy, act }: WorkspacePanelProps) {
-  const connected = workspace.connections.telegram_connected;
+export function TelegramLogin({ workspace, busy, act }: WorkspacePanelProps) {
+  if (workspace.connections.telegram_connected) return null;
   const { telegram_oidc_available: oauth, telegram_bot_available: bot } = workspace.connections;
   function connect() {
     void act(async () => {
@@ -35,15 +35,19 @@ export function OtherPlatforms({ workspace, busy, act }: WorkspacePanelProps) {
     <section className="card editor stack">
       <div className="actions spread">
         <h2 className="platform-name"><span className="tg-logo"><Icon name="applications" size={19}/></span>Telegram</h2>
-        <span className="pill">{connected ? 'Подключено' : 'Не подключено'}</span>
+        <span className="pill">Не подключено</span>
       </div>
       <p>Получай уведомления об откликах и приглашениях в Telegram.</p>
       <div className="actions">
-        {!connected && <button type="button" disabled={busy || !oauth} onClick={connect}>Войти через Telegram <Icon name="open" size={16}/></button>}
-        {(connected || bot) && <a href="#settings">{connected ? 'Управлять уведомлениями' : 'Подключить через бота'}</a>}
+        {oauth && <button type="button" disabled={busy} onClick={connect}>Войти через Telegram <Icon name="open" size={16}/></button>}
       </div>
-      {!connected && !oauth && <small>Вход через Telegram пока не настроен.</small>}
+      {!oauth && <small>{bot ? 'Доступна привязка через бота ниже.' : 'Вход через Telegram пока не настроен.'}</small>}
     </section>
+  </>;
+}
+
+export function OtherPlatforms() {
+  return <>
     <section className="card editor stack">
       <div className="actions spread">
         <h2 className="platform-name"><span className="platform-logo geek-mark" aria-hidden="true">GJ</span>GeekJob</h2>

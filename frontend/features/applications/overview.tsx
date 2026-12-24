@@ -127,9 +127,9 @@ export function Overview({ workspace, ready, meetings, openRules, openVacancies,
           <a className="line" href="#platforms"><span className="hh-logo">hh</span>
             <span>HeadHunter<small>{connections.hh_connected ? 'Резюме на HH — ' + connections.hh_resume_ids.length : 'Отклики и импорт резюме'}</small></span>
             <span className={connections.hh_connected ? 'positive' : ''}>{connections.hh_connected ? 'Подключено' : 'Подключить'}</span><Icon name="right" size={17}/></a>
-          <a className="line" href="#settings"><span className="tg-logo"><Icon name="applications" size={18}/></span>
-            <span>Telegram<small>Уведомления об откликах</small></span>
-            <span className={connections.telegram_connected ? 'positive' : ''}>{connections.telegram_connected ? 'Подключено' : 'Подключить'}</span><Icon name="right" size={17}/></a>
+          <a className="line" href="#platforms"><span className="tile"><Icon name="briefcase" size={18}/></span>
+            <span>Хабр Карьера<small>Вакансии в IT</small></span>
+            <span className={connections.habr_connected ? 'positive' : ''}>{connections.habr_connected ? 'Подключено' : 'Подключить'}</span><Icon name="right" size={17}/></a>
         </section>
         <section className="card block">
           <div className="actions spread"><h2>{attention.length ? 'Требуют внимания' : 'Последние вакансии'}</h2><a href="#vacancies" onClick={openVacancies}>К ленте <Icon name="right" size={15}/></a></div>

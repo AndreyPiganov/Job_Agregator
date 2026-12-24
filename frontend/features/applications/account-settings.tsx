@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { Identity } from './spectrum';
 import { Icon } from './visuals';
 import { api } from './api';
+import { TelegramLogin } from './platforms';
 import { ConnectionCard } from './settings';
 import { stages, type Workspace, type WorkspacePanelProps } from './types';
 
@@ -47,13 +48,32 @@ export function AccountSettings({ name, workspace, busy, act, reload, updateWork
     });
   }
 
+  const muted = notifications.every(item => disabled.includes(item.id));
+  function toggleAll() {
+    setDisabled(current => [
+      ...current.filter(value => !notifications.some(item => item.id === value)),
+      ...(muted ? [] : notifications.map(item => item.id)),
+    ]);
+    setSaved(false);
+  }
+
   return <div className="section-grid account-layout">
     <div className="stack">
-      <ConnectionCard {...{ workspace, busy, act, reload }} provider="telegram">
+      <TelegramLogin {...{ workspace, busy, act, reload }}/>
+      {!workspace.connections.telegram_connected && workspace.connections.telegram_bot_available &&
+        <details className="card editor"><summary>Подключить через бота Telegram</summary>
+          <ConnectionCard {...{ workspace, busy, act, reload }} provider="telegram"/>
+        </details>}
+      <section className="card editor stack">
+        <div className="actions spread">
+          <h2>Уведомления в Telegram</h2>
+          <button type="button" className="plain" disabled={busy} onClick={toggleAll}>{muted ? 'Включить все' : 'Выключить все'}</button>
+        </div>
+        {!workspace.connections.telegram_connected && <p>Выбери события заранее. Уведомления начнут приходить после привязки Telegram.</p>}
         <form className="stack" onSubmit={save}>
-          <fieldset className="notification-fields">
-            <legend>События</legend>
-            {notifications.map(({ id, title, description }) => <label className="notification-option" key={id}>
+          {['Отклики', 'Переписка и встречи'].map((group, index) => <fieldset key={group} className="notification-fields">
+            <legend>{group}</legend>
+            {notifications.filter(item => (item.id === 'invitation') === (index === 1)).map(({ id, title, description }) => <label className="notification-option" key={id}>
               <span>{title}<small>{description}</small></span>
               <input type="checkbox" checked={!disabled.includes(id)} disabled={busy}
                 onChange={(event) => {
@@ -62,13 +82,14 @@ export function AccountSettings({ name, workspace, busy, act, reload, updateWork
                   setSaved(false);
                 }} />
             </label>)}
-          </fieldset>
+          </fieldset>)}
           <div className="actions">
             <button type="submit" disabled={busy || !changed}>Сохранить уведомления</button>
             {saved && <span role="status">Настройки сохранены</span>}
           </div>
         </form>
-      </ConnectionCard>
+      </section>
+      {workspace.connections.telegram_connected && <ConnectionCard {...{ workspace, busy, act, reload }} provider="telegram"/>}
     </div>
     <div className="stack">
       <section className="card editor stack">
@@ -89,8 +110,8 @@ export function AccountSettings({ name, workspace, busy, act, reload, updateWork
       </section>
       <section className="card editor stack">
         <h2>Интеграции</h2>
-        <p>В CSV попадут отклики из последних 100 карточек панели, включая черновики.</p>
-        <ExportApplications workspace={workspace} />
+        <details><summary>Выгрузка для CRM и таблиц</summary><p>В CSV попадут отклики из последних 100 карточек панели, включая черновики.</p>
+        <ExportApplications workspace={workspace} /></details>
       </section>
     </div>
   </div>;

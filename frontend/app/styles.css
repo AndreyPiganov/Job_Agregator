@@ -427,6 +427,13 @@ body:has(.resume-dialog[open]) { overflow:hidden }
 .reply-panel summary:hover { color:var(--accent) }
 .reply-panel .pill { margin-left:6px }
 .reply-item { background:var(--soft); padding:16px; border-radius:12px; gap:10px }
+.notification-fields { padding:0; border:0; min-width:0 }
+.notification-fields legend { color:var(--accent); font-size:13px }
+.view-settings .narrow { max-width:860px }
+.view-settings details p { margin-bottom:14px }
+.view-settings .notification-option input { margin-right:0 }
+.view-settings .stack .card { min-width:0 }
+
 /* Catalog filters */
 .facet { padding:0; min-width:0; border:0 }
 .facet legend { padding:0; margin-bottom:9px }

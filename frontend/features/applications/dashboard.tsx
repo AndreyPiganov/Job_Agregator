@@ -138,8 +138,6 @@ export function Dashboard() {
     }
   }, [reload]);
 
-  useEffect(() => { void reload(); }, [reload]);
-
   useEffect(() => {
     function syncView() {
       const section = window.location.hash.slice(1);
@@ -158,11 +156,13 @@ export function Dashboard() {
     const callback = telegramCallback();
     syncView();
     if (callback) {
-      void callback.then(reload).catch((error:Error) => setMessage(error.message));
+      void callback.catch((error:Error) => setMessage(error.message)).finally(reload);
+    } else {
+      void reload();
     }
     window.addEventListener('hashchange', syncView);
     return () => window.removeEventListener('hashchange', syncView);
-  }, []);
+  }, [reload]);
 
   async function act(action: () => Promise<void>) {
     setBusy(true);
@@ -377,7 +377,7 @@ export function Dashboard() {
             <h2>Подключения</h2>
             <ConnectionCard {...panel} provider="hh" />
             <div className="habr-source"><HabrConnectionCard {...panel} /></div>
-            <OtherPlatforms {...panel} />
+            <OtherPlatforms />
           </section>
           <RulesSummary settings={workspace.settings} edit={() => setPlatformTab('rules')} />
         </div>}
