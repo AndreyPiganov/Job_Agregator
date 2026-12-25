@@ -133,6 +133,9 @@ message CreateVacancyRequest {
   optional double salary_to = 8 [(buf.validate.field).double = {gte: 0 finite: true}];
   optional string currency = 9 [(buf.validate.field).string.pattern = "^[A-Z]{3}$"];
   optional bool salary_gross = 10;
+  optional string work_format = 11 [(buf.validate.field).string = {in: ["remote", "office", "hybrid"]}];
+  optional string experience = 12 [(buf.validate.field).string = {in: ["none", "1_3", "3_6", "6_plus"]}];
+  optional string employment = 13 [(buf.validate.field).string = {in: ["full", "part", "project", "intern"]}];
 }
 
 message CreateVacancyResponse {
@@ -198,4 +201,7 @@ message Vacancy {
   optional double salary_to = 12;
   optional string currency = 13;
   optional bool salary_gross = 14;
+  optional string work_format = 15;
+  optional string experience = 16;
+  optional string employment = 17;
 }

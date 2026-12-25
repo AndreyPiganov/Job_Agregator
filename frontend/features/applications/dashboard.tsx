@@ -9,6 +9,7 @@ import { Pagination } from './pagination';
 import { ExportApplications } from './account-settings';
 import { api, SessionExpired } from './api';
 import { VacancyCatalog, type CatalogVacancy } from './catalog';
+import { VacancyBadges, VacancyDescription } from './vacancy-view';
 import { ResumesPanel } from './resumes';
 import { formats, stages, type Vacancy, type Workspace } from './types';
 import { AccountSettings } from './account-settings';
@@ -478,7 +479,7 @@ function VacancyForm({ vacancy, catalogVacancy, busy, save }: {
     <div className="fields">
       <label>Верхняя граница зарплаты, ₽<input name="salary" type="number" min={0} max={10_000_000}
         defaultValue={vacancy?.salary_max_rub || (catalogSalary && catalogSalary <= 10_000_000 ? Math.floor(catalogSalary) : undefined)} /></label>
-      <label>Формат<select name="format" defaultValue={vacancy?.work_format ?? 'unknown'}>
+      <label>Формат<select name="format" defaultValue={vacancy?.work_format ?? catalogVacancy?.work_format ?? 'unknown'}>
         {Object.entries(formats).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select></label>
     </div>
@@ -506,7 +507,10 @@ function VacancyDetails({ row, ready, busy, act, reload, edit, sourceBelow }: {
     <div className="letter-heading">
       <span className="hh-logo">hh</span>
       <div><h2>{row.title}</h2>
-        <p>{[formats[row.work_format], row.salary_max_rub && 'до ' + row.salary_max_rub.toLocaleString('ru-RU') + ' ₽'].filter(Boolean).join(' · ')}</p>
+        <div className="actions">
+          <VacancyBadges row={{ work_format: row.work_format }} />
+          {row.salary_max_rub > 0 && <p>{'до ' + row.salary_max_rub.toLocaleString('ru-RU') + ' ₽'}</p>}
+        </div>
       </div>
       {row.score !== undefined && <span className="score-ring" aria-label={'Совпадение ' + row.score + '%'}
         style={{ backgroundImage: 'conic-gradient(var(--green) ' + row.score + '%, var(--soft) 0)' }}><strong>{row.score}%</strong></span>}
@@ -517,7 +521,7 @@ function VacancyDetails({ row, ready, busy, act, reload, edit, sourceBelow }: {
     </div>
     {row.reason && <p className="notice">{row.reason}</p>}
     {row.gaps.length > 0 && <div><h3>Пробелы</h3><ul>{row.gaps.map((gap, i) => <li key={i}>{gap}</li>)}</ul></div>}
-    {row.description && <details><summary>Описание вакансии</summary><p className="preserve">{row.description}</p></details>}
+    {row.description && <details><summary>Описание вакансии</summary><div className="saved-vacancy-desc"><VacancyDescription description={row.description}/></div></details>}
     <div className="actions spread">
       <label htmlFor="cover-letter">Сопроводительное письмо</label>
       {editable && <button className="plain" onClick={edit}>Изменить карточку <Icon name="edit" size={15}/></button>}

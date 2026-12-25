@@ -94,14 +94,40 @@ export async function inHabrBrowser(state, action) {
 
 /** Проверяет, не заблокирован ли вход (капча, редирект на логин и т.п.). */
 async function blocked(page, response) {
-  const path = new URL(page.url()).pathname;
+  const url = new URL(page.url());
+  // Без входа Habr уводит на account.habr.com (/ru/ident/<токен>), поэтому сам этот домен означает, что входа нет.
+  const onAccountLogin = /(^|\.)account\.habr\.(?:com|ru)$/i.test(url.hostname);
+  // Значок невидимой reCAPTCHA на career.habr.com виден всегда, поэтому капчей считаем только видимую проверку
+  // (Yandex SmartCaptcha на форме входа) и поля капчи.
+  const captchaVisible = await page
+    .locator('input[name*="captcha"], iframe[src*="smartcaptcha"], [data-qa*="captcha"]')
+    .first()
+    .isVisible();
   return (
     response?.status() === 401 ||
     response?.status() === 403 ||
     response?.status() === 429 ||
-    /captcha|\/login|\/ident\/in|\/auth\//i.test(path) ||
-    (await page.locator('input[name*="captcha"], iframe[src*="captcha"], [data-qa*="captcha"]').first().isVisible())
+    onAccountLogin ||
+    /captcha|\/login|\/ident\/in|\/auth\//i.test(url.pathname) ||
+    captchaVisible
   );
+}
+
+/**
+ * Подтверждает вход: /profile доступен только авторизованному пользователю,
+ * без сессии Habr перенаправляет на форму входа account.habr.com.
+ * Кнопки «Войти» на странице тоже означают, что входа нет.
+ */
+async function habrSignedIn(page) {
+  const response = await page
+    .goto(habrCareerOrigin + '/profile', { waitUntil: 'domcontentloaded', timeout: 15_000 })
+    .catch(() => undefined);
+  if (!response?.ok() || (await blocked(page, response))) return false;
+  if (new URL(page.url()).origin !== habrCareerOrigin) return false;
+  const loginControls = await page
+    .locator('#ident-form, a[href*="/users/auth/tmid"], [data-sign-in]')
+    .count();
+  return loginControls === 0;
 }
 
 /**
@@ -156,27 +182,18 @@ export async function finishHabrLogin(session, email, password) {
     await submitButton.waitFor({ state: 'visible', timeout: 5_000 });
     await submitButton.click();
 
-    // Ждём ухода со страницы входа (любой редирект после успешного входа).
-    await page
-      .waitForFunction(() => !location.pathname.includes('/ident/in') && !location.pathname.includes('/login'), {
-        timeout: 20_000,
-      })
-      .catch(() => undefined);
+    // Ждём ухода с account.habr.com после успешного входа либо сообщения об ошибке на форме.
+    // Страница формы имеет путь /ru/ident/<токен>, поэтому проверяем именно домен.
+    await Promise.race([
+      page.waitForURL((url) => url.hostname !== 'account.habr.com', { timeout: 20_000 }).catch(() => undefined),
+      page
+        .getByText(/Необходимо пройти капчу|Неверн|неправильн|Некорректн/i)
+        .first()
+        .waitFor({ state: 'visible', timeout: 20_000 }).catch(() => undefined),
+    ]).catch(() => undefined);
 
-    // Переходим на карьеру и проверяем, что вход подтверждён.
-    const response = await page.goto(habrCareerOrigin + '/', { waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => undefined);
-
-    const signedIn =
-      (await page.getByText('Выйти', { exact: true }).count()) > 0 ||
-      (await page.locator('[data-qa*="user"], .header__user, .user-auth-menu--appearance-desktop [href*="/users/"]').count()) > 0;
-
-    const valid =
-      response?.ok() &&
-      !blocked(page, response) &&
-      new URL(page.url()).origin === habrCareerOrigin &&
-      signedIn;
-
-    if (!valid) {
+    // Проверяем, что вход действительно выполнен, и только тогда сохраняем сессию.
+    if (!(await habrSignedIn(page))) {
       throw new Error('Unconfirmed account');
     }
 
@@ -189,10 +206,5 @@ export async function finishHabrLogin(session, email, password) {
 
 /** Проверяет сохранённую сессию: открывает карьеру и подтверждает вход. */
 export async function verifyHabrAccount(page) {
-  const response = await page.goto(habrCareerOrigin + '/', { waitUntil: 'domcontentloaded' });
-  if (!response?.ok() || blocked(page, response)) return false;
-  return (
-    (await page.getByText('Выйти', { exact: true }).count()) > 0 ||
-    (await page.locator('.header__user, [data-qa*="user-menu"]').count()) > 0
-  );
+  return habrSignedIn(page);
 }

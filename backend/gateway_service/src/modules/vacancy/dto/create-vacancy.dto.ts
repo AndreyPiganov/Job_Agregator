@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateVacancyDto {
@@ -61,6 +61,21 @@ export class CreateVacancyDto {
   @IsOptional()
   @IsBoolean()
   salary_gross?: boolean;
+
+  @ApiPropertyOptional({ description: 'Work format', enum: ['remote', 'office', 'hybrid'], example: 'remote' })
+  @IsOptional()
+  @IsIn(['remote', 'office', 'hybrid'])
+  work_format?: string;
+
+  @ApiPropertyOptional({ description: 'Required experience level', enum: ['none', '1_3', '3_6', '6_plus'], example: '1_3' })
+  @IsOptional()
+  @IsIn(['none', '1_3', '3_6', '6_plus'])
+  experience?: string;
+
+  @ApiPropertyOptional({ description: 'Employment type', enum: ['full', 'part', 'project', 'intern'], example: 'full' })
+  @IsOptional()
+  @IsIn(['full', 'part', 'project', 'intern'])
+  employment?: string;
 
   @ApiProperty({
     description: 'Link to the original vacancy',

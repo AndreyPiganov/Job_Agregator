@@ -236,11 +236,32 @@ func posting(doc *html.Node, path string) (entity.Vacancy, error) {
 			Title, Description      string
 			HiringOrganization      struct{ Name string }
 			JobLocation, BaseSalary json.RawMessage
+			JobLocationType         string          `json:"jobLocationType"`
+			EmploymentType          json.RawMessage `json:"employmentType"`
 		}
 		if json.Unmarshal([]byte(n.FirstChild.Data), &job) != nil || job.Kind != "JobPosting" {
 			continue
 		}
 		v := entity.Vacancy{Title: job.Title, CompanyName: job.HiringOrganization.Name, Description: job.Description, Link: origin + path, City: city(job.JobLocation)}
+		if job.JobLocationType != "" {
+			v.WorkFormat = mapping.NormalizeWorkFormat(job.JobLocationType)
+		}
+		if len(job.EmploymentType) > 0 {
+			var single string
+			if json.Unmarshal(job.EmploymentType, &single) == nil {
+				v.Employment = mapping.NormalizeEmployment(single)
+			} else {
+				var many []string
+				if json.Unmarshal(job.EmploymentType, &many) == nil {
+					for _, item := range many {
+						if norm := mapping.NormalizeEmployment(item); norm != nil {
+							v.Employment = norm
+							break
+						}
+					}
+				}
+			}
+		}
 		var salary struct {
 			Currency string
 			Value    struct {

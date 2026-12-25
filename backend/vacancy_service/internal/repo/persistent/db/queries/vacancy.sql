@@ -27,8 +27,8 @@ RETURNING "id";
 -- name: UpsertVacancy :one
 -- Upsert means: insert if link is new, update if link already exists.
 -- This is important for parser imports where the same vacancy can be seen repeatedly.
-INSERT INTO "Vacancy" ("title", "description", "companyId", "salary", "link", "city", "updatedAt", salary_from, salary_to, salary_currency, salary_gross)
-VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP, $7, $8, $9, $10)
+INSERT INTO "Vacancy" ("title", "description", "companyId", "salary", "link", "city", "updatedAt", salary_from, salary_to, salary_currency, salary_gross, work_format, experience, employment)
+VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT ("link") DO UPDATE SET
     "title" = EXCLUDED."title",
     "description" = EXCLUDED."description",
@@ -38,6 +38,9 @@ ON CONFLICT ("link") DO UPDATE SET
     salary_to = EXCLUDED.salary_to,
     salary_currency = EXCLUDED.salary_currency,
     salary_gross = EXCLUDED.salary_gross,
+    work_format = EXCLUDED.work_format,
+    experience = EXCLUDED.experience,
+    employment = EXCLUDED.employment,
     "city" = EXCLUDED."city",
     "updatedAt" = CURRENT_TIMESTAMP
 RETURNING
@@ -50,6 +53,9 @@ RETURNING
     salary_to,
     salary_currency,
     salary_gross,
+    work_format,
+    experience,
+    employment,
     "link" AS link,
     "city" AS city,
     "createdAt" AS created_at,

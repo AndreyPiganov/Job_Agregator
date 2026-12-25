@@ -27,6 +27,9 @@ ALTER TABLE "Vacancy" ADD COLUMN IF NOT EXISTS salary_from DOUBLE PRECISION;
 ALTER TABLE "Vacancy" ADD COLUMN IF NOT EXISTS salary_to DOUBLE PRECISION;
 ALTER TABLE "Vacancy" ADD COLUMN IF NOT EXISTS salary_currency VARCHAR(3);
 ALTER TABLE "Vacancy" ADD COLUMN IF NOT EXISTS salary_gross BOOLEAN;
+ALTER TABLE "Vacancy" ADD COLUMN IF NOT EXISTS work_format VARCHAR(16);
+ALTER TABLE "Vacancy" ADD COLUMN IF NOT EXISTS experience VARCHAR(16);
+ALTER TABLE "Vacancy" ADD COLUMN IF NOT EXISTS employment VARCHAR(16);
 
 -- With this index, UpsertVacancy can update the existing row instead of duplicating it.
 CREATE UNIQUE INDEX IF NOT EXISTS "Vacancy_link_key" ON "Vacancy"("link");

@@ -85,6 +85,9 @@ export interface CreateVacancyRequest {
   salary_to?: number | undefined;
   currency?: string | undefined;
   salary_gross?: boolean | undefined;
+  work_format?: string | undefined;
+  experience?: string | undefined;
+  employment?: string | undefined;
 }
 
 export interface CreateVacancyResponse {
@@ -125,6 +128,9 @@ export interface Vacancy {
   salary_to?: number | undefined;
   currency?: string | undefined;
   salary_gross?: boolean | undefined;
+  work_format?: string | undefined;
+  experience?: string | undefined;
+  employment?: string | undefined;
 }
 
 export const JOBAGGREGATOR_VACANCY_V1_PACKAGE_NAME = "jobaggregator.vacancy.v1";

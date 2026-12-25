@@ -1,6 +1,7 @@
 package persistent
 
 import (
+	"regexp"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -9,7 +10,47 @@ import (
 	"vacancy_service/internal/repo/persistent/db"
 )
 
+type patternRule struct {
+	value string
+	re    *regexp.Regexp
+}
+
+var (
+	inferredWorkRules = []patternRule{
+		{value: "hybrid", re: regexp.MustCompile("(?i)" + workPatterns["hybrid"])},
+		{value: "remote", re: regexp.MustCompile("(?i)" + workPatterns["remote"])},
+		{value: "office", re: regexp.MustCompile("(?i)" + workPatterns["office"])},
+	}
+	inferredExperienceRules = []patternRule{
+		{value: "6_plus", re: regexp.MustCompile("(?i)" + experiencePatterns["6_plus"])},
+		{value: "3_6", re: regexp.MustCompile("(?i)" + experiencePatterns["3_6"])},
+		{value: "1_3", re: regexp.MustCompile("(?i)" + experiencePatterns["1_3"])},
+		{value: "none", re: regexp.MustCompile("(?i)" + experiencePatterns["none"])},
+	}
+	inferredEmploymentRules = []patternRule{
+		{value: "intern", re: regexp.MustCompile("(?i)" + employmentPatterns["intern"])},
+		{value: "part", re: regexp.MustCompile("(?i)" + employmentPatterns["part"])},
+		{value: "project", re: regexp.MustCompile("(?i)" + employmentPatterns["project"])},
+		{value: "full", re: regexp.MustCompile("(?i)" + employmentPatterns["full"])},
+	}
+)
+
+func resolveAttribute(stored pgtype.Text, text string, rules []patternRule) *string {
+	if stored.Valid && stored.String != "" {
+		v := stored.String
+		return &v
+	}
+	for _, rule := range rules {
+		if rule.re.MatchString(text) {
+			v := rule.value
+			return &v
+		}
+	}
+	return nil
+}
+
 func toDomainVacancy(v db.Vacancy) entity.Vacancy {
+	combined := v.Title + " " + v.Description
 	return entity.Vacancy{
 		ID:          int64(v.ID),
 		Title:       v.Title,
@@ -20,6 +61,9 @@ func toDomainVacancy(v db.Vacancy) entity.Vacancy {
 		SalaryTo:    floatFromDB(v.SalaryTo),
 		Currency:    textFromDB(v.SalaryCurrency),
 		SalaryGross: boolFromDB(v.SalaryGross),
+		WorkFormat:  resolveAttribute(v.WorkFormat, combined, inferredWorkRules),
+		Experience:  resolveAttribute(v.Experience, combined, inferredExperienceRules),
+		Employment:  resolveAttribute(v.Employment, combined, inferredEmploymentRules),
 		Link:        v.Link,
 		City:        v.City,
 		CreatedAt:   timeFromPgTimestamp(v.CreatedAt),
@@ -34,6 +78,7 @@ func vacancyFromJoinRow(v db.Vacancy, c db.Company) entity.Vacancy {
 }
 
 func vacancyFromUpsertRow(row db.UpsertVacancyRow) entity.Vacancy {
+	combined := row.Title + " " + row.Description
 	return entity.Vacancy{
 		ID:          int64(row.ID),
 		Title:       row.Title,
@@ -44,6 +89,9 @@ func vacancyFromUpsertRow(row db.UpsertVacancyRow) entity.Vacancy {
 		SalaryTo:    floatFromDB(row.SalaryTo),
 		Currency:    textFromDB(row.SalaryCurrency),
 		SalaryGross: boolFromDB(row.SalaryGross),
+		WorkFormat:  resolveAttribute(row.WorkFormat, combined, inferredWorkRules),
+		Experience:  resolveAttribute(row.Experience, combined, inferredExperienceRules),
+		Employment:  resolveAttribute(row.Employment, combined, inferredEmploymentRules),
 		Link:        row.Link,
 		City:        row.City,
 		CreatedAt:   timeFromPgTimestamp(row.CreatedAt),

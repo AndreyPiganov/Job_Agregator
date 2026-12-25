@@ -189,7 +189,11 @@ func Description(doc *html.Node, id string) (string, error) {
 	}) != nil {
 		return "", ErrRestrictedVacancy
 	}
-	if first(doc, func(n *html.Node) bool { return attr(n, "data-qa") == "vacancy-archive-message" }) != nil {
+	// Old archive check (kept commented for rollback):
+	// if first(doc, func(n *html.Node) bool { return attr(n, "data-qa") == "vacancy-archive-message" }) != nil {
+	// 	return "", ErrMissing
+	// }
+	if isArchivedVacancy(doc) {
 		return "", ErrMissing
 	}
 	var text string
@@ -207,7 +211,7 @@ func Description(doc *html.Node, id string) (string, error) {
 			return
 		}
 		if json.Unmarshal(obj["description"], &desc) == nil {
-			text = mapping.Text(desc)
+			text = mapping.Description(desc)
 		}
 	})
 	if text != "" {
@@ -217,7 +221,7 @@ func Description(doc *html.Node, id string) (string, error) {
 	if block != nil {
 		var body strings.Builder
 		if html.Render(&body, block) == nil {
-			text = mapping.Text(body.String())
+			text = mapping.Description(body.String())
 		}
 	}
 	if text == "" {

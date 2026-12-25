@@ -53,11 +53,11 @@ WHERE (NOT $1::boolean OR COALESCE(vacancy.salary_to, vacancy.salary) >= $2::dou
   AND (NOT $14::boolean OR vacancy.salary_currency IS NOT DISTINCT FROM NULLIF($13::text, ''))
   AND (NOT $15::boolean OR COALESCE(vacancy.salary, vacancy.salary_from, vacancy.salary_to) IS NOT NULL)
   AND ($16::text = '' OR vacancy.link ~* $16)
-  AND ($17::text = '' OR vacancy.title || ' ' || vacancy.description ~* $17)
-  AND ($18::text = '' OR vacancy.title || ' ' || vacancy.description ~* $18)
-  AND ($19::text = '' OR vacancy.title || ' ' || vacancy.description ~* $19)
+  AND ($17::text = '' OR vacancy.work_format = $17 OR (vacancy.work_format IS NULL AND vacancy.title || ' ' || vacancy.description ~* $18))
+  AND ($19::text = '' OR vacancy.experience = $19 OR (vacancy.experience IS NULL AND vacancy.title || ' ' || vacancy.description ~* $20))
+  AND ($21::text = '' OR vacancy.employment = $21 OR (vacancy.employment IS NULL AND vacancy.title || ' ' || vacancy.description ~* $22))
   AND NOT EXISTS (
-      SELECT 1 FROM unnest($20::text[]) AS omitted(term)
+      SELECT 1 FROM unnest($23::text[]) AS omitted(term)
       WHERE strpos(lower(vacancy.title || ' ' || company.name || ' ' || vacancy.description), term) > 0
   )
 `
@@ -69,7 +69,7 @@ WITH matches AS (
     SELECT vacancy.id, count(*) OVER () AS total
     ` + vacancyFilterSQL + `
     ORDER BY ` + order + `
-    LIMIT $21 OFFSET $22
+    LIMIT $24 OFFSET $25
 )
 SELECT
     vacancy.id,
@@ -81,6 +81,9 @@ SELECT
     vacancy.salary_to,
     vacancy.salary_currency,
     vacancy.salary_gross,
+    vacancy.work_format,
+    vacancy.experience,
+    vacancy.employment,
     vacancy.link,
     vacancy.city,
     vacancy."createdAt",
@@ -133,8 +136,11 @@ func buildVacancyListQuery(criteria repo.ListCriteria) (string, []any) {
 		params.hasMinSalary || params.hasMaxSalary || criteria.Sort == entity.VacancySortSalaryAsc || criteria.Sort == entity.VacancySortSalaryDesc,
 		criteria.WithSalary,
 		sourcePatterns[criteria.Source],
+		criteria.WorkFormat,
 		workPatterns[criteria.WorkFormat],
+		criteria.Experience,
 		experiencePatterns[criteria.Experience],
+		criteria.Employment,
 		employmentPatterns[criteria.Employment],
 		omitted,
 		criteria.Limit,

@@ -32,6 +32,7 @@ func (c *Client) WriteBatch(ctx context.Context, vacancies []entity.Vacancy) err
 		request.Vacancies = append(request.Vacancies, &vacancyv1.CreateVacancyRequest{
 			Title: vacancy.Title, Description: vacancy.Description, Salary: vacancy.Salary,
 			SalaryFrom: vacancy.SalaryFrom, SalaryTo: vacancy.SalaryTo, Currency: vacancy.Currency, SalaryGross: vacancy.SalaryGross,
+			WorkFormat: vacancy.WorkFormat, Experience: vacancy.Experience, Employment: vacancy.Employment,
 			Link: vacancy.Link, City: vacancy.City, CompanyName: vacancy.CompanyName,
 		})
 	}

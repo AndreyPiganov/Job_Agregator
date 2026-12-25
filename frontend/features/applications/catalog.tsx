@@ -1,6 +1,7 @@
 'use client';
 
 import { CompanyMark, Tags } from './spectrum';
+import { VacancyBadges, VacancyDescription } from './vacancy-view';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './visuals';
 import { Pagination } from './pagination';
@@ -18,6 +19,9 @@ export type CatalogVacancy = {
   salary_to?: number;
   currency?: string;
   salary_gross?: boolean;
+  work_format?: string;
+  experience?: string;
+  employment?: string;
 };
 
 type CatalogPage = {
@@ -116,10 +120,11 @@ function VacancyPreview({ row, saved, prepare, close }: {
       {salary && <div className="vacancy-salary"><strong>{salary}</strong>
         {typeof row.salary_gross === 'boolean' && <small>{row.salary_gross ? 'до вычета налогов' : 'на руки'}</small>}
       </div>}
-      <div className="company"><CompanyMark name={company}/>{company}{row.city && <small>· {row.city}</small>}</div>
+      <div className="company"><CompanyMark name={company}/>{company}<small>· {sourceName(url)}</small></div>
+      <VacancyBadges row={row}/>
       <Tags values={vacancyTags(row)}/>
       <h3>Описание вакансии</h3>
-      <p className="preserve">{row.description?.trim() || 'Описание пока недоступно.'}</p>
+      <VacancyDescription description={row.description}/>
     </div>
     <footer>
       <div className="actions spread">
@@ -296,17 +301,17 @@ export function VacancyCatalog({ savedLinks, prepare, refresh, tabs }: {
             const salary = salaryLabel(row);
             const company = row.company?.name || sourceName(url);
             return <article className="card editor stack job" key={row.id} inert={loading}>
-              <div className="actions spread">
+              <div className="actions spread job-top">
                 <span className="company"><CompanyMark name={company}/>{company}
-                  {row.city && <small>· &nbsp;{row.city}</small>}</span>
+                  <small>· {sourceName(url)}</small></span>
                 {id && (saved.has(id) ? <span className="positive">В моих вакансиях</span> :
                   <button className="icon-btn" type="button" title="Подготовить отклик"
                     aria-label={'Подготовить отклик · ' + row.title} onClick={() => prepare(row)}><Icon name="bookmark" size={19}/></button>)}
               </div>
-              <div className="actions spread"><h2>{row.title}</h2>{salary && <strong className="pay">{salary}</strong>}</div>
-              <span className="list-meta">{sourceName(url)}</span>
+              <div className="actions spread job-head"><h2>{row.title}</h2>{salary && <strong className="pay">{salary}</strong>}</div>
+              <VacancyBadges row={row}/>
               <div className="job-info">
-                <Tags values={vacancyTags(row).slice(0, 4)}/>
+                <Tags values={vacancyTags(row).slice(0, 5)}/>
                 <button type="button" className="job-open" aria-haspopup="dialog"
                   aria-label={'Подробнее · ' + row.title} onClick={() => setPreview(row)}>
                   Подробнее <Icon name="arrow" size={16}/>

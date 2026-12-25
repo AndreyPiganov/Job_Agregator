@@ -44,7 +44,13 @@ export async function publicSearch(page, data) {
       if (details.length) await page.waitForTimeout(5000);
       try {
         const item = await scrapeVacancyDetails(page, id);
-        details.push({ id, description: item?.description?.slice(0, 10000) ?? '' });
+        // Old detail push (kept commented for rollback):
+        // details.push({ id, description: item?.description?.slice(0, 10000) ?? '' });
+        details.push({
+          id,
+          ...(item?.archived ? { archived: true } : {}),
+          description: item?.description?.slice(0, 10000) ?? '',
+        });
       } catch (error) {
         if (error?.publicReason !== 'access_denied' || error.status !== 403 || error.retryAfter) throw error;
         details.push({ id, restricted: true, description: '' });

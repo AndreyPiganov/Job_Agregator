@@ -123,3 +123,40 @@ func TestVacancyOrderBy(t *testing.T) {
 		})
 	}
 }
+
+func TestVacancyAttributesUseStoredOrInferFallback(t *testing.T) {
+	storedRow := db.Vacancy{
+		ID:          1,
+		Title:       "Go Developer",
+		Description: "Обычное описание без ключевых слов",
+		WorkFormat:  pgtype.Text{String: "hybrid", Valid: true},
+		Experience:  pgtype.Text{String: "3_6", Valid: true},
+		Employment:  pgtype.Text{String: "full", Valid: true},
+	}
+	stored := toDomainVacancy(storedRow)
+	if stored.WorkFormat == nil || *stored.WorkFormat != "hybrid" {
+		t.Fatalf("expected stored work_format hybrid, got %v", stored.WorkFormat)
+	}
+	if stored.Experience == nil || *stored.Experience != "3_6" {
+		t.Fatalf("expected stored experience 3_6, got %v", stored.Experience)
+	}
+	if stored.Employment == nil || *stored.Employment != "full" {
+		t.Fatalf("expected stored employment full, got %v", stored.Employment)
+	}
+
+	legacyRow := db.Vacancy{
+		ID:          2,
+		Title:       "Backend Go (удалённо)",
+		Description: "Требуется опыт от 1 до 3 лет, полная занятость.",
+	}
+	legacy := toDomainVacancy(legacyRow)
+	if legacy.WorkFormat == nil || *legacy.WorkFormat != "remote" {
+		t.Fatalf("expected inferred work_format remote, got %v", legacy.WorkFormat)
+	}
+	if legacy.Experience == nil || *legacy.Experience != "1_3" {
+		t.Fatalf("expected inferred experience 1_3, got %v", legacy.Experience)
+	}
+	if legacy.Employment == nil || *legacy.Employment != "full" {
+		t.Fatalf("expected inferred employment full, got %v", legacy.Employment)
+	}
+}

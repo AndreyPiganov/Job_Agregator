@@ -8,6 +8,9 @@ type CreateVacancyInput struct {
 	SalaryTo    *float64
 	Currency    *string
 	SalaryGross *bool
+	WorkFormat  *string
+	Experience  *string
+	Employment  *string
 	CompanyName string
 	City        string
 	Link        string

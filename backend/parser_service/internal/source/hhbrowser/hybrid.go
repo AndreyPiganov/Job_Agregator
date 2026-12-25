@@ -115,6 +115,15 @@ func (s *Source) fetchHTML(ctx context.Context) error {
 				h.logger.Info("HH vacancy skipped", "reason", "vacancy_restricted", "transport", "playwright", "id", c.ID)
 				continue
 			}
+			// Old fallback check (kept commented for rollback):
+			// if len(backup.Details) != 1 || backup.Details[0].ID != c.ID || backup.Details[0].Description == "" {
+			// 	return errors.New("incomplete fallback details")
+			// }
+			if len(backup.Details) == 1 && backup.Details[0].ID == c.ID && backup.Details[0].Archived {
+				details[i].Archived = true
+				h.logger.Info("HH vacancy skipped", "reason", "vacancy_archived", "transport", "playwright", "id", c.ID)
+				continue
+			}
 			if len(backup.Details) != 1 || backup.Details[0].ID != c.ID || backup.Details[0].Description == "" {
 				return errors.New("incomplete fallback details")
 			}

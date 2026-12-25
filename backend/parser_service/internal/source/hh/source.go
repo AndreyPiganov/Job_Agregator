@@ -43,6 +43,10 @@ type vacancy struct {
 	Employer          struct{ Name string }
 	Salary            *salary
 	SalaryRange       *salary `json:"salary_range"`
+	Experience        *struct{ ID, Name string }
+	Employment        *struct{ ID, Name string }
+	Schedule          *struct{ ID, Name string }
+	WorkFormat        []struct{ ID, Name string } `json:"work_format"`
 }
 
 func (s *Source) Fetch(ctx context.Context, emit func([]entity.Vacancy) error) error {
@@ -117,6 +121,22 @@ func mapVacancy(v vacancy) (entity.Vacancy, error) {
 	}
 	if pay != nil {
 		result.SalaryFrom, result.SalaryTo, result.Currency, result.SalaryGross = pay.From, pay.To, &pay.Currency, pay.Gross
+	}
+	if v.Experience != nil {
+		result.Experience = mapping.NormalizeExperience(v.Experience.ID)
+	}
+	if v.Employment != nil {
+		result.Employment = mapping.NormalizeEmployment(v.Employment.ID)
+	}
+	for _, wf := range v.WorkFormat {
+		if norm := mapping.NormalizeWorkFormat(wf.ID); norm != nil {
+			if *norm == "hybrid" || result.WorkFormat == nil || *norm == "remote" {
+				result.WorkFormat = norm
+			}
+		}
+	}
+	if result.WorkFormat == nil && v.Schedule != nil {
+		result.WorkFormat = mapping.NormalizeWorkFormat(v.Schedule.ID)
 	}
 	return mapping.Normalize(result)
 }

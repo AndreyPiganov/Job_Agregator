@@ -15,6 +15,9 @@ type Vacancy struct {
 	SalaryTo    *float64
 	Currency    *string
 	SalaryGross *bool
+	WorkFormat  *string
+	Experience  *string
+	Employment  *string
 	Link        string
 	City        string
 	CreatedAt   time.Time

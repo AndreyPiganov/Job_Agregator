@@ -194,11 +194,33 @@ export async function scrapeVacancyDetails(page, vacancyId) {
       }
     }
     
-    // Extract description (full HTML or text)
+    const archived = Boolean(
+      document.querySelector('[data-qa="vacancy-archive-message"], [data-qa="vacancy-title-archived-text"], [data-qa="vacancy-archive-description"]'),
+    );
+
+    // Old description extraction (kept commented for rollback):
+    // const descEl = document.querySelector('[data-qa="vacancy-description"]') ?? document.querySelector('.vacancy-description');
+    // const description = descEl?.innerText?.trim() || descEl?.textContent?.trim() || '';
     const descEl = document.querySelector('[data-qa="vacancy-description"]') ?? document.querySelector('.vacancy-description');
-    const description = descEl?.innerText?.trim() || descEl?.textContent?.trim() || '';
+    let description = descEl?.innerText?.trim() || descEl?.textContent?.trim() || '';
+    if (!description && !archived) {
+      for (const script of document.querySelectorAll?.('script[type="application/ld+json"]') ?? []) {
+        try {
+          const parsed = JSON.parse(script.textContent || '');
+          const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed];
+          const job = items.find((entry) => entry && (entry['@type'] === 'JobPosting' || (Array.isArray(entry['@type']) && entry['@type'].includes('JobPosting'))));
+          if (typeof job?.description === 'string' && job.description.trim()) {
+            description = job.description.trim();
+            break;
+          }
+        } catch {
+          // Ignore malformed JSON-LD blocks.
+        }
+      }
+    }
     
     return {
+      archived,
       title,
       company_name: companyName,
       city,
@@ -208,7 +230,7 @@ export async function scrapeVacancyDetails(page, vacancyId) {
       description,
     };
   });
-  
+
   return {
     id: vacancyId,
     link: `https://hh.ru/vacancy/${vacancyId}`,

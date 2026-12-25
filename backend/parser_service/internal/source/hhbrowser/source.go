@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"parser_service/internal/entity"
+	"parser_service/internal/source/mapping"
 	"parser_service/internal/source/hhhtml"
 	"parser_service/internal/usecase"
 )
@@ -35,6 +36,7 @@ type Card struct {
 type Detail struct {
 	ID, Description string
 	Restricted      bool
+	Archived        bool
 }
 type Result struct {
 	Cards        []Card
@@ -156,7 +158,7 @@ func (s *Source) deliver(emit func([]entity.Vacancy) error) error {
 		if strings.TrimSpace(d.Description) == "" || strings.TrimSpace(v.Title) == "" || strings.TrimSpace(v.Company) == "" {
 			continue
 		}
-		row := entity.Vacancy{Title: cut(v.Title, 200), CompanyName: cut(v.Company, 200), City: cut(v.City, 100), Link: "https://hh.ru/vacancy/" + v.ID, Description: cut(d.Description, 10000)}
+		row := entity.Vacancy{Title: cut(v.Title, 200), CompanyName: cut(v.Company, 200), City: cut(v.City, 100), Link: "https://hh.ru/vacancy/" + v.ID, Description: cut(mapping.Description(d.Description), 10000)}
 		if v.Currency == "RUR" {
 			v.Currency = "RUB"
 		}

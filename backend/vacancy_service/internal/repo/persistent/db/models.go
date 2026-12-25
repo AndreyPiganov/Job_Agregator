@@ -27,4 +27,7 @@ type Vacancy struct {
 	SalaryTo       pgtype.Float8    `json:"salaryTo"`
 	SalaryCurrency pgtype.Text      `json:"salaryCurrency"`
 	SalaryGross    pgtype.Bool      `json:"salaryGross"`
+	WorkFormat     pgtype.Text      `json:"workFormat"`
+	Experience     pgtype.Text      `json:"experience"`
+	Employment     pgtype.Text      `json:"employment"`
 }

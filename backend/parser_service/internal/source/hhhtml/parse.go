@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/net/html"
 	"parser_service/internal/entity"
+	"parser_service/internal/source/mapping"
 )
 
 var vacancyPath = regexp.MustCompile(`^/vacancy/([0-9]+)$`)
@@ -59,8 +60,22 @@ func parseSearch(doc *html.Node) ([]string, bool, error) {
 
 // Prefer public JobPosting JSON-LD: its salary unit and location have explicit
 // meaning. We never interpret an unlabelled amount as a monthly salary.
+func isArchivedVacancy(doc *html.Node) bool {
+	return first(doc, func(n *html.Node) bool {
+		switch attr(n, "data-qa") {
+		case "vacancy-archive-message", "vacancy-title-archived-text", "vacancy-archive-description":
+			return true
+		}
+		return false
+	}) != nil
+}
+
 func parseVacancy(doc *html.Node, id string) (entity.Vacancy, error) {
-	if first(doc, func(n *html.Node) bool { return attr(n, "data-qa") == "vacancy-archive-message" }) != nil {
+	// Old archive check (kept commented for rollback):
+	// if first(doc, func(n *html.Node) bool { return attr(n, "data-qa") == "vacancy-archive-message" }) != nil {
+	// 	return entity.Vacancy{}, errArchived
+	// }
+	if isArchivedVacancy(doc) {
 		return entity.Vacancy{}, errArchived
 	}
 	var posting map[string]json.RawMessage
@@ -83,9 +98,11 @@ func parseVacancy(doc *html.Node, id string) (entity.Vacancy, error) {
 		return entity.Vacancy{}, errors.New("HH JobPosting structured data missing; cannot safely map salary and location")
 	}
 	var data struct {
-		Title              string `json:"title"`
-		Description        string `json:"description"`
-		URL                string `json:"url"`
+		Title              string          `json:"title"`
+		Description        string          `json:"description"`
+		URL                string          `json:"url"`
+		JobLocationType    string          `json:"jobLocationType"`
+		EmploymentType     json.RawMessage `json:"employmentType"`
 		HiringOrganization struct {
 			Name string `json:"name"`
 		} `json:"hiringOrganization"`
@@ -108,6 +125,37 @@ func parseVacancy(doc *html.Node, id string) (entity.Vacancy, error) {
 		return entity.Vacancy{}, errors.New("HH vacancy identity mismatch")
 	}
 	v := entity.Vacancy{Title: data.Title, Description: data.Description, CompanyName: data.HiringOrganization.Name, Link: "https://hh.ru/vacancy/" + id}
+	if data.JobLocationType != "" {
+		v.WorkFormat = mapping.NormalizeWorkFormat(data.JobLocationType)
+	}
+	if len(data.EmploymentType) > 0 {
+		var single string
+		if json.Unmarshal(data.EmploymentType, &single) == nil {
+			v.Employment = mapping.NormalizeEmployment(single)
+		} else {
+			var many []string
+			if json.Unmarshal(data.EmploymentType, &many) == nil {
+				for _, item := range many {
+					if norm := mapping.NormalizeEmployment(item); norm != nil {
+						v.Employment = norm
+						break
+					}
+				}
+			}
+		}
+	}
+	if n := first(doc, func(n *html.Node) bool { return attr(n, "data-qa") == "vacancy-experience" }); n != nil {
+		v.Experience = mapping.NormalizeExperience(nodeText(n))
+	}
+	if n := first(doc, func(n *html.Node) bool { return attr(n, "data-qa") == "vacancy-view-employment-mode" }); n != nil {
+		modeText := nodeText(n)
+		if v.Employment == nil {
+			v.Employment = mapping.NormalizeEmployment(modeText)
+		}
+		if v.WorkFormat == nil {
+			v.WorkFormat = mapping.NormalizeWorkFormat(modeText)
+		}
+	}
 	// Multiple workplaces do not fit a single-city model: leave city unknown.
 	var locations []json.RawMessage
 	if len(data.JobLocation) > 0 && data.JobLocation[0] == '[' {

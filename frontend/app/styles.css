@@ -571,10 +571,28 @@ body:has(.resume-dialog[open]) { overflow:hidden }
 .feed .section-options { margin:0; gap:3px }
 .feed .section-options button { font-size:13px; padding:8px 10px }
 .feed > .actions { font-size:13px; color:var(--muted) }
-.job { position:relative; isolation:isolate; padding:18px 20px 21px; gap:13px; overflow-wrap:anywhere }
-.job h2 { flex:1 1 205px; font-size:19px }
-.job .company { flex:1; gap:11px; flex-wrap:wrap; font-weight:660 }
-.job .pay { color:var(--ink); font-size:17px; font-weight:700 }
+.job { position:relative; isolation:isolate; padding:14px 16px 15px; gap:8px; overflow-wrap:anywhere }
+.job-top { gap:8px }
+.job-head { align-items:baseline; gap:10px }
+.job h2 { flex:1 1 205px; font-size:17px; line-height:1.3 }
+.job .company { flex:1; gap:9px; flex-wrap:wrap; font-weight:660; font-size:13.5px }
+.job .company .company-mark { width:26px; height:26px; border-radius:8px; font-size:13px }
+.job .pay { color:var(--ink); font-size:16px; font-weight:760; white-space:nowrap }
+.vacancy-badges { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.vacancy-badge { display:inline-flex; align-items:center; border-radius:6px; padding:3px 8px; font-size:12px; font-weight:650; line-height:1.3; background:var(--soft); color:var(--sub) }
+.vacancy-badge[data-tone="remote"] { background:var(--mint); color:var(--green) }
+.vacancy-badge[data-tone="hybrid"] { background:var(--lavender); color:var(--violet) }
+.vacancy-badge[data-tone="office"] { background:var(--soft); color:var(--sub) }
+.vacancy-badge[data-tone="level"] { background:var(--tint); color:var(--accent) }
+.vacancy-badge[data-tone="city"] { background:var(--soft); color:var(--ink) }
+.vacancy-description { margin-top:8px; color:var(--ink); font-size:14px; line-height:1.65 }
+.vacancy-description-part + .vacancy-description-part { margin-top:10px }
+.vacancy-description p { margin:0; color:var(--ink); line-height:1.65; font-size:14px }
+.vacancy-description p + p, .vacancy-description p + ul, .vacancy-description ul + p { margin-top:6px }
+.vacancy-description strong { font-weight:700; color:var(--ink) }
+.vacancy-description ul { margin:6px 0 0; padding-left:18px }
+.vacancy-description li { color:var(--ink); line-height:1.55; font-size:14px }
+.saved-vacancy-desc { margin-top:10px }
 .job .company small { font-weight:520; font-size:13px }
 .job[inert] { opacity:.55 }
 .job .icon-btn { position:relative; z-index:1 }

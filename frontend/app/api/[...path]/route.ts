@@ -79,6 +79,7 @@ function target(path: string, method: string) {
   if (path === 'applications/connections/habr' && method === 'DELETE') return 'users/me/' + path;
   if (/^applications\/connections\/(hh|telegram)$/.test(path) && ['POST', 'DELETE'].includes(method)) return 'users/me/' + path;
   if (/^applications\/hh\/connect\/(start|verify)$/.test(path) && method === 'POST') return 'users/me/' + path;
+  if (/^applications\/habr\/connect\/(start|verify)$/.test(path) && method === 'POST') return 'users/me/' + path;
   if (/^applications\/vacancies\/[a-f0-9-]{36}\/(draft|submit)$/.test(path) && method === 'POST') return 'users/me/' + path;
   if (/^applications\/vacancies\/[a-f0-9-]{36}\/letter$/.test(path) && method === 'PUT') return 'users/me/' + path;
 }
@@ -128,7 +129,7 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
     if (!upstreamPath) return json({ message: 'Маршрут не найден' }, 404);
     const timeout = path === 'applications/telegram/login' ? 16_000 :
       path === 'applications/resync-hh' ? 55_000 :
-      path.startsWith('applications/hh/connect/') ? 100_000 : 10_000;
+      path.startsWith('applications/hh/connect/') || path.startsWith('applications/habr/connect/') ? 100_000 : 10_000;
     const token = req.cookies.get(access)?.value;
     let tokens: Tokens | undefined;
     let upstream = token ? await gateway(upstreamPath, method, data, token, undefined, timeout) : undefined;

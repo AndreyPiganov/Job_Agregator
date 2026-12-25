@@ -13,7 +13,7 @@ import (
 
 const getVacancyByID = `-- name: GetVacancyByID :one
 SELECT 
-    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross,
+    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross, vacancy.work_format, vacancy.experience, vacancy.employment,
     company.id, company.name
 FROM "Vacancy" vacancy
 JOIN "Company" company ON company."id" = vacancy."companyId"
@@ -28,7 +28,7 @@ type GetVacancyByIDRow struct {
 // GetVacancyByID
 //
 //	SELECT
-//	    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross,
+//	    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross, vacancy.work_format, vacancy.experience, vacancy.employment,
 //	    company.id, company.name
 //	FROM "Vacancy" vacancy
 //	JOIN "Company" company ON company."id" = vacancy."companyId"
@@ -50,6 +50,9 @@ func (q *Queries) GetVacancyByID(ctx context.Context, id int32) (GetVacancyByIDR
 		&i.Vacancy.SalaryTo,
 		&i.Vacancy.SalaryCurrency,
 		&i.Vacancy.SalaryGross,
+		&i.Vacancy.WorkFormat,
+		&i.Vacancy.Experience,
+		&i.Vacancy.Employment,
 		&i.Company.ID,
 		&i.Company.Name,
 	)
@@ -59,7 +62,7 @@ func (q *Queries) GetVacancyByID(ctx context.Context, id int32) (GetVacancyByIDR
 const listVacancies = `-- name: ListVacancies :many
 
 SELECT 
-    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross,
+    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross, vacancy.work_format, vacancy.experience, vacancy.employment,
     company.id, company.name
 FROM "Vacancy" vacancy
 JOIN "Company" company ON company."id" = vacancy."companyId"
@@ -81,7 +84,7 @@ type ListVacanciesRow struct {
 // Example: "-- name: ListVacancies :many" becomes queries.ListVacancies(ctx, params).
 //
 //	SELECT
-//	    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross,
+//	    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross, vacancy.work_format, vacancy.experience, vacancy.employment,
 //	    company.id, company.name
 //	FROM "Vacancy" vacancy
 //	JOIN "Company" company ON company."id" = vacancy."companyId"
@@ -110,6 +113,9 @@ func (q *Queries) ListVacancies(ctx context.Context, arg ListVacanciesParams) ([
 			&i.Vacancy.SalaryTo,
 			&i.Vacancy.SalaryCurrency,
 			&i.Vacancy.SalaryGross,
+			&i.Vacancy.WorkFormat,
+			&i.Vacancy.Experience,
+			&i.Vacancy.Employment,
 			&i.Company.ID,
 			&i.Company.Name,
 		); err != nil {
@@ -125,7 +131,7 @@ func (q *Queries) ListVacancies(ctx context.Context, arg ListVacanciesParams) ([
 
 const listVacanciesByCompany = `-- name: ListVacanciesByCompany :many
 SELECT
-    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross,
+    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross, vacancy.work_format, vacancy.experience, vacancy.employment,
     company.id, company.name
 FROM "Vacancy" vacancy
 JOIN "Company" company ON company."id" = vacancy."companyId"
@@ -141,7 +147,7 @@ type ListVacanciesByCompanyRow struct {
 // ListVacanciesByCompany
 //
 //	SELECT
-//	    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross,
+//	    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross, vacancy.work_format, vacancy.experience, vacancy.employment,
 //	    company.id, company.name
 //	FROM "Vacancy" vacancy
 //	JOIN "Company" company ON company."id" = vacancy."companyId"
@@ -170,6 +176,9 @@ func (q *Queries) ListVacanciesByCompany(ctx context.Context, name string) ([]Li
 			&i.Vacancy.SalaryTo,
 			&i.Vacancy.SalaryCurrency,
 			&i.Vacancy.SalaryGross,
+			&i.Vacancy.WorkFormat,
+			&i.Vacancy.Experience,
+			&i.Vacancy.Employment,
 			&i.Company.ID,
 			&i.Company.Name,
 		); err != nil {
@@ -185,7 +194,7 @@ func (q *Queries) ListVacanciesByCompany(ctx context.Context, name string) ([]Li
 
 const listVacanciesBySalaryRange = `-- name: ListVacanciesBySalaryRange :many
 SELECT
-    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross,
+    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross, vacancy.work_format, vacancy.experience, vacancy.employment,
     company.id, company.name
 FROM "Vacancy" vacancy
 JOIN "Company" company ON company."id" = vacancy."companyId"
@@ -211,7 +220,7 @@ type ListVacanciesBySalaryRangeRow struct {
 // ListVacanciesBySalaryRange
 //
 //	SELECT
-//	    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross,
+//	    vacancy.id, vacancy.title, vacancy.description, vacancy."companyId", vacancy.salary, vacancy.link, vacancy.city, vacancy."createdAt", vacancy."updatedAt", vacancy.salary_from, vacancy.salary_to, vacancy.salary_currency, vacancy.salary_gross, vacancy.work_format, vacancy.experience, vacancy.employment,
 //	    company.id, company.name
 //	FROM "Vacancy" vacancy
 //	JOIN "Company" company ON company."id" = vacancy."companyId"
@@ -244,6 +253,9 @@ func (q *Queries) ListVacanciesBySalaryRange(ctx context.Context, arg ListVacanc
 			&i.Vacancy.SalaryTo,
 			&i.Vacancy.SalaryCurrency,
 			&i.Vacancy.SalaryGross,
+			&i.Vacancy.WorkFormat,
+			&i.Vacancy.Experience,
+			&i.Vacancy.Employment,
 			&i.Company.ID,
 			&i.Company.Name,
 		); err != nil {
@@ -278,8 +290,8 @@ func (q *Queries) UpsertCompany(ctx context.Context, name string) (int32, error)
 }
 
 const upsertVacancy = `-- name: UpsertVacancy :one
-INSERT INTO "Vacancy" ("title", "description", "companyId", "salary", "link", "city", "updatedAt", salary_from, salary_to, salary_currency, salary_gross)
-VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP, $7, $8, $9, $10)
+INSERT INTO "Vacancy" ("title", "description", "companyId", "salary", "link", "city", "updatedAt", salary_from, salary_to, salary_currency, salary_gross, work_format, experience, employment)
+VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT ("link") DO UPDATE SET
     "title" = EXCLUDED."title",
     "description" = EXCLUDED."description",
@@ -289,6 +301,9 @@ ON CONFLICT ("link") DO UPDATE SET
     salary_to = EXCLUDED.salary_to,
     salary_currency = EXCLUDED.salary_currency,
     salary_gross = EXCLUDED.salary_gross,
+    work_format = EXCLUDED.work_format,
+    experience = EXCLUDED.experience,
+    employment = EXCLUDED.employment,
     "city" = EXCLUDED."city",
     "updatedAt" = CURRENT_TIMESTAMP
 RETURNING
@@ -301,6 +316,9 @@ RETURNING
     salary_to,
     salary_currency,
     salary_gross,
+    work_format,
+    experience,
+    employment,
     "link" AS link,
     "city" AS city,
     "createdAt" AS created_at,
@@ -318,6 +336,9 @@ type UpsertVacancyParams struct {
 	SalaryTo       pgtype.Float8 `json:"salaryTo"`
 	SalaryCurrency pgtype.Text   `json:"salaryCurrency"`
 	SalaryGross    pgtype.Bool   `json:"salaryGross"`
+	WorkFormat     pgtype.Text   `json:"workFormat"`
+	Experience     pgtype.Text   `json:"experience"`
+	Employment     pgtype.Text   `json:"employment"`
 }
 
 type UpsertVacancyRow struct {
@@ -330,6 +351,9 @@ type UpsertVacancyRow struct {
 	SalaryTo       pgtype.Float8    `json:"salaryTo"`
 	SalaryCurrency pgtype.Text      `json:"salaryCurrency"`
 	SalaryGross    pgtype.Bool      `json:"salaryGross"`
+	WorkFormat     pgtype.Text      `json:"workFormat"`
+	Experience     pgtype.Text      `json:"experience"`
+	Employment     pgtype.Text      `json:"employment"`
 	Link           string           `json:"link"`
 	City           string           `json:"city"`
 	CreatedAt      pgtype.Timestamp `json:"createdAt"`
@@ -339,8 +363,8 @@ type UpsertVacancyRow struct {
 // Upsert means: insert if link is new, update if link already exists.
 // This is important for parser imports where the same vacancy can be seen repeatedly.
 //
-//	INSERT INTO "Vacancy" ("title", "description", "companyId", "salary", "link", "city", "updatedAt", salary_from, salary_to, salary_currency, salary_gross)
-//	VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP, $7, $8, $9, $10)
+//	INSERT INTO "Vacancy" ("title", "description", "companyId", "salary", "link", "city", "updatedAt", salary_from, salary_to, salary_currency, salary_gross, work_format, experience, employment)
+//	VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP, $7, $8, $9, $10, $11, $12, $13)
 //	ON CONFLICT ("link") DO UPDATE SET
 //	    "title" = EXCLUDED."title",
 //	    "description" = EXCLUDED."description",
@@ -350,6 +374,9 @@ type UpsertVacancyRow struct {
 //	    salary_to = EXCLUDED.salary_to,
 //	    salary_currency = EXCLUDED.salary_currency,
 //	    salary_gross = EXCLUDED.salary_gross,
+//	    work_format = EXCLUDED.work_format,
+//	    experience = EXCLUDED.experience,
+//	    employment = EXCLUDED.employment,
 //	    "city" = EXCLUDED."city",
 //	    "updatedAt" = CURRENT_TIMESTAMP
 //	RETURNING
@@ -362,6 +389,9 @@ type UpsertVacancyRow struct {
 //	    salary_to,
 //	    salary_currency,
 //	    salary_gross,
+//	    work_format,
+//	    experience,
+//	    employment,
 //	    "link" AS link,
 //	    "city" AS city,
 //	    "createdAt" AS created_at,
@@ -378,6 +408,9 @@ func (q *Queries) UpsertVacancy(ctx context.Context, arg UpsertVacancyParams) (U
 		arg.SalaryTo,
 		arg.SalaryCurrency,
 		arg.SalaryGross,
+		arg.WorkFormat,
+		arg.Experience,
+		arg.Employment,
 	)
 	var i UpsertVacancyRow
 	err := row.Scan(
@@ -390,6 +423,9 @@ func (q *Queries) UpsertVacancy(ctx context.Context, arg UpsertVacancyParams) (U
 		&i.SalaryTo,
 		&i.SalaryCurrency,
 		&i.SalaryGross,
+		&i.WorkFormat,
+		&i.Experience,
+		&i.Employment,
 		&i.Link,
 		&i.City,
 		&i.CreatedAt,
