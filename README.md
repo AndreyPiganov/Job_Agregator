@@ -1,64 +1,98 @@
 # Job Aggregator
 
-Микросервисный backend агрегатора вакансий. Внешний клиент работает только с
-HTTP API в `gateway_service`; остальные сервисы общаются по unary gRPC.
+Job Aggregator объединяет каталог вакансий, резюме и отклики в панели Next.js.
+Nginx направляет запросы панели в `web_app`, а запросы `/api/v1` — в
+`gateway_service`. Внутренние сервисы используют unary gRPC. Для фоновых задач
+парсинга HH выделена отдельная очередь Redis.
+
+**Архитектура в Miro** · [00 — полная карта взаимодействий](https://miro.com/app/board/uXjVE_snyIQ=/?moveToWidget=3458764694272401707&cot=14) ·
+[Все схемы на доске](https://miro.com/app/board/uXjVE_snyIQ=/)
+
+| Система сегодня | [Проект переписки](#проект-переписки) |
+| --- | --- |
+| [01 · Карта сервисов](https://miro.com/app/board/uXjVE_snyIQ=/?moveToWidget=3458764694272303693&cot=14) | [05 · Синхронизация через Kafka](https://miro.com/app/board/uXjVE_snyIQ=/?moveToWidget=3458764694272401061&cot=14) |
+| [02 · Запросы сайта](https://miro.com/app/board/uXjVE_snyIQ=/?moveToWidget=3458764694272303815&cot=14) | [06 · Отправка ответа](https://miro.com/app/board/uXjVE_snyIQ=/?moveToWidget=3458764694272401090&cot=14) |
+| [03 · Данные и связи](https://miro.com/app/board/uXjVE_snyIQ=/?moveToWidget=3458764694272303910&cot=14) | [07 · Доставка и восстановление](https://miro.com/app/board/uXjVE_snyIQ=/?moveToWidget=3458764694272401170&cot=14) |
+| [04 · Импорт вакансий](https://miro.com/app/board/uXjVE_snyIQ=/?moveToWidget=3458764694272401002&cot=14) | |
+
+На общей карте будущие ветки помечены словом «проект». Схема 03 также
+показывает планируемые таблицы переписки. Для открытия доски нужен доступ в Miro.
 
 ## Текущее состояние
 
-Реализованы:
+- Регистрация и вход по email или телефону. Gateway проверяет access JWT
+  (RS256) локально через Passport JWT. Auth хранит refresh-сессии в Redis, обновляет и отзывает их.
+- Профиль соискателя, контакты, образование и опыт работы. Для резюме
+  доступны создание, редактирование, публикация и удаление.
+- Создание, пакетная загрузка, просмотр и фильтрация вакансий.
+- Кэш вакансий, профилей и резюме в Gateway.
+- Swagger, Postman-коллекции и HTTP smoke-тест.
+- Prisma-миграции, справочники `user_service` и Docker Compose для разработки
+  и production.
 
-- регистрация и вход по email или телефону;
-- RS256 access JWT, refresh JWT, Redis-сессии, rotation и logout;
-- локальная проверка access JWT в Gateway через Passport JWT;
-- профиль соискателя, контакты, образование и опыт работы;
-- создание, изменение, публикация и удаление резюме;
-- создание, пакетная загрузка, получение и фильтрация вакансий;
-- Redis-кэш вакансий, профилей и резюме на уровне Gateway;
-- Swagger, Postman-коллекции и HTTP smoke-тест;
-- Prisma-миграции и справочники `user_service`;
-- development и production Docker Compose.
+В панели можно просматривать карточки вакансий, сохранять их, готовить отклики
+и отслеживать очередь отправки. Вкладка «Переписка» позволяет скопировать
+готовый ответ и перейти к диалогам на hh.ru.
 
-`parser_service` импортирует вакансии из API HH.ru
-через пакетный gRPC-клиент Vacancy. Есть отдельный HTML-адаптер HH (`hh_html`)
-для согласованного с площадкой сбора. Источники выключены по умолчанию.
+[Парсер](#parser-worker) поддерживает HH и Хабр Карьеру. Для запуска через
+Compose включите профиль `parser` и выберите источники в `PARSER_SOURCES`.
 
-Пока не реализованы:
+### Ограничения текущей версии
 
-- подтверждение email/телефона и SMTP — таблица `auth.email_codes` существует,
-  но регистрация её пока не использует;
-- OAuth — модель внешних identity подготовлена, самого flow ещё нет;
-- адаптеры GetMatch и других площадок для `parser_service`;
-- Kafka/outbox;
-- отдельный migration tool для схемы `vacancy_service`.
+- Подтверждение email и телефона, а также SMTP пока не реализованы.
+  Таблица `auth.email_codes` существует, но при регистрации не используется.
+  Вход в Job Aggregator через OAuth пока недоступен. Привязка
+  Telegram для уведомлений описана [отдельно](#telegram-в-настройках-аккаунта).
+- Адаптер GetMatch для `parser_service` пока отсутствует.
+- Схема `vacancy_service` применяется при старте без отдельной системы миграций.
+- Обмен сообщениями внутри панели [пока проектируется](#проект-переписки).
 
 ## Сервисы и ответственность
 
-| Компонент | Ответственность | Внешний транспорт |
+| Компонент | Ответственность | Интерфейс в Compose |
 | --- | --- | --- |
-| `nginx` | единая точка входа и reverse proxy | HTTP :80 |
-| `gateway_service` | публичные маршруты, Swagger, HTTP DTO, Passport JWT, кэш и вызовы внутренних сервисов | HTTP :3000 |
-| `auth_service` | identity, password/OAuth credentials, роли, JWT и refresh-сессии | gRPC :5005 |
-| `user_service` | пользователь, контакты, профиль, образование, опыт и резюме | gRPC :5000 |
-| `vacancy_service` | хранение, upsert, чтение и поиск вакансий | gRPC :50051 |
-| `parser_service` | импорт HH.ru, Compose-профиль `parser` | исходящие HTTP и gRPC, без входного API |
-| PostgreSQL | отдельные схемы `public`, `auth` и `user` | :5432 внутри Compose |
-| Redis | Gateway-кэш в DB 0 и auth-сессии в DB 1 | :6379 внутри Compose |
+| `nginx` | Входная точка сайта и API | HTTP :80 |
+| `web_app` | Панель Next.js и серверные запросы к Gateway | HTTP :3100 |
+| `gateway_service` | HTTP API, Swagger, JWT, кэш, постановка задач парсинга и проверка владельца | HTTP :3000 |
+| `auth_service` | Учётные записи, доступ, токены и refresh-сессии | gRPC :5005 |
+| `user_service` | Профиль, резюме, настройки, привязки площадок, отклики и задания отправки | gRPC :5000 |
+| `vacancy_service` | Компании, каталог вакансий, поиск и пакетная запись | gRPC :50051 |
+| `parser_service` | Расписание и импорт публичных вакансий HH и Хабр Карьеры | Профиль `parser`, без входного API |
+| `hh_browser_service` | Браузерные операции HH и резерв для публичных страниц | Внутренний HTTP :3080, профиль `hh-browser` |
+| `postgres` | Схемы `auth`, `user` и `public` | PostgreSQL :5432 |
+| `redis` | Кэш Gateway в DB 0 и сессии Auth в DB 1 | Redis :6379 |
+| `parser_queue` | Отдельный Redis для заданий HH, курсоров, версий карточек и пауз | Redis :6379, профиль `parser` |
 
 ```mermaid
 flowchart LR
-    Client[HTTP client] --> Nginx
-    Nginx --> Gateway[gateway_service]
+    Client[Браузер] --> Nginx
+    Nginx -->|панель| Web[web_app]
+    Web -->|HTTP| Gateway[gateway_service]
+    Nginx -->|/api/v1| Gateway
     Gateway -->|gRPC| Auth[auth_service]
     Gateway -->|gRPC| User[user_service]
-    Gateway -->|gRPC| Vacancy[vacancy_service]
-    Parser[parser_service] -->|BatchCreateVacancies gRPC| Vacancy
-    Gateway -->|cache DB 0| Redis[(Redis)]
-    Auth -->|sessions DB 1| Redis
-    Auth -->|CreateUser gRPC| User
+    Gateway -->|ListVacancies| Vacancy[vacancy_service]
+    Gateway -->|ручной запуск HH| Queue[(parser_queue)]
+    Queue -->|задания HH| Parser[parser_service]
+    Timer[Расписание] --> Parser
+    Parser -->|публичные страницы| Sources[HH и Хабр Карьера]
+    Parser -->|резерв HH| Browser[hh_browser_service]
+    Parser -->|BatchCreateVacancies| Vacancy
+    User -->|операции HH| Browser
+    Gateway -->|кэш| Redis[(redis)]
+    Auth -->|сессии| Redis
+    Auth -->|CreateUser| User
     Auth --> AuthDB[(PostgreSQL auth)]
     User --> UserDB[(PostgreSQL user)]
     Vacancy --> VacancyDB[(PostgreSQL public)]
 ```
+
+**Каталог и отклики.** `ListVacancies` читает общий каталог. Когда пользователь
+сохраняет вакансию или готовит отклик, Gateway вызывает методы `user_service`
+из [applications.proto](backend/contracts/user/v1/applications.proto).
+`SaveVacancy`, `DraftVacancy` и `ReviewVacancy` работают с записью пользователя.
+`QueueVacancy` ставит задание на отправку. Статус задания и черновик принадлежат
+пользователю и не меняют общую вакансию.
 
 ### Регистрация
 
@@ -78,6 +112,35 @@ Gateway проверяет подпись, срок, issuer, audience и payload
 дополнительный вызов в `auth_service`. Внутренний RPC `ValidateAccessToken`
 остаётся для операций, которым в будущем потребуется актуальная проверка
 сессии, статуса identity или ролей.
+
+## Проект переписки
+
+**Статус — проектирование.** Ниже приведены предлагаемые имена событий и RPC.
+В текущем стеке отсутствуют `messaging_service`, Kafka, transactional outbox
+и WebSocket для чатов. Первый сценарий — диалоги HH после привязки аккаунта.
+
+| Сценарий | Как будет работать |
+| --- | --- |
+| 05 · Синхронизация | `user_service` записывает изменение привязки и событие в одной транзакции. Из outbox событие `platform.connected` попадает в Kafka. `messaging_service` загружает историю по страницам, сохраняет курсор и публикует `messaging.sync.completed`. |
+| 06 · Ответ | Gateway вызывает `SendMessage` по gRPC. Сервис проверяет владельца диалога и активность привязки, сохраняет `pending` и задание. Воркер отправляет сообщение через адаптер площадки. |
+| 07 · Доставка | Gateway получает события из Kafka и через WebSocket обновляет только вкладки владельца. После обрыва клиент запрашивает изменения по последнему курсору через HTTP и объединяет их по ID. |
+
+`messaging_service` будет хранить диалоги, сообщения, вложения и состояние
+синхронизации отдельно для каждого пользователя и аккаунта площадки.
+После первичной загрузки сервис периодически запрашивает изменения и сверяет
+историю. Только новые входящие сообщения порождают `messaging.message.received`.
+При `platform.disconnected` сервис останавливает задания аккаунта, при
+`platform.session.expired` приостанавливает их до восстановления доступа.
+
+**Повторная отправка.** В рамках одного диалога повтор с тем же `client_message_id`
+возвращает сохранённый статус. Подтверждение и явный отказ дают события
+`messaging.message.sent` и `messaging.message.failed` соответственно. При
+тайм-ауте сервис сохраняет `unknown`, публикует `messaging.conversation.updated`
+и сверяет историю до повторной отправки. Так можно избежать дублирования
+ответа, который площадка приняла до разрыва связи.
+
+Уведомления о сообщениях в Telegram, черновики ИИ по согласию пользователя,
+календарь собеседований и аналитика — возможные потребители событий в будущем.
 
 ## Архитектура кода
 
@@ -140,47 +203,28 @@ Generated protobuf остаётся в `internal/proto`, sqlc — в
 
 ### Parser worker
 
-`parser_service` организован в том же стиле Go Clean Architecture: `cmd/app`,
-`config`, `internal/app`, `entity`, `usecase/importer` и `client/vacancy`.
-Источник выдаёт страницы нормализованных вакансий, use case разбивает их на
-пакеты, gRPC client вызывает `BatchCreateVacancies`. PostgreSQL остаётся только
-за Vacancy. Generated Go-клиент создаётся общим `make proto-generate`.
+`parser_service` получает публичные вакансии и передаёт их пакетами по gRPC
+через `BatchCreateVacancies`. Сервис `vacancy_service` обновляет каталог по
+уникальной ссылке. В режиме с очередью парсер подтверждает обработанный пакет
+HH после записи. При сбое между записью и подтверждением возможен повторный
+upsert. Для проверки и локального запуска есть `make parser-check` и `make parser-run`.
 
-```bash
-make parser-check
-make parser-run
-# Или development Compose (также запустит зависимости):
-docker compose --profile parser up --build parser_service
-# Production использует только base + prod:
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile parser up --build -d parser_service
-```
+При пустом `PARSER_SOURCES` запущенный worker ждёт остановки. Выберите не более
+одного режима HH. Любой из них можно сочетать с `habr` через запятую.
 
-По умолчанию `PARSER_SOURCES` пуст: worker пишет предупреждение и ждёт остановки.
-Для импорта задайте в `.env` `PARSER_SOURCES=hh`, собственный
-`PARSER_HTTP_USER_AGENT` с названием приложения и контактом, `PARSER_QUERY`
-(например, `Golang`). При необходимости задайте `HH_ACCESS_TOKEN` и `HH_AREA`.
-Параметры циклов: `PARSER_INTERVAL=30m`,
-`PARSER_SOURCE_TIMEOUT=5m`, `PARSER_GRPC_TIMEOUT=10s`, `PARSER_BATCH_SIZE=100`.
-Для локального запуска `VACANCY_GRPC_URL` по умолчанию `localhost:50051`,
-Compose использует `vacancy_service:50051`. Логи JSON в stdout, уровень — `LOG_LEVEL`.
-По умолчанию обход ограничен тремя страницами по 20 записей за цикл, пауза между
-запросами — 1s. Это ограниченный повторный обход поиска, не полная синхронизация
-каталога: cursor/checkpoint и удаление архивных вакансий пока не реализованы.
-Подробности и ограничения: [backend/parser_service/README.md](backend/parser_service/README.md).
+| Источник | Получение вакансий | Расписание |
+| --- | --- | --- |
+| `hh_hybrid` | Публичный HTML через Go, Playwright при неподдерживаемой разметке | Очередь HH, ручные задачи и `HH_PARSING_HOURLY` |
+| `hh_browser` | Публичные страницы через Playwright | Та же очередь HH |
+| `habr` | Публичные страницы Хабр Карьеры и JobPosting | Отдельный цикл при старте и раз в час |
+| `hh` | API HH | `PARSER_INTERVAL` после завершения цикла |
+| `hh_html` | Отдельный HTML-адаптер с лимитом `HH_HTML_MAX_VACANCIES` | `PARSER_INTERVAL` после завершения цикла |
 
-Для разрешённого HTML-сбора вместо `hh` выберите `PARSER_SOURCES=hh_html`.
-Одновременное включение `hh` и `hh_html` запрещено конфигурацией. HTML-адаптер
-не использует `HH_ACCESS_TOKEN`, cookies, обход CAPTCHA или имитацию браузера.
-`HH_HTML_REQUEST_DELAY=5s` — минимальная пауза после ответа (нижняя граница 5s),
-`HH_HTML_MAX_VACANCIES=20` — лимит уникальных деталей за цикл (1–100),
-`HH_HTML_COOLDOWN=1h` — пауза после временной ошибки (не меньше 15m).
-HTTP timeout остаётся `PARSER_HTTP_TIMEOUT`, deadline источника —
-`PARSER_SOURCE_TIMEOUT`. Размер HTML-страницы поиска фиксирован: 20;
-`PARSER_PAGE_SIZE` относится только к API-адаптерам.
-403/401/CAPTCHA останавливают HTML-источник до ручного перезапуска после
-устранения причины; 429 учитывает `Retry-After` между циклами. Состояние паузы
-хранится в памяти процесса: не перезапускайте worker ради сброса ограничения.
-Паузы не гарантируют отсутствие блокировок и не заменяют разрешение площадки.
+Для `hh` и `hh_html` задайте `PARSER_HTTP_USER_AGENT` с названием приложения и
+контактом. Для режимов с очередью нужны профили `parser` и `hh-browser`.
+[Пример почасового запуска](#почасовой-сбор-открытых-вакансий-hh-и-хабр-карьеры)
+приведён ниже. Параметры, лимиты и диагностика собраны в
+[инструкции парсера](backend/parser_service/README.md).
 
 ## Быстрый запуск
 
@@ -209,7 +253,7 @@ make health
 
 Адреса development-окружения:
 
-- API через Nginx: `http://localhost`;
+- панель через Nginx — `http://localhost/`, API — `http://localhost/api/v1`;
 - Swagger: `http://localhost/api-docs`;
 - Gateway напрямую: `http://localhost:3000`;
 - PostgreSQL: `localhost:5425`;
@@ -304,7 +348,19 @@ Login использует единое поле `identifier`:
 | `POST` | `/api/v1/vacancies` | создать или обновить по уникальной ссылке |
 | `POST` | `/api/v1/vacancies/batch` | пакетный upsert до 1000 вакансий |
 
-Сейчас эти маршруты не защищены JWT, включая запись.
+Маршруты каталога выше доступны без JWT, включая запись.
+
+Ручной поиск HH требует Bearer access JWT и запущенного обработчика очереди
+`hh_hybrid` или `hh_browser`. Привязывать аккаунт HH для публичного поиска не нужно.
+
+| Метод | Маршрут | Назначение |
+| --- | --- | --- |
+| `POST` | `/api/v1/vacancies/parse` | Поиск за последние сутки. В теле можно передать `query` и строковый ID региона `area` |
+| `GET` | `/api/v1/vacancies/parse` | Список задач текущего пользователя |
+| `GET` | `/api/v1/vacancies/parse/:taskId` | Статус своей задачи |
+
+Статус `completed` означает завершение поиска. Загрузка описаний и запись
+в каталог могут ещё идти. Поле `pendingDetails` относится ко всей очереди HH.
 
 Пример создания:
 
@@ -427,6 +483,7 @@ HTTP DTO используют `snake_case`. Конкретные значени�
 - gRPC: `VACANCY_GRPC_*`, `AUTH_GRPC_*`, `USER_GRPC_*`;
 - JWT: `JWT_ACCESS_PRIVATE_KEY_BASE64`, `JWT_ACCESS_PUBLIC_KEY_BASE64`,
   `JWT_REFRESH_SECRET`, TTL, issuer и audience;
+- импорт вакансий — `PARSER_SOURCES`, `PARSER_HH_*`, `PARSER_HABR_*`, `HH_PARSING_HOURLY`, `HH_BROWSER_TOKEN`
 - HTTP/logging: `NGINX_PORT`, `GATEWAY_PORT`, `LOG_LEVEL`, `LOG_DIR`.
 
 Development использует встроенную тестовую RSA-пару, если ключи не переданы.
@@ -780,11 +837,39 @@ URL для авторизации. На возврате тот же польз�
 
 ### Почасовой сбор открытых вакансий HH и Хабр Карьеры
 
-Для совместного импорта задайте в локальном .env значения PARSER_SOURCES=hh_hybrid,habr и HH_PARSING_HOURLY=true. Публичные страницы HH разбирает Go. При неподдерживаемой разметке подключается Playwright. Хабр Карьера обрабатывается отдельно по публичным страницам. Для поиска по всем доступным странам оставьте HH_AREA и PARSER_QUERY пустыми. Сервисы используют общий HH_BROWSER_TOKEN и пароль REDIS_PASSWORD.
+Для совместного импорта укажите в локальном `.env` непустые `HH_BROWSER_TOKEN`
+и `REDIS_PASSWORD`, затем задайте параметры поиска и частоты запросов.
+
+```dotenv
+PARSER_SOURCES=hh_hybrid,habr
+HH_PARSING_HOURLY=true
+PARSER_HH_REQUEST_DELAY=5s
+PARSER_HH_DETAIL_WORKERS=auto
+PARSER_HABR_DETAIL_WORKERS=auto
+HH_AREA=
+PARSER_QUERY=
+```
 
 ```bash
 docker compose --profile parser --profile hh-browser up -d --build
 docker compose logs -f parser_service
 ```
 
-Gateway принимает ручные задачи и проверяет владельца. За расписание, обход страниц, очередь описаний и пакетную запись отвечает Go-сервис. Подробности в [инструкции парсера](backend/parser_service/README.md).
+Для production используйте базовый файл и production override.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile parser --profile hh-browser up -d --build
+```
+
+Пустые `HH_AREA` и `PARSER_QUERY` оставляют глобальную выдачу HH. Парсер
+разбивает переполненные выборки по профессиям и регионам. Глубина выдачи
+ограничена, поэтому сбор всех вакансий не гарантирован. `HH_PARSING_HOURLY=false`
+отключает автоматические проходы HH. Ручные задачи и цикл Хабра остаются активны.
+
+В режиме `hh_hybrid` обычный 403 отдельной закрытой вакансии даёт в логах
+`vacancy_restricted`. Парсер пропускает эту версию карточки на сутки и продолжает
+очередь. При 403 на поиске или 403 с `Retry-After` без признаков CAPTCHA парсер
+сохраняет паузу в Redis и проверяет доступ через 24 часа или позже, если этого
+требует `Retry-After`. При CAPTCHA или требовании входа нужна ручная проверка.
+Playwright используется только для успешно полученной страницы с неподдерживаемой
+разметкой. Подробности в [инструкции парсера](backend/parser_service/README.md).
